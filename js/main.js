@@ -3,7 +3,12 @@
   const { boardFor, solve, settle } = window.PixelEngine;
   const app = document.querySelector('#app');
   const dialog = document.querySelector('#dialog');
-  const settings = { language: 'ar', theme: 'dark', sound: true, shape: 'auto', speed: 'normal', effects: true };
+  const settings = {
+    language: 'ar', theme: 'dark', sound: true, music: false, volume: 65,
+    shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
+  const audio = new window.PixelAudio();
+  audio.configure(settings);
   const solved = new Set();
   const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
   const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
@@ -25,6 +30,10 @@
     previousPage: ['الصفحة السابقة', 'Previous page'], nextPage: ['الصفحة التالية', 'Next page'],
     helpers: ['المساعدات', 'Helpers'], waiting: ['ينتظر', 'Waiting'], eating: ['يأكل', 'Eating'],
     occupied: ['المنصات المشغولة', 'Occupied platforms'],
+    remaining: ['البكسلات المتبقية', 'Pixels left'],
+    lane: ['طابور', 'Lane'], audio: ['الصوت', 'Audio'], visuals: ['العرض والحركة', 'Display & motion'],
+    music: ['موسيقى اللعب', 'Game music'], volume: ['مستوى الصوت', 'Volume'],
+    muted: ['تشغيل المؤثرات الصوتية', 'Turn sound effects on'], unmuted: ['كتم المؤثرات الصوتية', 'Mute sound effects'],
     level: ['المرحلة', 'Level'], moves: ['الحركات', 'Moves'], close: ['إغلاق', 'Close'],
     guidance: ['يتبع الحاجز حدود الشكل. يبدأ الافتراس من الفتحات السفلية.', 'The barrier follows the picture. Eating starts at the bottom openings.'],
     strict: ['مسار حاسم', 'Sudden-death route'],
@@ -69,7 +78,9 @@
     check: '<path d="m5 12 5 5L19 7"/>',
     filter: '<path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/>',
     alert: '<path d="M12 3 2 20h20zM12 9v4m0 3h.01"/>',
-    trophy: '<path d="M8 3h8v6a4 4 0 0 1-8 0zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v6m-5 2h10"/>',
+    pixel: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9h6v6H9z"/>',
+    speaker: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4zM16 10l4 4m0-4-4 4"/>',
   };
   const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   const brand = '<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M5 4h4v4h10V4h4v5h3v13h-4v3H6v-3H2V9h3z"/><path fill="#dafa76" d="M7 12h4v4H7zm10 0h4v4h-4zm-6 7h6v2h-6z"/></svg>';
@@ -85,35 +96,21 @@
   let current = null;
   let modal = '';
   let toastTimer;
-  let audio;
-  let lastBiteSound = 0;
   let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
 
-  function sound(type) {
-    if (!settings.sound || !audio || audio.state !== 'running') return;
-    const time = audio.currentTime;
-    if (type === 'bite' && time - lastBiteSound < .075) return;
-    if (type === 'bite') lastBiteSound = time;
-    const notes = { bite: [350], launch: [230, 460], exit: [530, 704], win: [392, 494, 588, 784], lose: [280, 185], help: [440, 640] }[type];
-    notes.forEach((frequency, index) => {
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      const start = time + index * .075;
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(.0001, start);
-      gain.gain.linearRampToValueAtTime(type === 'bite' ? .019 : .065, start + .012);
-      gain.gain.exponentialRampToValueAtTime(.0001, start + .14);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(start);
-      oscillator.stop(start + .15);
-    });
+  function unlockAudio() {
+    if (!audio.ready) void audio.unlock();
   }
 
-  document.addEventListener('click', () => {
-    if (!settings.sound || !window.AudioContext) return;
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  document.addEventListener('keydown', unlockAudio, { capture: true });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button:not(:disabled)');
+    if (!button) return;
+    if (audio.ready) {
+      if (button.matches('.nav-tools button:not(#settings), #prev-page, #next-page, #filter-toggle')) audio.play('tap');
+    } else {
+      void audio.unlock().then(ready => { if (ready) audio.play('tap'); });
+    }
   }, { capture: true });
 
   function announce(key) {
@@ -122,6 +119,9 @@
     toast.replaceChildren();
     if (key === 'full') toast.insertAdjacentHTML('beforeend', icon('alert'));
     toast.append(t(key));
+    if (key === 'full') audio.play('blocked');
+    if (settings.effects) toast.animate([{ opacity: 0, translate: '0 7px' }, { opacity: 1, translate: '0' }],
+      { duration: 180, easing: 'ease-out' });
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.textContent = ''; }, 3100);
   }
@@ -274,6 +274,8 @@
 
   function navigate(target) {
     closeDialog();
+    audio.setPlaying(false);
+    if (target !== screen) audio.play('navigate');
     document.getElementById('toast').textContent = '';
     current?.destroy();
     current = null;
@@ -286,6 +288,8 @@
 
   function start(index) {
     closeDialog();
+    audio.setPlaying(true);
+    audio.play('navigate');
     document.getElementById('toast').textContent = '';
     current?.destroy();
     screen = 'play';
@@ -305,12 +309,19 @@
     dialog.innerHTML = content;
     dialog.querySelector('h2').id = 'dialog-title';
     dialog.setAttribute('aria-labelledby', 'dialog-title');
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      if (kind === 'settings') audio.play('open');
+    }
+    audio.setPlaying(false);
   }
 
   function closeDialog() {
+    const wasSettings = modal === 'settings';
     modal = '';
     if (dialog.open) dialog.close();
+    if (wasSettings) audio.play('close');
+    if (current && !current.finished && !current.failed) audio.setPlaying(true);
   }
 
   dialog.addEventListener('cancel', event => {
@@ -321,19 +332,28 @@
   });
 
   function openSettings() {
-    const groups = [
-      ['theme', ['dark', 'light']], ['language', ['ar', 'en'], 'lang'],
-      ['sound', ['on', 'off']], ['shape', ['auto', ...shapes]], ['speed', ['normal', 'fast']],
-      ['effects', ['on', 'off']],
-    ];
-    showDialog('settings', '<div class="dialog-head"><h2>' + t('settings') +
-      '</h2><button id="close-settings" class="icon-button" aria-label="' + t('close') + '">' + icon('close') + '</button></div>' +
-      groups.map(([key, values, label]) => {
-        const selected = typeof settings[key] === 'boolean' ? (settings[key] ? 'on' : 'off') : settings[key];
-        return '<label class="option"><span>' + t(label || key) + '</span><select data-setting="' + key + '">' +
-          values.map(value => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + t(value) + '</option>').join('') +
-          '</select></label>';
-      }).join('') + (current ? '<div class="actions"><button class="secondary" id="restart">' + t('restart') + '</button></div>' : ''));
+    const options = (key, keys, label = key) => {
+      const selected = typeof settings[key] === 'boolean' ? (settings[key] ? 'on' : 'off') : settings[key];
+      return '<label class="option"><span>' + t(label) + '</span><select data-setting="' + key + '">' +
+        keys.map(value => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + t(value) + '</option>').join('') +
+        '</select></label>';
+    };
+    showDialog('settings', '<div class="dialog-head"><h2>' + t('settings') + '</h2><button id="close-settings" class="icon-button" aria-label="' +
+      t('close') + '">' + icon('close') + '</button></div><div class="settings-panels"><fieldset><legend>' + icon('speaker') +
+      t('audio') + '</legend>' + options('sound', ['on', 'off']) + options('music', ['on', 'off']) +
+      '<label class="option volume-row"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
+      settings.volume + '%</output><input type="range" id="volume" min="0" max="100" value="' + settings.volume + '"></label></fieldset>' +
+      '<fieldset><legend>' + icon('pixel') + t('visuals') + '</legend>' +
+      options('theme', ['dark', 'light']) + options('language', ['ar', 'en'], 'lang') + options('shape', ['auto', ...shapes]) +
+      options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) + '</fieldset></div>' +
+      (current ? '<div class="actions"><button class="secondary" id="restart">' + t('restart') + '</button></div>' : ''));
+    const volume = document.getElementById('volume');
+    volume.oninput = () => {
+      settings.volume = Number(volume.value);
+      audio.configure({ volume: settings.volume });
+      html('volume-value', settings.volume + '%');
+    };
+    volume.onchange = () => { void audio.unlock().then(ready => { if (ready) audio.play('tap'); }); };
     click('close-settings', closeDialog);
     if (current) click('restart', () => start(current.index));
     dialog.querySelectorAll('[data-setting]').forEach(control => {
@@ -349,6 +369,13 @@
 
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
+    if (key === 'sound' || key === 'music') {
+      audio.configure({ [key]: settings[key] });
+      if (settings[key]) void audio.unlock().then(ready => { if (ready) audio.play('tap'); });
+      current?.refreshSoundControl();
+      return;
+    }
+    audio.play('tap');
     header();
     if (current) {
       if (key === 'language') current.relabel();
@@ -361,6 +388,15 @@
   click('brand', () => navigate('home'));
   click('settings', openSettings);
   click('language', () => updateSetting('language', settings.language === 'ar' ? 'en' : 'ar'));
+  document.addEventListener('keydown', event => {
+    if (!current || dialog.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+        event.target.matches?.('input, select, textarea')) return;
+    if (/^[1-5]$/.test(event.key)) {
+      const lane = Number(event.key) - 1;
+      const eater = current.queues[lane][0];
+      if (eater) current.launch(lane, eater.id);
+    }
+  });
 
   class Game {
     constructor(index) {
@@ -383,6 +419,7 @@
       this.failed = false;
       this.launching = false;
       this.dirty = true;
+      this.milestone = 0;
     }
 
     get shape() {
@@ -397,17 +434,19 @@
       app.innerHTML = '<section class="screen play-screen' + (this.strict ? ' strict-mode' : '') + '"><div class="play-head"><button id="back" class="icon-button"></button>' +
         '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
         '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
-        '<div class="progress-fill"></div></div><span class="percent"></span></div><button id="play-settings" class="icon-button"></button></div>' +
-        '<div class="play-layout"><div class="game"><div class="game-stage">' +
+        '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
+        '<button id="game-sound" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
+        '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
-        this.queues.map((_, index) => '<div class="lane" style="--lane:' + index + '"><div class="gate"><i></i></div>' +
-          '<div class="line"></div><small class="lane-count"></small></div>').join('') +
+        this.queues.map((_, index) => '<div class="lane"><div class="gate"><i></i></div>' +
+          '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('') +
         '</div><canvas id="effects" class="fx" aria-hidden="true"></canvas></div></div>' +
         '<aside class="play-side"><div class="mission"><div class="mission-art" style="--art-accent:' + this.level.colors[0] +
-        '"><img src="' + image(this.level) + '" alt=""></div><dl><div><dt id="move-label"></dt><dd id="move-count"></dd></div>' +
-        '<div><dt id="occupied-label"></dt><dd id="occupied-count" dir="ltr"></dd></div></dl></div>' +
+        '"><img src="' + image(this.level) + '" alt=""><span class="mission-category">' + t(this.level.category) + '</span></div>' +
+        '<dl><div><dt id="move-label"></dt><dd id="move-count"></dd></div><div><dt id="remaining-label"></dt><dd id="remaining-count"></dd></div></dl>' +
+        '<div class="slot-meter"><span id="occupied-label"></span><div id="slot-pips" aria-hidden="true"></div><strong id="occupied-count" dir="ltr"></strong></div></div>' +
         '<div class="aid-panel"><h2 id="aid-heading"></h2><div class="aids"></div><p id="guidance"></p></div></aside></div></section>';
       this.stage = app.querySelector('.game-stage');
       this.platforms = [...this.stage.querySelectorAll('.platform-space')];
@@ -420,6 +459,7 @@
       this.progress();
       click('back', () => navigate('levels'));
       click('play-settings', openSettings);
+      click('game-sound', () => updateSetting('sound', settings.sound ? 'off' : 'on'));
       this.stage.querySelector('.lanes').onclick = event => {
         const button = event.target.closest('[data-eater]');
         if (button) this.launch(Number(button.dataset.lane), Number(button.dataset.eater));
@@ -436,6 +476,9 @@
       html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
       html('aid-heading', t(this.strict ? 'strict' : 'helpers'));
       html('move-label', t('moves'));
+      html('remaining-label', t('remaining'));
+      this.refreshSoundControl();
+      this.stage.closest('.play-layout').querySelector('.mission-category').textContent = t(this.level.category);
       html('occupied-label', t('occupied'));
       this.stage.querySelector('#board').ariaLabel = levelName(this.index) + ' · ' + t(this.level.category) + ' · ' + t('guidance');
       const back = document.getElementById('back');
@@ -446,6 +489,13 @@
       document.getElementById('play-settings').ariaLabel = t('settings');
       this.refreshQueues();
       this.refreshAids();
+    }
+
+    refreshSoundControl() {
+      const button = document.getElementById('game-sound');
+      button.innerHTML = icon(settings.sound ? 'speaker' : 'mute');
+      button.ariaLabel = t(settings.sound ? 'unmuted' : 'muted');
+      button.setAttribute('aria-pressed', String(!settings.sound));
     }
 
     destroy() {
@@ -462,11 +512,14 @@
         const limit = this.mode === 'pick' ? queue.length : 3;
         line.innerHTML = queue.slice(0, limit).map((eater, position) => {
           const classes = (position === 0 ? ' front' : '') + (eater.id === this.highlighted ? ' hinted' : '');
-          return '<button class="eater-button' + classes + '" data-lane="' + lane + '" data-eater="' +
+          return '<button class="eater-button' + classes + '" style="--queue-coat:' + this.level.colors[eater.c - 1] +
+            '" data-lane="' + lane + '"' + (position === 0 ? ' aria-keyshortcuts="' + (lane + 1) + '"' : '') + ' data-eater="' +
             eater.id + '" aria-label="' + t('capacity') + ' ' + eater.n + ' · ' + this.level.colors[eater.c - 1] +
             '"' + (position && this.mode !== 'pick' ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
         }).join('');
         line.scrollTop = scroll;
+        this.lanes[lane].classList.toggle('empty', !queue.length);
+        this.lanes[lane].ariaLabel = t('lane') + ' ' + (lane + 1);
         this.lanes[lane].querySelector('.lane-count').textContent = queue.length > 3 ? '+' + (queue.length - 3) : '';
       }
     }
@@ -507,6 +560,15 @@
         element.title = element.classList.contains('locked') ? t('locked') : waiting ? t('waiting') :
           eater?.n && !eater.arrival ? t('eating') : '';
       });
+      const pips = this.slots.slice(0, this.capacity).map(eater => {
+        const tint = eater ? this.level.colors[eater.c - 1] : 'transparent';
+        return '<i class="' + (eater ? 'occupied' : '') + (this.waiting(eater) ? ' waiting' : '') +
+          '" style="--pip:' + tint + '"></i>';
+      }).join('');
+      if (pips !== this.pips) {
+        this.pips = pips;
+        html('slot-pips', pips);
+      }
     }
 
     refreshAids() {
@@ -530,6 +592,14 @@
       app.querySelector('.progress-track').setAttribute('aria-valuenow', percent);
       app.querySelector('.progress-track').ariaLabel = levelName(this.index);
       app.querySelector('.percent').textContent = percent + '%';
+      html('remaining-count', this.board.left);
+      const milestone = Math.floor(percent / 25);
+      if (milestone > this.milestone && percent < 100) {
+        this.milestone = milestone;
+        if (settings.effects) app.querySelector('.progress-track').animate([
+          { filter: 'brightness(2)', boxShadow: '0 0 15px #d8fa7799' }, { filter: 'brightness(1)', boxShadow: '0 0 0 transparent' },
+        ], { duration: 540, easing: 'ease-out' });
+      }
     }
 
     openSlot() {
@@ -562,6 +632,7 @@
       eater.next = eater.arrival;
       this.slots[slot] = eater;
       this.launching = true;
+      this.stage.classList.add('in-transit');
       this.stalledAt = null;
       this.lanes[lane].querySelector('.gate').animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], settings.effects ? duration : 0);
       if (settings.effects) {
@@ -569,7 +640,7 @@
         template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : '');
         this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('.gate'), this.platforms[slot], duration);
       }
-      sound('launch');
+      audio.play('launch');
       this.refreshQueues();
       if (settings.effects) {
         this.lanes[lane].querySelectorAll('.eater-button').forEach((button, index) => {
@@ -603,6 +674,12 @@
         this.unlocked = true;
         this.aids.slot--;
         this.refreshSlots();
+        if (settings.effects) {
+          this.renderer.burst(this.platforms[5], '#d8fa77', 10);
+          this.platforms[5].querySelector('.platform').animate([
+            { opacity: .3, filter: 'brightness(2.1)', scale: .8 }, { opacity: 1, filter: 'brightness(1)', scale: 1 },
+          ], { duration: 420, easing: 'ease-out' });
+        }
       } else {
         if (this.openSlot() < 0) return;
         const witness = this.verifiedWitness();
@@ -633,8 +710,13 @@
       }
       this.failed = false;
       this.stalledAt = null;
-      sound('help');
+      audio.play(({ hint: 'hint', slot: 'slot', shuffle: 'shuffle' })[key] || 'help');
       this.refreshQueues();
+      if (settings.effects && key === 'shuffle') {
+        this.lanes.forEach((lane, index) => lane.querySelector('.line').animate([
+          { translate: '0 -6px', opacity: .25 }, { translate: '0', opacity: 1 },
+        ], { duration: 260, delay: 24 * index, easing: 'ease-out' }));
+      }
       this.refreshAids();
     }
 
@@ -660,6 +742,8 @@
           if (now < eater.arrival) continue;
           eater.arrival = 0;
           this.launching = false;
+          this.stage.classList.remove('in-transit');
+          audio.play('land');
           this.refreshSlots();
           this.refreshAids();
         }
@@ -669,7 +753,7 @@
           if (settings.effects) this.renderer.burst(element, this.level.colors[eater.c - 1]);
           this.slots[index] = null;
           redrawSlots = true;
-          sound('exit');
+          audio.play('clear');
           continue;
         }
         if (now < eater.next) continue;
@@ -678,9 +762,12 @@
         element.classList.toggle('chomp', pixel >= 0);
         if (pixel < 0) continue;
         const flight = 218 * this.speed;
+        const onImpact = () => audio.play('bite', eater.c);
         if (settings.effects) {
           if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape);
-          this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight);
+          this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight, onImpact);
+        } else {
+          onImpact();
         }
         eater.n--;
         element.querySelector('.monster-number').textContent = eater.n;
@@ -690,7 +777,6 @@
         }
         this.dirty = true;
         progress = true;
-        sound('bite');
       }
       if (redrawSlots) {
         this.refreshSlots();
@@ -714,14 +800,15 @@
     win() {
       this.finished = true;
       solved.add(this.index);
-      sound('win');
+      audio.play('win');
       const confetti = settings.effects ? '<div class="confetti" aria-hidden="true">' +
         Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
           '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
           ';--delay:' + Math.random() * .7 + 's;--drift:' + (Math.random() - .5) * 130 + 'px"></i>').join('') + '</div>' : '';
-      showDialog('win', '<div class="result result-win">' + confetti + '<span class="result-icon">' + icon('trophy') + '</span><h2>' + t('won') + '</h2><div class="result-display"><img class="result-art" src="' +
-        image(this.level) + '" alt="' + levelName(this.index) + '"></div><p>' + t('moves') + ' · ' + this.moves +
-        '</p><div class="actions">' + (this.index + 1 < levels.length ? '<button class="primary" id="next">' + t('next') + '</button>' : '') +
+      showDialog('win', '<div class="result result-win">' + confetti + '<div class="result-scene"><img class="result-character" src="assets/interface/victory.webp" alt=""></div>' +
+        '<h2>' + t('won') + '</h2><div class="result-summary"><div class="result-display"><img class="result-art" src="' + image(this.level) +
+        '" alt=""></div><div><strong>' + levelName(this.index) + '</strong><span>' + t('moves') + ' · ' + this.moves + '</span></div>' +
+        grade(this.level) + '</div><div class="actions">' + (this.index + 1 < levels.length ? '<button class="primary" id="next">' + t('next') + '</button>' : '') +
         '<button class="secondary" id="replay">' + t('replay') + '</button><button class="secondary" id="quit">' + t('levels') + '</button></div></div>');
       if (this.index + 1 < levels.length) click('next', () => start(this.index + 1));
       click('replay', () => start(this.index));
@@ -730,10 +817,9 @@
 
     loss() {
       this.failed = true;
-      sound('lose');
+      audio.play('lose');
       const recover = this.aids.slot && !this.unlocked;
-      showDialog('loss', '<div class="result result-loss"><div class="stuck-monster">' +
-        monster(this.level.colors[this.active[0].c - 1], this.active[0].n) + '<span>z<i>z</i></span></div><h2>' +
+      showDialog('loss', '<div class="result result-loss"><div class="result-scene"><img class="result-character" src="assets/interface/retry.webp" alt=""></div><h2>' +
         t('lost') + '</h2><p>' + t(this.strict ? 'strictBlocked' : 'blocked') + '</p><div class="actions">' +
         '<button class="primary" id="retry">' + t('retry') + '</button>' +
         (recover ? '<button class="secondary" id="recover">' + icon('slot') + t('slot') + '</button>' : '') +
@@ -742,6 +828,7 @@
       if (recover) click('recover', () => {
         closeDialog();
         this.use('slot');
+        audio.setPlaying(true);
       });
       click('quit', () => navigate('levels'));
     }

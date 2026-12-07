@@ -130,20 +130,20 @@
       return [box.left - area.left + box.width * x, box.top - area.top + box.height * y];
     }
 
-    bite(index, width, color, mouth, shape, duration) {
+    bite(index, width, color, mouth, shape, duration, onImpact) {
       const { size, dx, dy } = this.layout;
       const [x, y] = this.point(this.canvas, 0, 0);
       this.particles.push({
         from: [x + dx + (index % width + .5) * size, y + dy + (Math.floor(index / width) + .5) * size],
-        to: this.point(mouth), size, shape, color, start: performance.now(), duration, kind: 'bite',
+        to: this.point(mouth), size, shape, color, start: performance.now(), duration, kind: 'bite', onImpact,
       });
     }
 
-    burst(element, color) {
+    burst(element, color, count = 16) {
       const from = this.point(element);
       const start = performance.now();
       this.particles.push({ from, kind: 'ring', color, start, duration: 300, size: 32 });
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const radius = 14 + Math.random() * 34;
         this.particles.push({
@@ -175,9 +175,10 @@
         const t = Math.max(0, (now - particle.start) / particle.duration);
         const { from, to, color, kind, size, shape } = particle;
         if (t >= 1) {
-          if (kind === 'bite') burst.push({
-            from: to, kind: 'ring', color, start: now, duration: 130, size: Math.max(8, size),
-          });
+          if (kind === 'bite') {
+            particle.onImpact?.();
+            burst.push({ from: to, kind: 'ring', color, start: now, duration: 130, size: Math.max(8, size) });
+          }
           return false;
         }
         if (kind === 'ring') {

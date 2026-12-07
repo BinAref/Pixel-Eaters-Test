@@ -25,3 +25,5 @@ https://github.com/google/fonts/tree/main/ofl/spacegrotesk
 
 The home-screen key art in assets/interface/key-art.webp was generated with
 OpenAI image generation for this project.
+The victory and retry character illustrations in assets/interface were also
+generated with OpenAI image generation for this project.
