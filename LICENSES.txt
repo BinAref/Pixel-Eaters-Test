@@ -1,0 +1,27 @@
+Pixel Eaters — Artwork Credits
+
+Twemoji 15.1.0
+Graphics by Twitter, Inc. and other contributors.
+https://github.com/jdecked/twemoji/tree/v15.1.0
+Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+OpenMoji 15.1.0
+All OpenMoji graphics are designed by the OpenMoji project.
+https://github.com/hfg-gmuend/openmoji/tree/15.1.0
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The source images used by the game are included in assets/twemoji and
+assets/openmoji. PNG filenames follow the OpenMoji hexadecimal code, which
+matches the code and source fields in js/levels.js. Artwork was cropped,
+resampled, quantized, and encoded into playable grids and PNG thumbnails.
+The adapted graphics retain their respective artwork licenses.
+
+Cairo and Space Grotesk are included under the SIL Open Font License 1.1.
+See assets/fonts/Cairo-OFL.txt and assets/fonts/SpaceGrotesk-OFL.txt.
+https://github.com/google/fonts/tree/main/ofl/cairo
+https://github.com/google/fonts/tree/main/ofl/spacegrotesk
+
+The home-screen key art in assets/interface/key-art.webp was generated with
+OpenAI image generation for this project.

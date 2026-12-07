@@ -1,0 +1,751 @@
+(() => {
+  const levels = window.PIXEL_LEVELS;
+  const { boardFor, solve, settle } = window.PixelEngine;
+  const app = document.querySelector('#app');
+  const dialog = document.querySelector('#dialog');
+  const settings = { language: 'ar', theme: 'dark', sound: true, shape: 'auto', speed: 'normal', effects: true };
+  const solved = new Set();
+  const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
+  const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
+  const words = {
+    home: ['الرئيسية', 'Home'], levels: ['المراحل', 'Levels'], play: ['العب الآن', 'Play now'],
+    choose: ['اختيار المرحلة', 'Choose a level'], settings: ['الإعدادات', 'Settings'],
+    intro: ['أطلق الوحوش الصغيرة بالترتيب المناسب ودعها تلتهم الصورة بكسلًا تلو الآخر.', 'Send out your little monsters in the right order and watch them eat the picture, pixel by pixel.'],
+    starter: ['ابدأ من هنا', 'Start here'], all: ['كل المراحل', 'All levels'],
+    random: ['مرحلة عشوائية', 'Random level'], search: ['ابحث برقم المرحلة', 'Search by level number'],
+    category: ['كل الأنواع', 'All types'], noResults: ['لا توجد مراحل مطابقة.', 'No matching levels.'],
+    nature: ['الحيوانات والنباتات', 'Animals & plants'], food: ['الأطعمة والمشروبات', 'Food & drinks'],
+    places: ['الأماكن والمركبات والفضاء', 'Places, vehicles & space'], objects: ['الأدوات والأشياء', 'Objects & tools'],
+    activities: ['الرياضة والفنون', 'Sports & arts'], faces: ['الوجوه', 'Faces'], fantasy: ['الشخصيات', 'Characters'], shapes: ['الأشكال', 'Shapes'],
+    difficulty: ['الصعوبة', 'Difficulty'], allGrades: ['كل الدرجات', 'All difficulties'],
+    bands: ['نطاق الصعوبة', 'Difficulty ranges'], exactGrades: ['درجة محددة', 'Exact grade'],
+    numberUp: ['رقم المرحلة ↑', 'Level number ↑'], numberDown: ['رقم المرحلة ↓', 'Level number ↓'],
+    gradeUp: ['الصعوبة ↑', 'Difficulty ↑'], gradeDown: ['الصعوبة ↓', 'Difficulty ↓'],
+    order: ['الترتيب', 'Sort'], filters: ['الفلاتر', 'Filters'], page: ['الصفحة', 'Page'],
+    previousPage: ['الصفحة السابقة', 'Previous page'], nextPage: ['الصفحة التالية', 'Next page'],
+    helpers: ['المساعدات', 'Helpers'], waiting: ['ينتظر', 'Waiting'], eating: ['يأكل', 'Eating'],
+    occupied: ['المنصات المشغولة', 'Occupied platforms'],
+    level: ['المرحلة', 'Level'], moves: ['الحركات', 'Moves'], close: ['إغلاق', 'Close'],
+    guidance: ['يتبع الحاجز حدود الشكل. يبدأ الافتراس من الفتحات السفلية.', 'The barrier follows the picture. Eating starts at the bottom openings.'],
+    strict: ['مسار حاسم', 'Sudden-death route'],
+    strictRules: ['منصة واحدة بلا مساعدات. عند كل اختيار، لون واحد فقط يستطيع وحشه إكمال سعته.', 'One platform and no helpers. At each decision, only one color can finish its capacity.'],
+    strictBlocked: ['توقّف الوحش قبل أن يكمل سعته. في المسار الحاسم، الاختيار الخاطئ ينهي المحاولة.', 'The monster stalled before it could finish. One wrong choice ends the sudden-death run.'],
+    slot: ['منصة إضافية', 'Extra slot'], shuffle: ['خلط', 'Shuffle'],
+    pick: ['اختيار حر', 'Deep pick'], special: ['اختراق', 'Bypass'], hint: ['تلميح', 'Hint'],
+    pickMode: ['اختر أي وحش من الطوابير.', 'Choose any monster in the queues.'],
+    specialMode: ['اختر وحشًا ليتجاوز الحواجز ويأكل لونه.', 'Choose a monster to reach its color through barriers.'],
+    shuffled: ['تغيّر ترتيب الطوابير مع الحفاظ على حل صالح.', 'Queues shuffled with a verified solution.'],
+    shuffleUnavailable: ['تعذّر العثور على ترتيب قابل للحل من الوضع الحالي. بقيت المساعدة متاحة.', 'A solvable rearrangement could not be found from this position. Your shuffle is still available.'],
+    hintUnavailable: ['تعذّر العثور على حركة مؤكدة. جرّب مساعدة أخرى.', 'A safe move could not be confirmed. Try another helper.'],
+    hinted: ['اختر الوحش المضيء.', 'Choose the highlighted monster.'],
+    wait: ['الوحوش تأكل الآن. انتظر قليلًا.', 'The monsters are eating. Give them a moment.'],
+    full: ['لا يوجد مكان الآن. انتظر حتى تفرغ منصة.', 'No space right now. Wait for a platform to free up.'],
+    blocked: ['المنصات ممتلئة، وكل الوحوش تنتظر لونًا يمكنها أكله.', 'The platforms are full and every monster is waiting for a color it can eat.'],
+    won: ['أكلت كل البكسلات!', 'Every pixel eaten!'], lost: ['علقت الوحوش!', 'The monsters are stuck!'],
+    retry: ['أعد المحاولة', 'Try again'], replay: ['أعد اللعب', 'Play again'],
+    next: ['المرحلة التالية', 'Next level'],
+    theme: ['المظهر', 'Theme'], dark: ['داكن', 'Dark'], light: ['فاتح', 'Light'], lang: ['اللغة', 'Language'],
+    ar: ['العربية', 'العربية'], en: ['English', 'English'], sound: ['الأصوات', 'Sounds'],
+    shape: ['شكل البكسلات', 'Pixel shape'], auto: ['حسب المرحلة', 'By level'], square: ['مربع', 'Square'],
+    circle: ['دائرة', 'Circle'], round: ['مربع مستدير', 'Rounded square'], star: ['نجمة', 'Star'],
+    jewel: ['جوهرة', 'Jewel'], hex: ['سداسي', 'Hexagon'], speed: ['سرعة الحركة', 'Animation speed'],
+    normal: ['عادية', 'Normal'], fast: ['سريعة', 'Fast'], effects: ['المؤثرات', 'Effects'],
+    on: ['تشغيل', 'On'], off: ['إيقاف', 'Off'], restart: ['إعادة المرحلة', 'Restart level'],
+    capacity: ['السعة', 'Capacity'], locked: ['المنصة السادسة مغلقة', 'Sixth platform locked'],
+  };
+  const t = key => words[key][settings.language === 'ar' ? 0 : 1];
+  const icons = {
+    gear: '<path d="M10 3h4l.6 2.3 1.8 1 2.2-.6 2 3.5-1.6 1.7v2.2l1.6 1.7-2 3.5-2.2-.6-1.8 1L14 21h-4l-.6-2.3-1.8-1-2.2.6-2-3.5L5 13.1v-2.2L3.4 9.2l2-3.5 2.2.6 1.8-1z"/><circle cx="12" cy="12" r="3"/>',
+    play: '<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    back: '<path d="m12 5-7 7 7 7M5 12h14"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
+    slot: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8m-4-4v8"/>',
+    shuffle: '<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c1 0 3-2 4-4m4-4c1-2 2-4 4-4h3m-4-4 4 4-4 4"/>',
+    pick: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+    special: '<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>',
+    hint: '<path d="M9 18h6m-5 3h4m-5-6a6 6 0 1 1 6 0v1H9z"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    check: '<path d="m5 12 5 5L19 7"/>',
+    filter: '<path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/>',
+    alert: '<path d="M12 3 2 20h20zM12 9v4m0 3h.01"/>',
+    trophy: '<path d="M8 3h8v6a4 4 0 0 1-8 0zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v6m-5 2h10"/>',
+  };
+  const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
+  const brand = '<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M5 4h4v4h10V4h4v5h3v13h-4v3H6v-3H2V9h3z"/><path fill="#dafa76" d="M7 12h4v4H7zm10 0h4v4h-4zm-6 7h6v2h-6z"/></svg>';
+  const categories = ['nature', 'food', 'places', 'objects', 'activities', 'faces', 'fantasy', 'shapes'];
+  const aidLimits = { slot: 1, shuffle: 1, pick: 2, special: 1, hint: 3 };
+  const image = level => 'data:image/png;base64,' + level.thumb;
+  const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
+    t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
+  const levelName = index => t('level') + ' ' + (index + 1);
+  const html = (id, value) => { document.getElementById(id).innerHTML = value; };
+  const click = (id, handler) => { document.getElementById(id).onclick = handler; };
+  let screen = 'home';
+  let current = null;
+  let modal = '';
+  let toastTimer;
+  let audio;
+  let lastBiteSound = 0;
+  let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
+
+  function sound(type) {
+    if (!settings.sound || !audio || audio.state !== 'running') return;
+    const time = audio.currentTime;
+    if (type === 'bite' && time - lastBiteSound < .075) return;
+    if (type === 'bite') lastBiteSound = time;
+    const notes = { bite: [350], launch: [230, 460], exit: [530, 704], win: [392, 494, 588, 784], lose: [280, 185], help: [440, 640] }[type];
+    notes.forEach((frequency, index) => {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const start = time + index * .075;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(.0001, start);
+      gain.gain.linearRampToValueAtTime(type === 'bite' ? .019 : .065, start + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, start + .14);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + .15);
+    });
+  }
+
+  document.addEventListener('click', () => {
+    if (!settings.sound || !window.AudioContext) return;
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  }, { capture: true });
+
+  function announce(key) {
+    const toast = document.getElementById('toast');
+    toast.classList.toggle('warning', key === 'full');
+    toast.replaceChildren();
+    if (key === 'full') toast.insertAdjacentHTML('beforeend', icon('alert'));
+    toast.append(t(key));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.textContent = ''; }, 3100);
+  }
+
+  function monster(color, count, decorated = '') {
+    return '<span class="monster ' + decorated + '" style="--coat:' + color + '"><i class="fins"></i>' +
+      '<span class="monster-face"><i class="eye"></i><i class="eye"></i></span><i class="mouth"></i>' +
+      '<b class="monster-number">' + count + '</b></span>';
+  }
+
+  function header() {
+    document.documentElement.lang = settings.language;
+    document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.classList.toggle('motion-off', !settings.effects);
+    html('brand-mark', brand);
+    html('nav-links', ['home', 'levels'].map(key => '<button data-screen="' + key + '" class="' +
+      (screen === key ? 'active' : '') + '">' + t(key) + '</button>').join(''));
+    document.querySelectorAll('[data-screen]').forEach(button => {
+      button.onclick = () => navigate(button.dataset.screen);
+    });
+    html('language', settings.language === 'ar' ? 'EN' : 'ع');
+    document.getElementById('language').ariaLabel = t('lang');
+    html('settings', icon('gear'));
+    document.getElementById('settings').ariaLabel = t('settings');
+  }
+
+  function cards(entries) {
+    return entries.map(index => {
+      const level = levels[index];
+      return '<button class="level-card" data-level="' + index + '" title="' + level.name.replaceAll('"', '&quot;') + '">' +
+        '<span class="level-art" style="--art-accent:' + level.colors[0] + '"><span class="art-grid"></span>' +
+        '<img src="' + image(level) + '" loading="lazy" alt="">' +
+        (solved.has(index) ? '<span class="solved">' + icon('check') + '</span>' : '') +
+        '</span><span class="card-meta"><span><strong>' + levelName(index) + '</strong><small>' + t(level.category) +
+        '</small></span>' + grade(level) + '</span></button>';
+    }).join('');
+  }
+
+  function home() {
+    app.innerHTML = '<div class="screen home-screen"><section class="hero"><div class="hero-copy">' +
+      '<h1 dir="ltr" lang="en">PIXEL<span>EATERS</span></h1><p>' + t('intro') + '</p>' +
+      '<div class="actions"><button class="primary" id="play-now">' + icon('play') + t('play') +
+      '</button><button class="secondary" id="choose">' + icon('grid') + t('choose') + '</button></div></div>' +
+      '<div class="hero-art" aria-hidden="true"><img src="assets/interface/key-art.webp" width="1536" height="1024" alt=""></div></section>' +
+      '<section class="starter"><div class="section-head"><div><h2>' + t('starter') + '</h2></div><button id="all" class="link">' +
+      t('all') + ' <span dir="ltr">' + levels.length + '</span></button></div>' +
+      '<div class="cards">' + cards([0, 1, 2, 3]) + '</div></section></div>';
+    click('play-now', () => start(Math.min(levels.length - 1, levels.findIndex((_, index) => !solved.has(index)) >>> 0)));
+    click('choose', () => navigate('levels'));
+    click('all', () => navigate('levels'));
+  }
+
+  function library() {
+    const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
+    const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
+    app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t('choose') +
+      '</h1><p id="results-count"></p></div><button id="random" class="primary">' + icon('shuffle') + t('random') +
+      '</button></div><div class="filter-shell"><div class="search-row">' + icon('pick') +
+      '<input id="level-search" type="search" inputmode="numeric" placeholder="' + t('search') + '" aria-label="' + t('search') +
+      '"><button id="filter-toggle" class="secondary" aria-controls="catalog-filters">' + icon('filter') + t('filters') +
+      '</button></div><div class="filters" id="catalog-filters">' +
+      '<select id="category" aria-label="' + t('category') + '"><option value="">' + t('category') + '</option>' +
+      categories.map(key => '<option value="' + key + '">' + t(key) + '</option>').join('') + '</select>' +
+      '<select id="difficulty" aria-label="' + t('difficulty') + '"><option value="">' + t('allGrades') + '</option><optgroup label="' +
+      t('bands') + '">' + ranges.map((range, i) => '<option value="range-' + i + '">' + range + '</option>').join('') +
+      '</optgroup><optgroup label="' + t('exactGrades') + '">' + Array.from({ length: 100 }, (_, i) =>
+        '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('') + '</optgroup></select>' +
+      '<select id="order" aria-label="' + t('order') + '">' + orders.map(key => '<option value="' + key + '">' + t(key) +
+      '</option>').join('') + '</select></div></div><div class="cards catalog-cards" id="level-cards"></div>' +
+      '<div class="pagination" id="pagination"><button id="prev-page" class="icon-button" aria-label="' + t('previousPage') + '">' +
+      icon('back') + '</button><label><span>' + t('page') + '</span><input id="page-number" type="number" inputmode="numeric" min="1" aria-label="' +
+      t('page') + '"><b id="page-total" dir="ltr"></b></label><button id="next-page" class="icon-button" aria-label="' +
+      t('nextPage') + '">' + icon('back') + '</button></div></section>';
+    const controls = { query: document.getElementById('level-search'), category: document.getElementById('category'),
+      difficulty: document.getElementById('difficulty'), order: document.getElementById('order') };
+    const filterToggle = document.getElementById('filter-toggle');
+
+    function setExpanded() {
+      filterToggle.setAttribute('aria-expanded', libraryState.expanded);
+      document.getElementById('catalog-filters').classList.toggle('expanded', libraryState.expanded);
+    }
+
+    function matches() {
+      const query = libraryState.query.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
+        .replace(/^0+(?=\d)/, '');
+      const filter = libraryState.difficulty;
+      const entries = levels.flatMap((level, index) => {
+        const matchesGrade = !filter || (filter.startsWith('range-')
+          ? Math.floor((level.difficulty - 1) / 10) === Number(filter.slice(6))
+          : level.difficulty === Number(filter));
+        return (!query || String(index + 1) === query) && matchesGrade &&
+          (!libraryState.category || level.category === libraryState.category) ? [index] : [];
+      });
+      if (libraryState.order.startsWith('grade')) {
+        entries.sort((a, b) => levels[a].difficulty - levels[b].difficulty || a - b);
+      }
+      if (libraryState.order.endsWith('Down')) entries.reverse();
+      return entries;
+    }
+
+    function update() {
+      const entries = matches();
+      const small = innerWidth <= 660;
+      const size = small ? (innerHeight < 740 || libraryState.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
+      const total = Math.max(1, Math.ceil(entries.length / size));
+      libraryState.page = Math.max(0, Math.min(total - 1, libraryState.page));
+      const offset = libraryState.page * size;
+      html('results-count', entries.length + ' / ' + levels.length + ' ' + t('levels'));
+      html('level-cards', entries.length ? cards(entries.slice(offset, offset + size)) :
+        '<p class="empty-results">' + t('noResults') + '</p>');
+      const pageInput = document.getElementById('page-number');
+      pageInput.value = libraryState.page + 1;
+      pageInput.max = total;
+      html('page-total', '/ ' + total);
+      document.getElementById('pagination').hidden = total <= 1;
+      document.getElementById('prev-page').disabled = libraryState.page === 0;
+      document.getElementById('next-page').disabled = libraryState.page >= total - 1;
+    }
+
+    for (const [key, control] of Object.entries(controls)) {
+      control.value = libraryState[key];
+      control[key === 'query' ? 'oninput' : 'onchange'] = () => {
+        libraryState[key] = control.value;
+        libraryState.page = 0;
+        update();
+      };
+    }
+    filterToggle.onclick = () => { libraryState.expanded = !libraryState.expanded; setExpanded(); update(); };
+    click('prev-page', () => { libraryState.page--; update(); });
+    click('next-page', () => { libraryState.page++; update(); });
+    document.getElementById('page-number').onchange = event => {
+      libraryState.page = Math.trunc(Number(event.target.value) || 1) - 1;
+      update();
+    };
+    click('random', () => {
+      const entries = matches();
+      const pool = entries.length ? entries : levels.map((_, index) => index);
+      start(pool[Math.floor(Math.random() * pool.length)]);
+    });
+    libraryResize = update;
+    setExpanded();
+    update();
+  }
+
+  let libraryResize = null;
+  window.addEventListener('resize', () => {
+    if (screen === 'levels') libraryResize?.();
+  });
+
+  function navigate(target) {
+    closeDialog();
+    document.getElementById('toast').textContent = '';
+    current?.destroy();
+    current = null;
+    screen = target;
+    header();
+    if (target === 'home') home();
+    else library();
+    window.scrollTo(0, 0);
+  }
+
+  function start(index) {
+    closeDialog();
+    document.getElementById('toast').textContent = '';
+    current?.destroy();
+    screen = 'play';
+    header();
+    current = new Game(index);
+    current.mount();
+    window.scrollTo(0, 0);
+  }
+
+  app.addEventListener('click', event => {
+    const button = event.target.closest('[data-level]');
+    if (button) start(Number(button.dataset.level));
+  });
+
+  function showDialog(kind, content) {
+    modal = kind;
+    dialog.innerHTML = content;
+    dialog.querySelector('h2').id = 'dialog-title';
+    dialog.setAttribute('aria-labelledby', 'dialog-title');
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function closeDialog() {
+    modal = '';
+    if (dialog.open) dialog.close();
+  }
+
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (modal === 'win') navigate('levels');
+    else if (modal === 'loss') return;
+    else closeDialog();
+  });
+
+  function openSettings() {
+    const groups = [
+      ['theme', ['dark', 'light']], ['language', ['ar', 'en'], 'lang'],
+      ['sound', ['on', 'off']], ['shape', ['auto', ...shapes]], ['speed', ['normal', 'fast']],
+      ['effects', ['on', 'off']],
+    ];
+    showDialog('settings', '<div class="dialog-head"><h2>' + t('settings') +
+      '</h2><button id="close-settings" class="icon-button" aria-label="' + t('close') + '">' + icon('close') + '</button></div>' +
+      groups.map(([key, values, label]) => {
+        const selected = typeof settings[key] === 'boolean' ? (settings[key] ? 'on' : 'off') : settings[key];
+        return '<label class="option"><span>' + t(label || key) + '</span><select data-setting="' + key + '">' +
+          values.map(value => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + t(value) + '</option>').join('') +
+          '</select></label>';
+      }).join('') + (current ? '<div class="actions"><button class="secondary" id="restart">' + t('restart') + '</button></div>' : ''));
+    click('close-settings', closeDialog);
+    if (current) click('restart', () => start(current.index));
+    dialog.querySelectorAll('[data-setting]').forEach(control => {
+      control.onchange = () => {
+        updateSetting(control.dataset.setting, control.value);
+        if (control.dataset.setting === 'language') {
+          openSettings();
+          dialog.querySelector('[data-setting=language]').focus();
+        }
+      };
+    });
+  }
+
+  function updateSetting(key, value) {
+    settings[key] = value === 'on' ? true : value === 'off' ? false : value;
+    header();
+    if (current) {
+      if (key === 'language') current.relabel();
+      if (key === 'shape' || key === 'theme') current.dirty = true;
+      if (key === 'effects' && !settings.effects) current.renderer.clear();
+    } else if (screen === 'home') home();
+    else library();
+  }
+
+  click('brand', () => navigate('home'));
+  click('settings', openSettings);
+  click('language', () => updateSetting('language', settings.language === 'ar' ? 'en' : 'ar'));
+
+  class Game {
+    constructor(index) {
+      this.index = index;
+      this.level = levels[index];
+      this.strict = Boolean(this.level.strict);
+      this.board = boardFor(this.level);
+      this.total = this.board.left;
+      let id = 0;
+      this.queues = this.level.queues.map(queue => queue.map(([c, n]) => ({ c, n, id: ++id })));
+      const witnessQueues = this.queues.map(queue => queue.slice());
+      this.witness = this.level.solution.map(lane => witnessQueues[lane].shift().id);
+      this.slots = Array(6).fill(null);
+      this.unlocked = false;
+      this.aids = this.strict ? {} : { ...aidLimits };
+      this.moves = 0;
+      this.mode = '';
+      this.highlighted = null;
+      this.finished = false;
+      this.failed = false;
+      this.launching = false;
+      this.dirty = true;
+    }
+
+    get shape() {
+      return settings.shape === 'auto' ? (this.index < 4 ? 'square' : defaultShape[this.index % shapes.length]) : settings.shape;
+    }
+
+    get speed() { return settings.speed === 'fast' ? .42 : 1; }
+    get active() { return this.slots.filter(Boolean); }
+    get capacity() { return this.strict ? 1 : this.unlocked ? 6 : 5; }
+
+    mount() {
+      app.innerHTML = '<section class="screen play-screen' + (this.strict ? ' strict-mode' : '') + '"><div class="play-head"><button id="back" class="icon-button"></button>' +
+        '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
+        '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
+        '<div class="progress-fill"></div></div><span class="percent"></span></div><button id="play-settings" class="icon-button"></button></div>' +
+        '<div class="play-layout"><div class="game"><div class="game-stage">' +
+        '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
+        '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
+        '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
+        this.queues.map((_, index) => '<div class="lane" style="--lane:' + index + '"><div class="gate"><i></i></div>' +
+          '<div class="line"></div><small class="lane-count"></small></div>').join('') +
+        '</div><canvas id="effects" class="fx" aria-hidden="true"></canvas></div></div>' +
+        '<aside class="play-side"><div class="mission"><div class="mission-art" style="--art-accent:' + this.level.colors[0] +
+        '"><img src="' + image(this.level) + '" alt=""></div><dl><div><dt id="move-label"></dt><dd id="move-count"></dd></div>' +
+        '<div><dt id="occupied-label"></dt><dd id="occupied-count" dir="ltr"></dd></div></dl></div>' +
+        '<div class="aid-panel"><h2 id="aid-heading"></h2><div class="aids"></div><p id="guidance"></p></div></aside></div></section>';
+      this.stage = app.querySelector('.game-stage');
+      this.platforms = [...this.stage.querySelectorAll('.platform-space')];
+      this.lanes = [...this.stage.querySelectorAll('.lane')];
+      this.renderer = new PixelRenderer(this.stage);
+      this.observer = new ResizeObserver(() => { this.dirty = true; });
+      this.observer.observe(this.stage);
+      this.relabel();
+      this.refreshSlots();
+      this.progress();
+      click('back', () => navigate('levels'));
+      click('play-settings', openSettings);
+      this.stage.querySelector('.lanes').onclick = event => {
+        const button = event.target.closest('[data-eater]');
+        if (button) this.launch(Number(button.dataset.lane), Number(button.dataset.eater));
+      };
+      app.querySelector('.aids').onclick = event => {
+        const button = event.target.closest('[data-aid]');
+        if (button) this.use(button.dataset.aid);
+      };
+      this.animation = requestAnimationFrame(now => this.frame(now));
+    }
+
+    relabel() {
+      html('stage-title', levelName(this.index));
+      html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
+      html('aid-heading', t(this.strict ? 'strict' : 'helpers'));
+      html('move-label', t('moves'));
+      html('occupied-label', t('occupied'));
+      this.stage.querySelector('#board').ariaLabel = levelName(this.index) + ' · ' + t(this.level.category) + ' · ' + t('guidance');
+      const back = document.getElementById('back');
+      back.innerHTML = icon('back');
+      back.ariaLabel = t('levels');
+      back.firstElementChild.style.transform = settings.language === 'ar' ? 'scaleX(-1)' : '';
+      html('play-settings', icon('gear'));
+      document.getElementById('play-settings').ariaLabel = t('settings');
+      this.refreshQueues();
+      this.refreshAids();
+    }
+
+    destroy() {
+      cancelAnimationFrame(this.animation);
+      this.observer?.disconnect();
+      this.renderer?.clear();
+    }
+
+    refreshQueues() {
+      this.stage.classList.toggle('picking', this.mode === 'pick');
+      for (const [lane, queue] of this.queues.entries()) {
+        const line = this.lanes[lane].querySelector('.line');
+        const scroll = line.scrollTop;
+        const limit = this.mode === 'pick' ? queue.length : 3;
+        line.innerHTML = queue.slice(0, limit).map((eater, position) => {
+          const classes = (position === 0 ? ' front' : '') + (eater.id === this.highlighted ? ' hinted' : '');
+          return '<button class="eater-button' + classes + '" data-lane="' + lane + '" data-eater="' +
+            eater.id + '" aria-label="' + t('capacity') + ' ' + eater.n + ' · ' + this.level.colors[eater.c - 1] +
+            '"' + (position && this.mode !== 'pick' ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
+        }).join('');
+        line.scrollTop = scroll;
+        this.lanes[lane].querySelector('.lane-count').textContent = queue.length > 3 ? '+' + (queue.length - 3) : '';
+      }
+    }
+
+    waiting(eater) {
+      return Boolean(eater?.n && !eater.arrival && !eater.special && !this.board.accessible(eater.c));
+    }
+
+    refreshSlots() {
+      this.platforms.forEach((element, index) => {
+        const eater = this.slots[index];
+        const locked = index === 5 && !this.unlocked;
+        const occupied = Boolean(eater && !eater.arrival);
+        const previousId = element.querySelector('.monster')?.dataset.id;
+        element.classList.toggle('locked', locked);
+        element.classList.toggle('occupied', occupied);
+        const old = element.querySelector('.monster');
+        if (!occupied) {
+          old?.remove();
+          element.firstElementChild.innerHTML = locked ? icon('lock') : '';
+        } else if (previousId !== String(eater.id)) {
+          old?.remove();
+          element.insertAdjacentHTML('beforeend', monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : ''));
+          element.lastElementChild.dataset.id = eater.id;
+        }
+        if (eater) element.style.setProperty('--dock-color', this.level.colors[eater.c - 1]);
+        else element.style.removeProperty('--dock-color');
+      });
+      this.refreshWaiting();
+      html('occupied-count', this.active.length + ' / ' + this.capacity);
+    }
+
+    refreshWaiting() {
+      this.platforms.forEach((element, index) => {
+        const eater = this.slots[index];
+        const waiting = this.waiting(eater);
+        element.classList.toggle('waiting', waiting);
+        element.title = element.classList.contains('locked') ? t('locked') : waiting ? t('waiting') :
+          eater?.n && !eater.arrival ? t('eating') : '';
+      });
+    }
+
+    refreshAids() {
+      const actionsAvailable = this.queues.some(queue => queue.length);
+      const busy = this.launching;
+      app.querySelector('.aids').innerHTML = Object.keys(this.aids).map(key => {
+        let disabled = !this.aids[key] || busy || this.finished;
+        if (key === 'slot') disabled ||= this.unlocked;
+        if (['pick', 'special', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
+        return '<button class="aid" data-aid="' + key + '" aria-pressed="' + (this.mode === key) + '"' +
+          (disabled ? ' disabled' : '') + '>' + icon(key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
+      }).join('');
+      html('guidance', t(this.strict ? 'strictRules' : this.mode ? this.mode + 'Mode' : 'guidance'));
+      html('move-count', this.moves);
+      html('occupied-count', this.active.length + ' / ' + this.capacity);
+    }
+
+    progress() {
+      const percent = Math.floor((this.total - this.board.left) * 100 / this.total);
+      app.querySelector('.progress-fill').style.width = percent + '%';
+      app.querySelector('.progress-track').setAttribute('aria-valuenow', percent);
+      app.querySelector('.progress-track').ariaLabel = levelName(this.index);
+      app.querySelector('.percent').textContent = percent + '%';
+    }
+
+    openSlot() {
+      return this.slots.findIndex((slot, index) => index < this.capacity && !slot);
+    }
+
+    launch(lane, id) {
+      if (this.finished || this.failed || dialog.open) return;
+      const queue = this.queues[lane];
+      const position = queue.findIndex(eater => eater.id === id);
+      if (position < 0 || (position > 0 && this.mode !== 'pick')) return;
+      const slot = this.openSlot();
+      if (slot < 0) {
+        announce('full');
+        return;
+      }
+      if (this.launching) return;
+      const [eater] = queue.splice(position, 1);
+      if (position > 0) this.aids.pick--;
+      if (this.mode === 'special') {
+        this.aids.special--;
+        eater.special = true;
+      }
+      this.mode = '';
+      this.highlighted = null;
+      this.moves++;
+      this.witness = this.witness?.filter(item => item !== id);
+      const duration = settings.effects ? 520 * this.speed : 1;
+      eater.arrival = performance.now() + duration;
+      eater.next = eater.arrival;
+      this.slots[slot] = eater;
+      this.launching = true;
+      this.stalledAt = null;
+      this.lanes[lane].querySelector('.gate').animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], settings.effects ? duration : 0);
+      if (settings.effects) {
+        const template = document.createElement('template');
+        template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : '');
+        this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('.gate'), this.platforms[slot], duration);
+      }
+      sound('launch');
+      this.refreshQueues();
+      if (settings.effects) {
+        this.lanes[lane].querySelectorAll('.eater-button').forEach((button, index) => {
+          button.animate([{ transform: 'translateY(8px)', opacity: .4 }, { transform: 'translateY(0)' }],
+            { duration: 190, delay: index * 28, easing: 'ease-out' });
+        });
+      }
+      this.refreshAids();
+    }
+
+    verifiedWitness() {
+      if (!this.witness) return null;
+      const board = this.board.clone();
+      let parked = settle(board, this.active.map(eater => ({ ...eater })));
+      const lookup = new Map(this.queues.flat().map(eater => [eater.id, eater]));
+      for (const id of this.witness) {
+        if (parked.length >= this.capacity || !lookup.has(id)) return null;
+        parked = settle(board, [...parked, { ...lookup.get(id) }]);
+      }
+      return board.left ? null : this.witness;
+    }
+
+    use(key) {
+      if (!this.aids[key] || this.launching || this.finished) return;
+      if (key === 'pick' || key === 'special') {
+        if (this.openSlot() < 0 || !this.queues.some(queue => queue.length)) return;
+        this.mode = this.mode === key ? '' : key;
+        if (this.mode) announce(key + 'Mode');
+      } else if (key === 'slot') {
+        if (this.unlocked) return;
+        this.unlocked = true;
+        this.aids.slot--;
+        this.refreshSlots();
+      } else {
+        if (this.openSlot() < 0) return;
+        const witness = this.verifiedWitness();
+        if (key === 'shuffle') {
+          const solution = witness || solve(this.board, this.queues, this.active, this.capacity, { unrestricted: true, budget: 850 });
+          if (!solution?.length) return announce('shuffleUnavailable');
+          const items = new Map(this.queues.flat().map(eater => [eater.id, eater]));
+          const old = this.queues.map(queue => queue.map(eater => eater.id).join(',')).join('/');
+          let offset = Math.floor(Math.random() * 5);
+          do {
+            this.queues = Array.from({ length: 5 }, () => []);
+            solution.forEach((id, index) => this.queues[(index + offset) % 5].push(items.get(id)));
+            offset = (offset + 1) % 5;
+          } while (old === this.queues.map(queue => queue.map(eater => eater.id).join(',')).join('/'));
+          this.witness = solution;
+          this.highlighted = null;
+          announce('shuffled');
+        } else {
+          const heads = new Set(this.queues.map(queue => queue[0]?.id));
+          const solution = witness?.length && heads.has(witness[0]) ? witness :
+            solve(this.board, this.queues, this.active, this.capacity, { budget: 850 });
+          if (!solution?.length) return announce(this.active.some(eater => this.board.accessible(eater.c)) ? 'wait' : 'hintUnavailable');
+          this.highlighted = solution[0];
+          announce('hinted');
+        }
+        this.mode = '';
+        this.aids[key]--;
+      }
+      this.failed = false;
+      this.stalledAt = null;
+      sound('help');
+      this.refreshQueues();
+      this.refreshAids();
+    }
+
+    frame(now) {
+      if (!dialog.open && !this.finished) this.advance(now);
+      if (this.dirty) {
+        this.renderer.board(this.level, this.board, this.shape);
+        this.dirty = false;
+      }
+      if (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length) {
+        this.renderer.frame(now);
+        this.fxActive = Boolean(this.renderer.particles.length || this.renderer.travelers.length);
+      }
+      this.animation = requestAnimationFrame(time => this.frame(time));
+    }
+
+    advance(now) {
+      let redrawSlots = false;
+      let progress = false;
+      for (const [index, eater] of this.slots.entries()) {
+        if (!eater) continue;
+        if (eater.arrival) {
+          if (now < eater.arrival) continue;
+          eater.arrival = 0;
+          this.launching = false;
+          this.refreshSlots();
+          this.refreshAids();
+        }
+        const element = this.platforms[index].querySelector('.monster');
+        if (!eater.n) {
+          if (now < eater.exit) continue;
+          if (settings.effects) this.renderer.burst(element, this.level.colors[eater.c - 1]);
+          this.slots[index] = null;
+          redrawSlots = true;
+          sound('exit');
+          continue;
+        }
+        if (now < eater.next) continue;
+        eater.next = now + 57 * this.speed;
+        const pixel = this.board.bite(eater.c, eater.special);
+        element.classList.toggle('chomp', pixel >= 0);
+        if (pixel < 0) continue;
+        const flight = 218 * this.speed;
+        if (settings.effects) {
+          if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape);
+          this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight);
+        }
+        eater.n--;
+        element.querySelector('.monster-number').textContent = eater.n;
+        if (!eater.n) {
+          eater.exit = now + (settings.effects ? flight + 100 * this.speed : 1);
+          element.classList.add('exiting');
+        }
+        this.dirty = true;
+        progress = true;
+        sound('bite');
+      }
+      if (redrawSlots) {
+        this.refreshSlots();
+        this.refreshAids();
+      }
+      if (progress) {
+        this.progress();
+        this.refreshWaiting();
+      }
+      if (!this.board.left && !this.active.length && !this.renderer.particles.length) this.win();
+      const stalled = !this.failed && this.board.left && this.openSlot() < 0 && !this.launching &&
+        this.active.every(eater => this.waiting(eater));
+      if (stalled) {
+        this.stalledAt ??= now;
+        if (now - this.stalledAt > (settings.effects ? 700 : 100)) this.loss();
+      } else {
+        this.stalledAt = null;
+      }
+    }
+
+    win() {
+      this.finished = true;
+      solved.add(this.index);
+      sound('win');
+      const confetti = settings.effects ? '<div class="confetti" aria-hidden="true">' +
+        Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
+          '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
+          ';--delay:' + Math.random() * .7 + 's;--drift:' + (Math.random() - .5) * 130 + 'px"></i>').join('') + '</div>' : '';
+      showDialog('win', '<div class="result result-win">' + confetti + '<span class="result-icon">' + icon('trophy') + '</span><h2>' + t('won') + '</h2><div class="result-display"><img class="result-art" src="' +
+        image(this.level) + '" alt="' + levelName(this.index) + '"></div><p>' + t('moves') + ' · ' + this.moves +
+        '</p><div class="actions">' + (this.index + 1 < levels.length ? '<button class="primary" id="next">' + t('next') + '</button>' : '') +
+        '<button class="secondary" id="replay">' + t('replay') + '</button><button class="secondary" id="quit">' + t('levels') + '</button></div></div>');
+      if (this.index + 1 < levels.length) click('next', () => start(this.index + 1));
+      click('replay', () => start(this.index));
+      click('quit', () => navigate('levels'));
+    }
+
+    loss() {
+      this.failed = true;
+      sound('lose');
+      const recover = this.aids.slot && !this.unlocked;
+      showDialog('loss', '<div class="result result-loss"><div class="stuck-monster">' +
+        monster(this.level.colors[this.active[0].c - 1], this.active[0].n) + '<span>z<i>z</i></span></div><h2>' +
+        t('lost') + '</h2><p>' + t(this.strict ? 'strictBlocked' : 'blocked') + '</p><div class="actions">' +
+        '<button class="primary" id="retry">' + t('retry') + '</button>' +
+        (recover ? '<button class="secondary" id="recover">' + icon('slot') + t('slot') + '</button>' : '') +
+        '<button class="secondary" id="quit">' + t('levels') + '</button></div></div>');
+      click('retry', () => start(this.index));
+      if (recover) click('recover', () => {
+        closeDialog();
+        this.use('slot');
+      });
+      click('quit', () => navigate('levels'));
+    }
+  }
+
+  navigate('home');
+})();

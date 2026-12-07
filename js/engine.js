@@ -1,0 +1,136 @@
+(function (root) {
+  'use strict';
+
+  class Board {
+    constructor(width, height, cells, walls = new Uint8Array(cells.length)) {
+      this.width = width;
+      this.height = height;
+      this.cells = Uint8Array.from(cells);
+      this.walls = walls;
+      this.left = this.cells.reduce((total, color) => total + Number(color !== 0), 0);
+      this.open = new Uint8Array(this.cells.length);
+      this.frontier = new Map();
+      this.expand(Array.from({ length: width }, (_, x) => (height - 1) * width + x));
+    }
+
+    neighbors(index) {
+      const x = index % this.width;
+      const result = [];
+      if (index >= this.width) result.push(index - this.width);
+      if (x > 0) result.push(index - 1);
+      if (x + 1 < this.width) result.push(index + 1);
+      if (index + this.width < this.cells.length) result.push(index + this.width);
+      return result;
+    }
+
+    expand(stack) {
+      while (stack.length) {
+        const index = stack.pop();
+        if (this.open[index] || this.walls[index]) continue;
+        this.open[index] = 1;
+        const color = this.cells[index];
+        if (color) {
+          if (!this.frontier.has(color)) this.frontier.set(color, new Set());
+          this.frontier.get(color).add(index);
+        } else {
+          stack.push(...this.neighbors(index));
+        }
+      }
+    }
+
+    accessible(color) {
+      return Boolean(this.frontier.get(color)?.size);
+    }
+
+    bite(color, special = false) {
+      let index = this.frontier.get(color)?.values().next().value;
+      if (index === undefined && special) index = this.cells.lastIndexOf(color);
+      if (index === undefined || index < 0) return -1;
+      this.frontier.get(color)?.delete(index);
+      this.cells[index] = 0;
+      this.left--;
+      if (this.open[index]) this.expand(this.neighbors(index));
+      return index;
+    }
+
+    clone() {
+      const copy = Object.create(Board.prototype);
+      Object.assign(copy, this, {
+        cells: this.cells.slice(),
+        open: this.open.slice(),
+        frontier: new Map(Array.from(this.frontier, ([color, cells]) => [color, new Set(cells)])),
+      });
+      return copy;
+    }
+  }
+
+  function settle(board, active) {
+    let changed;
+    do {
+      changed = false;
+      for (const eater of active) {
+        if (eater.n && board.bite(eater.c, eater.special) !== -1) {
+          eater.n--;
+          changed = true;
+        }
+      }
+    } while (changed);
+    return active.filter(eater => eater.n);
+  }
+
+  function solve(board, queues, active, slots, { unrestricted = false, budget = 500 } = {}) {
+    function search(current, lines, parked) {
+      if (!current.left) return [];
+      if (!budget-- || parked.length >= slots) return null;
+      const choices = [];
+      const seen = new Set();
+      for (const line of lines) {
+        for (const eater of unrestricted ? line : line.slice(0, 1)) {
+          const key = eater.c + ':' + eater.n;
+          if (unrestricted && seen.has(key)) continue;
+          seen.add(key);
+          choices.push(eater);
+        }
+      }
+      choices.sort((a, b) => Number(current.accessible(b.c)) - Number(current.accessible(a.c)));
+      for (const eater of choices) {
+        if (budget <= 0) break;
+        if (unrestricted && !current.accessible(eater.c)) continue;
+        const next = current.clone();
+        const remaining = settle(next, [...parked, eater].map(item => ({ ...item })));
+        if (!unrestricted && next.left === current.left && remaining.length >= slots) continue;
+        const rest = search(next, lines.map(line => line.filter(item => item.id !== eater.id)), remaining);
+        if (rest) return [eater.id, ...rest];
+      }
+      return null;
+    }
+    const current = board.clone();
+    return search(current, queues, settle(current, active.map(item => ({ ...item }))));
+  }
+
+  function decode(level) {
+    const raw = atob(level.pixels);
+    const cells = new Uint8Array(level.w * level.h);
+    let offset = 0;
+    for (let i = 0; i < raw.length; i += 2) {
+      const length = raw.charCodeAt(i + 1);
+      cells.fill(raw.charCodeAt(i), offset, offset + length);
+      offset += length;
+    }
+    return cells;
+  }
+
+  function boardFor(level) {
+    let walls;
+    if (level.wall) {
+      walls = new Uint8Array(level.w * level.h);
+      const bytes = atob(level.wall);
+      for (let i = 0; i < walls.length; i++) walls[i] = (bytes.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    }
+    return new Board(level.w, level.h, decode(level), walls);
+  }
+
+  const api = { Board, decode, boardFor, settle, solve };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.PixelEngine = api;
+})(globalThis);
