@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v3';
+const cacheName = cachePrefix + 'v4';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
@@ -9,7 +9,7 @@ const shell = [
   'js/engine.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
   'assets/fonts/Cairo.ttf', 'assets/fonts/SpaceGrotesk.ttf',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
-  'assets/icons/maskable-512.png', 'assets/icons/apple-touch-icon.png',
+  'assets/icons/apple-touch-icon.png',
   ...[
     'home-reference.png', 'home-components.png', 'home-island.png', 'island-sky.webp',
     'island-mascot.webp', 'grass-flowers.webp', 'playfield-original.png', 'game-components.png',
