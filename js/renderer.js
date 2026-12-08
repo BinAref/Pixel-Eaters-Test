@@ -216,9 +216,8 @@
       const to = this.point(slot.querySelector('.dock-anchor'));
       const via = this.point(this.stage.querySelector('.road'));
       element.classList.add('traveler');
-      element.dataset.pose = 'idle';
-      window.PixelArtwork.character(element, 'idle');
-      element.style.setProperty('--emerge', '45%');
+      element.dataset.pose = 'back';
+      window.PixelArtwork.character(element, 'back');
       this.stage.append(element);
       const bounds = element.getBoundingClientRect();
       const coat = element.style.getPropertyValue('--coat');
@@ -289,12 +288,10 @@
         let stretch = 1;
         let pose;
         if (t < .27) {
-          const emerge = Math.min(1, t / .085);
-          const walk = Math.max(0, (t - .085) / .185);
-          pose = emerge < 1 ? 'front' : 'back';
-          height = from[1] - 11 * emerge + (y - from[1] + 11) * walk;
+          const walk = t / .27;
+          pose = 'back';
+          height = from[1] + (y - from[1]) * walk;
           stretch = 1 + Math.sin(walk * Math.PI * 5) * .07;
-          element.style.setProperty('--emerge', (1 - emerge) * 45 + '%');
         } else if (t < .66) {
           pose = to[0] < from[0] ? 'left' : 'right';
           const roll = (t - .27) / .39;

@@ -752,19 +752,31 @@
       for (const [lane, queue] of this.queues.entries()) {
         const line = this.lanes[lane].querySelector('.line');
         const scroll = line.scrollTop;
-        const limit = this.mode === 'pick' ? queue.length : 3;
-        line.innerHTML = queue.slice(0, limit).map((eater, position) => {
-          const classes = (position === 0 ? ' front' : '') + (eater.id === this.highlighted ? ' hinted' : '');
+        const picking = this.mode === 'pick';
+        const previousBurrow = line.querySelector('.in-burrow')?.dataset.eater;
+        line.innerHTML = queue.slice(0, picking ? queue.length : 5).map((eater, position) => {
+          const burrow = !picking && position === 4;
+          const classes = (position === 0 ? ' front' : '') + (burrow ? ' in-burrow' : '') +
+            (eater.id === this.highlighted ? ' hinted' : '');
           return '<button class="eater-button' + classes + '" style="--queue-coat:' + this.level.colors[eater.c - 1] +
-            '" data-lane="' + lane + '"' + (position === 0 ? ' aria-keyshortcuts="' + (lane + 1) + '"' : '') + ' data-eater="' +
+            ';--queue-position:' + position + '" data-lane="' + lane + '"' +
+            (position === 0 ? ' aria-keyshortcuts="' + (lane + 1) + '"' : '') + ' data-eater="' +
             eater.id + '" aria-label="' + t('capacity') + ' ' + eater.n + ' · ' + this.level.colors[eater.c - 1] +
-            '"' + (position && this.mode !== 'pick' ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
+            '"' + (position && !picking ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
         }).join('');
-        line.querySelectorAll('.monster').forEach(element => character(element, 'idle'));
+        line.querySelectorAll('.eater-button').forEach(button => {
+          const inBurrow = button.classList.contains('in-burrow');
+          const sprite = button.querySelector('.monster');
+          character(sprite, picking || inBurrow ? 'idle' : 'back');
+          if (inBurrow && previousBurrow !== button.dataset.eater && settings.effects) {
+            sprite.animate([{ translate: '0 28%', opacity: 0 }, { translate: '0 0', opacity: 1 }],
+              { duration: 230, easing: 'ease-out' });
+          }
+        });
         line.scrollTop = scroll;
         this.lanes[lane].classList.toggle('empty', !queue.length);
         this.lanes[lane].ariaLabel = t('lane') + ' ' + (lane + 1);
-        this.lanes[lane].querySelector('.lane-count').textContent = queue.length > 3 ? '+' + (queue.length - 3) : '';
+        this.lanes[lane].querySelector('.lane-count').textContent = queue.length > 5 ? '+' + (queue.length - 5) : '';
       }
     }
 
