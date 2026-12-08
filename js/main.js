@@ -652,8 +652,8 @@
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
-        '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
-        this.queues.map((_, index) => '<div class="lane"><div class="gate" aria-hidden="true"></div><i class="lane-path" aria-hidden="true"></i>' +
+        '<div class="road" aria-hidden="true"></div><div class="lanes">' +
+        this.queues.map((_, index) => '<div class="lane">' +
           '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('') +
         '</div><canvas id="effects" class="fx" aria-hidden="true"></canvas></div></div>' +
         '<aside class="play-side"><div class="mission"><div class="mission-art" style="--art-accent:' + this.level.colors[0] +
@@ -889,7 +889,6 @@
       this.launching = true;
       this.stage.classList.add('in-transit');
       this.stalledAt = null;
-      this.lanes[lane].querySelector('.gate').animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], settings.effects ? duration : 0);
       if (settings.effects) {
         const template = document.createElement('template');
         template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n);

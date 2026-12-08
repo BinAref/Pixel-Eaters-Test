@@ -423,16 +423,19 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .outcome-rescue #recover { left: 36.8%; width: 26.2%; }
 .outcome-rescue #retry { left: 63.7%; }
 
-/* Sky field and burrow routes. */
-[data-screen=play] #app:has(.sky-play) { max-width: none; min-height: 100dvh; padding: 0; }
+/* Overlay the controls on the original artwork at its native aspect ratio. */
+[data-screen=play] #app:has(.sky-play) {
+  max-width: none; min-height: 100dvh; padding: 0; display: grid; place-items: center;
+  background: #06152e;
+}
 .play-screen.sky-play {
-  --path-width: clamp(22px,6cqw,40px);
-  width: min(100%, 800px); min-height: 100dvh; aspect-ratio: auto;
-  padding: clamp(8px,2.3cqw,18px); box-sizing: border-box;
-  background: #104daa url('../assets/interface/sky-field.webp') center / 100% 100% no-repeat;
+  position: relative; container-type: inline-size;
+  width: min(100%, 100dvh * 941 / 1672); min-height: 0; aspect-ratio: 941 / 1672;
+  margin: 0; padding: 0;
+  background: #104daa url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
 }
 .sky-play .play-head {
-  direction: ltr; position: relative; display: grid; align-items: center;
+  direction: ltr; position: absolute; z-index: 5; inset: 1.35% 2.3% auto; display: grid; align-items: center;
   grid-template-columns: auto auto minmax(0,1fr) auto; grid-template-areas:
     "grade title title back" "sound settings progress pause";
   gap: clamp(5px,1.5cqw,10px); padding: 0; margin: 0; border: 0; background: none; box-shadow: none;
@@ -443,7 +446,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 }
 .sky-play .play-head .game-component { visibility: visible !important; }
 .sky-play #back, .sky-play #stage-title {
-  height: clamp(32px,8cqw,53px); width: auto; min-width: 0;
+  height: clamp(26px,7.4cqw,43px); width: auto; min-width: 0;
   padding: 0 clamp(5px,2cqw,14px); display: grid; place-items: center;
   background: linear-gradient(#995a34,#49251c);
   color: #fff9ee; border: 2px solid #ffcc78; border-radius: 12px;
@@ -464,12 +467,28 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play .progress-track { background: #081d60; border: 1px solid #d3e4ff; height: 8px; direction: ltr; }
 .sky-play .progress-ticks { display: flex; }
 .sky-play .percent { position: static; font-size: clamp(10px,2.8cqw,17px); }
-.sky-play .play-layout { display: block; padding: clamp(34px,11cqw,96px) 0 0; }
-.sky-play .game { position: relative; inset: auto; border: 0; padding: 0; background: none; box-shadow: none; }
-.sky-play .game-stage { display: flex; flex-direction: column; width: 100%; max-width: none; }
-.sky-play .game-stage .board { height: clamp(168px,34dvh,410px); width: 100%; margin: 0; }
-.sky-play .game-stage .platforms { width: 100%; height: clamp(38px,10.5cqw,81px); margin: clamp(20px,7cqw,56px) 0 0; gap: 5px; }
-.sky-play .platform-space { --dock-center: 29%; }
+.sky-play .play-layout { display: contents; }
+.sky-play .game, .sky-play .game-stage {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none;
+  margin: 0; border: 0; padding: 0; background: none; box-shadow: none;
+}
+.sky-play .game-stage .board { position: absolute; inset: 19% 3% auto; width: 94%; height: 35%; margin: 0; }
+.sky-play .game-stage .platforms {
+  position: absolute; inset: 56.4% 0 auto; display: block; width: 100%; height: 5.6%;
+  margin: 0; background: none; border: 0; box-shadow: none;
+}
+.sky-play .platform-space {
+  --dock-center: 29%;
+  position: absolute; inset: 0 auto 0 var(--route-x); width: 14.8%; translate: -50%;
+}
+.sky-play .platform-space:nth-child(1) { --route-x: 10.63%; }
+.sky-play .platform-space:nth-child(2) { --route-x: 26.45%; }
+.sky-play .platform-space:nth-child(3) { --route-x: 42.4%; }
+.sky-play .platform-space:nth-child(4) { --route-x: 58.45%; }
+.sky-play .platform-space:nth-child(5) { --route-x: 74.25%; }
+.sky-play .platform-space:nth-child(6) { --route-x: 90%; }
+.sky-play.strict-mode .platform-space:first-child { --route-x: 42.4%; }
+.sky-play .platform-space[hidden] { display: none; }
 .sky-play .platform-space .platform, .sky-play .platform-space.locked .platform {
   z-index: 1; bottom: 0; height: 100%; width: min(100%,118px); border: 0; opacity: 1;
   background: url('../assets/interface/grass-dock.webp') center bottom / contain no-repeat;
@@ -477,45 +496,25 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 }
 .sky-play .platform-space.locked .platform { background-image: url('../assets/interface/stone-dock.webp'); }
 .sky-play .platform-space .platform > * { display: none; }
-.sky-play .platform-space::after {
-  content: '⌃'; position: absolute; z-index: 0; top: 85%; left: 50%; translate: -50%;
-  width: var(--path-width); height: 24px; color: #fff1ab; text-align: center; font: 900 20px/1 sans-serif;
-  background: linear-gradient(90deg,#b6661c,#ffc44d 22% 75%,#b6661c); border-radius: 0 0 8px 8px;
-}
 .sky-play .game-stage .road {
-  flex: none; margin: 10px auto 0; padding: 0;
-  width: 84%; height: clamp(12px,3.1cqw,23px); border: 1px solid #b57223;
-  border-radius: 99px; background: linear-gradient(#fbe39b,#ffbf45 50%,#cf7f2d);
-  box-shadow: 0 2px 4px #5223099c;
+  position: absolute; top: 63.4%; left: 10.63%; width: 79.37%; height: 0;
+  margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none;
 }
-.sky-play.strict-mode .road { width: 83%; }
-.sky-play .road i { display: none; }
 .sky-play .game-stage .lanes {
-  flex: none; width: 100%; height: clamp(126px,38cqw,242px); margin: 0;
-  gap: 0;
+  position: absolute; inset: 64.5% 0 auto; display: block; width: 100%; height: 17.55%; margin: 0;
 }
 .sky-play .lane, .sky-play .lane.empty {
+  position: absolute; inset: 0 auto 0 var(--lane-x); width: 20%; translate: -50%;
   overflow: visible; background: none; border: 0; box-shadow: none; opacity: 1;
 }
-.sky-play .lane-path {
-  position: absolute; left: 50%; translate: -50%; top: -4px; bottom: 13%;
-  width: var(--path-width); border-radius: 10px 10px 0 0;
-  background: linear-gradient(90deg,#b6661c,#ffcc60 24% 76%,#b6661c);
-  box-shadow: 2px 2px 6px #5e2d19a3;
-}
-.sky-play .lane-path::after {
-  content: ''; position: absolute; inset: 4px 1px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 24'%3E%3Cpath d='m3 14 5-5 5 5m-10 4 5-5 5 5' fill='none' stroke='%23fff1af' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center top / 100% 24px repeat-y;
-}
-.sky-play .lane .gate {
-  position: absolute; bottom: 0; height: auto; width: min(84%,110px); aspect-ratio: 1.48;
-  background: url('../assets/interface/burrow.webp') center / contain no-repeat;
-  border: 0; box-shadow: none; pointer-events: none;
-}
+.sky-play .lane:nth-child(1) { --lane-x: 15.3%; }
+.sky-play .lane:nth-child(2) { --lane-x: 38.36%; }
+.sky-play .lane:nth-child(3) { --lane-x: 62.38%; }
+.sky-play .lane:nth-child(4) { --lane-x: 85.23%; }
 .sky-play .lane-footer { display: none; }
 .sky-play .line { position: absolute; inset: 0; display: block; padding: 0; overflow: visible; background: none; }
 .sky-play .eater-button, .sky-play .eater-button.front {
-  position: absolute; left: 50%; top: calc(8% + var(--queue-position) * 16%);
+  position: absolute; left: 50%; top: calc(11% + var(--queue-position) * 19%);
   translate: -50% -50%; display: grid; place-items: center;
   width: min(90%,76px); min-width: 0; height: clamp(25px,7cqw,40px);
   padding: 0; border: 0; background: none; box-shadow: none; opacity: 1;
@@ -523,7 +522,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play .eater-button .monster, .sky-play .platform-space .monster, .sky-play .traveler {
   width: clamp(22px,6.6cqw,42px); height: clamp(20px,6cqw,38px);
 }
-.sky-play .eater-button.in-burrow { top: 85%; }
+.sky-play .eater-button.in-burrow { top: 96%; }
 .sky-play .in-burrow .character-frame { clip-path: inset(0 0 42%); }
 .sky-play .eater-button:focus-visible { outline: 2px solid white; }
 .sky-play .monster-number {
@@ -538,7 +537,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   padding: 3px 0; overflow-y: auto;
 }
 .sky-play .picking .eater-button { position: relative; inset: auto; translate: none; flex: none; }
-.sky-play .play-side { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 6px; margin: clamp(12px,5cqw,35px) 0 0; }
+.sky-play .play-side { position: absolute; z-index: 5; inset: 87% 3% auto; display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 6px; margin: 0; }
 .sky-play .play-side .mission, .sky-play .play-side .aid-panel {
   position: static; width: auto; height: auto; min-width: 0; margin: 0;
 }
@@ -565,32 +564,11 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play .aids .aid .game-component { width: min(100%,43px); height: auto; max-width: none; }
 .sky-play .aid .aid-count { top: 0; right: 1px; font-size: 9px; }
 .sky-play.strict-mode .aid-panel h2 { display: block; }
-@media (min-width: 790px) and (min-aspect-ratio: 6/5) {
-  .play-screen.sky-play { width: min(100vw,1180px); min-height: 100dvh; }
-  .sky-play .play-layout { max-width: min(90%,820px); margin: auto; padding-top: clamp(14px,4dvh,48px); }
-  .sky-play .game-stage .board { height: 35dvh; }
-  .sky-play .game-stage .platforms { height: 8dvh; margin-top: 3dvh; }
-  .sky-play .game-stage .lanes { height: 20dvh; }
-  .sky-play .lane .gate { width: min(90%, 101px); }
-  .sky-play .play-side { margin-top: 2dvh; }
-}
-@media (max-width: 789px) and (max-height: 670px) {
-  .sky-play .play-layout { padding-top: 26px; }
-  .sky-play .game-stage .board { height: 31dvh; }
-  .sky-play .game-stage .platforms { margin-top: 14px; }
-}
-
 .sky-play #back { grid-area: back; }
 .sky-play #stage-title { grid-area: title; }
 .sky-play #stage-grade { grid-area: grade; }
 .sky-play .play-head #play-pause, .sky-play .play-head #game-sound, .sky-play .play-head #play-settings {
-  width: clamp(29px,8cqw,48px); height: clamp(29px,8cqw,48px); justify-self: end;
+  width: clamp(24px,7.1cqw,41px); height: clamp(24px,7.1cqw,41px); justify-self: end;
 }
 .sky-play .game-stage .platforms { background: none; border: 0; box-shadow: none; }
 .sky-play .aid-panel .aid-count { color: #fff3c7; text-shadow: 0 1px 2px #220844; }
-@media (min-width: 790px) and (min-aspect-ratio: 6/5) {
-  .sky-play .play-head { max-width: 820px; margin-inline: auto; }
-  .sky-play .play-layout { padding-top: 2dvh; }
-  .sky-play .game-stage .board { height: 32dvh; }
-  .sky-play .game-stage .lanes { height: 19.5dvh; }
-}
