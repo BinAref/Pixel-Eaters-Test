@@ -321,7 +321,7 @@ h1, h2, p { margin: 0; }
   box-shadow: inset 0 2px #ae96d92b, 0 4px 0 #1a142a;
 }
 .road i { width: 6px; height: 4px; border-radius: 2px; background: #ae94ee; box-shadow: 0 0 7px #b59bff; }
-.lanes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(5px,1.8vw,18px); height: 145px; margin: 6px 5px 0; }
+.lanes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(5px,1.8vw,18px); height: 145px; margin: 6px 5px 0; }
 .lane {
   --queue-row: 36px;
   min-width: 0;

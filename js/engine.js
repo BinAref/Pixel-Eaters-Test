@@ -130,7 +130,7 @@
     return new Board(level.w, level.h, decode(level), walls);
   }
 
-  const api = { Board, decode, boardFor, settle, solve };
+  const api = { Board, decode, boardFor, settle, solve, laneCount: 4 };
   if (typeof module !== 'undefined') module.exports = api;
   else root.PixelEngine = api;
 })(globalThis);

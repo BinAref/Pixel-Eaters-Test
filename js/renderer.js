@@ -156,7 +156,7 @@
 
     launch(element, source, slot, duration) {
       const from = this.point(source);
-      const to = this.point(slot, .5, .45);
+      const to = this.point(slot.querySelector('.dock-anchor'));
       const via = this.point(this.stage.querySelector('.road'));
       element.classList.add('traveler');
       element.dataset.pose = 'back';

@@ -144,3 +144,54 @@ dialog[data-kind=pause] .dialog-head, dialog[data-kind=settings] .dialog-head {
 }
 @media (max-width: 660px) { .gate { height: 27px; } }
 .lane:not(.empty) .art-gateOff, .lane.empty .art-gate { display: none; }
+
+/* Round controls and artwork stay inside the painted grid at every scale. */
+.play-screen .platform-space.occupied .platform { transform: none; }
+.play-screen .platform-space .monster {
+  left: 50%; top: var(--dock-center); bottom: auto;
+  translate: -50% -50%; transform: none; animation: none;
+}
+.platform-space { --dock-center: 34%; }
+.dock-anchor { position: absolute; left: 50%; top: var(--dock-center); width: 0; height: 0; pointer-events: none; }
+.play-screen .lanes { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.play-screen .line { min-height: 0; }
+.play-screen .lane-footer { min-width: 0; }
+.play-screen .aid > span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.1; }
+.play-screen .play-head h1 { min-width: 0; }
+@media (min-width: 790px) and (min-aspect-ratio: 6/5) {
+  .play-screen { animation: none; }
+  .play-wordmark { font-size: clamp(18px,2.65cqw,45px); }
+  #back { left: 9%; width: 15%; }
+  #stage-title { display: grid; align-items: center; left: 81.7%; width: 10.5%; height: 4%; top: 1.85%; font-size: clamp(13px,1.95cqw,32px); line-height: 1; }
+  #stage-grade { top: 6.1%; width: 9%; left: 82.4%; font-size: .73cqw; }
+  .play-screen .mission {
+    left: 4.25%; top: 30.35%; width: 13.75%; height: 27.3%;
+    grid-template-rows: minmax(0,2fr) minmax(0,1fr);
+  }
+  .play-screen .mission dl { grid-template-rows: repeat(2,minmax(0,1fr)); }
+  .play-screen .mission dl div, .play-screen .slot-meter {
+    min-height: 0; align-content: center; padding: 0 6% 0 32%; gap: .22cqw;
+  }
+  .play-screen .mission dt, .play-screen #occupied-label { font-size: clamp(9px,1.05cqw,18px); line-height: 1.15; overflow-wrap: normal; }
+  .play-screen .mission dd, .play-screen .slot-meter strong { margin: 0; font-size: clamp(12px,1.55cqw,26px); line-height: 1; }
+  .play-screen .aid-panel {
+    left: 3.55%; top: 61.2%; width: 15.15%; height: 31.9%;
+    display: grid; grid-template-rows: 14% minmax(0,1fr) 13%; gap: 2%;
+    justify-items: stretch; align-items: center;
+  }
+  .play-screen .aid-panel h2 { justify-self: center; margin: 0; font-size: clamp(10px,1.13cqw,18px); padding-inline: .55cqw; line-height: 1.3; }
+  .play-screen .aids {
+    align-self: stretch; grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: repeat(3,minmax(0,1fr)); gap: .35cqw;
+  }
+  .play-screen .aid:has(.game-component) {
+    padding: .16cqw .2cqw; min-height: 0; height: 100%; width: 100%; overflow: hidden;
+    grid-template-rows: minmax(0,1fr) auto; align-content: normal; align-items: center;
+    font-size: clamp(8px,.73cqw,12px); line-height: 1;
+  }
+  .play-screen .aid .game-component { width: auto; height: 100%; max-width: 84%; min-height: 0; }
+  .play-screen .aid .aid-count { font-size: max(8px,.73cqw); }
+  .play-screen .aid-panel p { font-size: clamp(8px,.72cqw,12px); line-height: 1.22; margin: 0; min-height: 0; }
+  .play-screen .lanes { width: 91%; gap: 2.2%; }
+  .play-screen.strict-mode .play-side .aid-panel { grid-template-rows: 19% minmax(0,1fr); }
+}

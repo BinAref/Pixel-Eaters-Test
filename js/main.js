@@ -1,6 +1,6 @@
 (() => {
   const levels = window.PIXEL_LEVELS;
-  const { boardFor, solve, settle } = window.PixelEngine;
+  const { boardFor, solve, settle, laneCount } = window.PixelEngine;
   const app = document.querySelector('#app');
   const dialog = document.querySelector('#dialog');
   const settings = {
@@ -568,7 +568,7 @@
     if (event.key === 'Escape' || event.key.toLowerCase() === 'p') {
       event.preventDefault();
       openPause();
-    } else if (/^[1-5]$/.test(event.key)) {
+    } else if (/^[1-4]$/.test(event.key)) {
       const lane = Number(event.key) - 1;
       const eater = current.queues[lane][0];
       if (eater) current.launch(lane, eater.id);
@@ -615,7 +615,7 @@
         '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
-        '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
+        '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
         this.queues.map((_, index) => '<div class="lane"><div class="gate">' + panel('gate') + panel('gateOff') + '</div>' +
           '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('') +
@@ -724,6 +724,7 @@
             eater.id + '" aria-label="' + t('capacity') + ' ' + eater.n + ' · ' + this.level.colors[eater.c - 1] +
             '"' + (position && this.mode !== 'pick' ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
         }).join('');
+        line.querySelectorAll('.monster').forEach(element => character(element, 'back'));
         line.scrollTop = scroll;
         this.lanes[lane].classList.toggle('empty', !queue.length);
         this.lanes[lane].ariaLabel = t('lane') + ' ' + (lane + 1);
@@ -898,11 +899,11 @@
           if (!solution?.length) return announce('shuffleUnavailable');
           const items = new Map(this.queues.flat().map(eater => [eater.id, eater]));
           const old = this.queues.map(queue => queue.map(eater => eater.id).join(',')).join('/');
-          let offset = Math.floor(Math.random() * 5);
+          let offset = Math.floor(Math.random() * laneCount);
           do {
-            this.queues = Array.from({ length: 5 }, () => []);
-            solution.forEach((id, index) => this.queues[(index + offset) % 5].push(items.get(id)));
-            offset = (offset + 1) % 5;
+            this.queues = Array.from({ length: laneCount }, () => []);
+            solution.forEach((id, index) => this.queues[(index + offset) % laneCount].push(items.get(id)));
+            offset = (offset + 1) % laneCount;
           } while (old === this.queues.map(queue => queue.map(eater => eater.id).join(',')).join('/'));
           this.witness = solution;
           this.highlighted = null;
@@ -956,14 +957,7 @@
           audio.play('land');
           this.refreshSlots();
           this.refreshAids();
-          if (settings.effects) {
-            const landed = this.platforms[index].querySelector('.monster');
-            landed.animate([
-              { translate: '0 5px', scale: '1.14 .85' }, { translate: '0 -4px', scale: '.96 1.06', offset: .55 },
-              { translate: '0 -2px', scale: '1' },
-            ], { duration: 155 * this.speed, easing: 'ease-out' });
-            eater.next = now + 135 * this.speed;
-          }
+          if (settings.effects) eater.next = now + 135 * this.speed;
         }
         const element = this.platforms[index].querySelector('.monster');
         if (!eater.n) {

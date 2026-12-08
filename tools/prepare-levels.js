@@ -1,5 +1,5 @@
 const fs = require('node:fs');
-const { Board, decode, boardFor } = require('../js/engine.js');
+const { Board, decode, boardFor, laneCount } = require('../js/engine.js');
 
 const artwork = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 
@@ -92,7 +92,7 @@ function pattern(initial, random, variation, strict = false) {
 
 function layout(pattern, random, strict = false) {
   const { sequence, choices } = pattern;
-  const lanes = Array.from({ length: 5 }, () => []);
+  const lanes = Array.from({ length: laneCount }, () => []);
   const solution = [];
   for (let step = 0; step < sequence.length; step++) {
     let lastViable = -1;
@@ -110,7 +110,7 @@ function layout(pattern, random, strict = false) {
     solution.push(lane);
   }
   const queues = lanes.map(lane => lane.map(step => sequence[step]));
-  const cursors = Array(5).fill(0);
+  const cursors = Array(laneCount).fill(0);
   let pressure = 0;
   let branching = 0;
   let alternatives = 0;
@@ -118,7 +118,7 @@ function layout(pattern, random, strict = false) {
     const front = lanes.map((queue, index) => queue[cursors[index]]).filter(move => move !== undefined);
     const traps = front.filter(move => choices[step][move] > 0);
     const weight = 1 - .45 * step / solution.length;
-    pressure += weight * (traps.reduce((sum, move) => sum + choices[step][move], 0) / 4 +
+    pressure += weight * (traps.reduce((sum, move) => sum + choices[step][move], 0) / (laneCount - 1) +
       (traps.length === front.length - 1 && front.length >= 3 ? .19 : 0));
     branching += Number(front.length > 1);
     alternatives += traps.length;
