@@ -1,12 +1,12 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v19';
+const cacheName = cachePrefix + 'v20';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/islands.css', 'css/game-art.css', 'css/app-shell.css',
-  'js/engine.js', 'js/custom-level.js', 'js/custom-store.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
+  'js/engine.js', 'js/custom-level.js', 'js/custom-store.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/challenges.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
   'assets/fonts/Cairo.ttf', 'assets/fonts/SpaceGrotesk.ttf',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png',
@@ -14,8 +14,12 @@ const shell = [
     'home-reference.png', 'home-components.png', 'home-island.png', 'island-sky.webp',
     'island-mascot.webp', 'grass-flowers.webp', 'playfield-original.png', 'game-components.png',
     'character-frames.png', 'grass-dock.webp', 'stone-dock.webp', 'reference-settings.webp',
-    'reference-pause.webp', 'outcome-win.webp', 'outcome-rescue.webp', 'outcome-loss.webp',
+    'reference-pause.webp', 'outcome-win.webp', 'outcome-rescue.webp', 'outcome-loss.webp', 'challenge-island.webp',
   ].map(name => 'assets/interface/' + name),
+  ...[
+    '01-crystal-key', '02-sunflower', '03-sunset-balloon', '04-star-rocket', '05-woodland-owl',
+    '06-coral-turtle', '07-deep-jellyfish', '08-emerald-dragon', '09-cloud-castle', '10-golden-phoenix',
+  ].map(name => 'assets/challenges/' + name + '.png'),
 ];
 const shellURLs = new Set(shell.map(path => new URL(path, scope).href));
 const index = new URL('index.html', scope).href;
