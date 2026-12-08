@@ -160,6 +160,7 @@
       const via = this.point(this.stage.querySelector('.road'));
       element.classList.add('traveler');
       element.dataset.pose = 'back';
+      window.PixelArtwork.character(element, 'back');
       this.stage.append(element);
       const bounds = element.getBoundingClientRect();
       const coat = element.style.getPropertyValue('--coat');
@@ -252,6 +253,10 @@
           stretch = 1 + Math.sin(jump * Math.PI * 2) * .12;
         }
         if (element.dataset.pose !== pose) element.dataset.pose = pose;
+        const animation = pose === 'left' || pose === 'right' ? 'walk' : pose === 'front' ? 'idle' : pose;
+        const progress = animation === 'walk' ? (((t - .27) / .39) * 2) % 1 :
+          animation === 'jump' ? (t - .66) / .34 : 0;
+        window.PixelArtwork.character(element, animation, progress, pose === 'left');
         element.style.transform = 'translate(' + (x - halfWidth) + 'px,' + (height - halfHeight) +
           'px) rotate(' + tilt + 'deg) scale(' + (2 - stretch) + ',' + stretch + ')';
         return true;

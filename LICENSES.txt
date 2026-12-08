@@ -30,3 +30,8 @@ generated with OpenAI image generation for this project.
 The floating island, sky, mascot and grass decoration artwork in
 assets/interface was also generated with OpenAI image generation for this
 project.
+
+The gameplay board, interface component sheet, and character storyboard
+in assets/interface were supplied by the user. The character animation
+atlas was prepared from the supplied storyboard by removing its guide
+panels and labels.

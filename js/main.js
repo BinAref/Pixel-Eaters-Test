@@ -8,6 +8,7 @@
     shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const audio = new window.PixelAudio();
+  const { panel, tint, character } = window.PixelArtwork;
   audio.configure(settings);
   const solved = new Set();
   const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
@@ -145,12 +146,13 @@
   }
 
   function monster(color, count, decorated = '') {
-    return '<span class="monster ' + decorated + '" style="--coat:' + color + '"><i class="fins"><i></i><i></i></i>' +
+    return '<span class="monster ' + decorated + '" style="--coat:' + color + ';--character-tint:' + tint(color) + '"><i class="character-frame" aria-hidden="true"></i><i class="fins"><i></i><i></i></i>' +
       '<span class="monster-face"><i class="eye"></i><i class="eye"></i></span><i class="mouth"></i>' +
       '<b class="monster-number">' + count + '</b></span>';
   }
 
   function header() {
+    document.documentElement.dataset.screen = screen;
     document.documentElement.lang = settings.language;
     document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = settings.theme;
@@ -158,7 +160,7 @@
     html('brand-mark', brand);
     html('nav-links', ['home', 'levels'].map(key => '<button data-screen="' + key + '" class="' +
       (screen === key ? 'active' : '') + '">' + t(key) + '</button>').join(''));
-    document.querySelectorAll('[data-screen]').forEach(button => {
+    document.querySelectorAll('#nav-links [data-screen]').forEach(button => {
       button.onclick = () => navigate(button.dataset.screen);
     });
     html('language', settings.language === 'ar' ? 'EN' : 'ع');
@@ -450,14 +452,14 @@
   });
 
   let settingsFromPause = false;
-  const islandMascot = '<img class="dialog-mascot" src="assets/interface/island-mascot.webp" alt="">';
+  const islandMascot = '<div class="dialog-mascot">' + panel('mascot') + '</div>';
 
   function openPause() {
     if (!current || current.finished || current.failed) return;
     const action = (id, symbol, label, primary = false) => '<button id="' + id + '" class="' +
-      (primary ? 'primary' : 'secondary') + '">' + icon(symbol) + '<span>' + t(label) + '</span></button>';
+      (primary ? 'primary' : 'secondary') + '">' + panel(symbol) + '<span>' + t(label) + '</span></button>';
     showDialog('pause', islandMascot + '<div class="dialog-head"><h2>' + t('pause') +
-      '</h2><button id="close-pause" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
+      '</h2><button id="close-pause" class="icon-button" aria-label="' + t('close') + '">' + panel('close') +
       '</button></div><div class="pause-actions">' + action('resume', 'play', 'resume', true) +
       action('pause-settings', 'gear', 'settings') + action('pause-restart', 'restart', 'restart') +
       action('pause-map', 'island', 'exitMap') + '</div>');
@@ -480,7 +482,7 @@
         '</select></label>';
     };
     showDialog('settings', islandMascot + '<div class="dialog-head"><h2>' + t('settings') + '</h2><button id="close-settings" class="icon-button" aria-label="' +
-      t('close') + '">' + icon('close') + '</button></div><div class="settings-panels"><fieldset><legend>' + icon('speaker') +
+      t('close') + '">' + panel('close') + '</button></div><div class="settings-panels"><fieldset><legend>' + icon('speaker') +
       t('audio') + '</legend>' + options('sound', ['on', 'off']) + options('music', ['on', 'off']) +
       '<label class="option volume-row"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
       settings.volume + '%</output><input type="range" id="volume" min="0" max="100" value="' + settings.volume + '"></label></fieldset>' +
@@ -615,13 +617,13 @@
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
-        this.queues.map((_, index) => '<div class="lane"><div class="gate"><i></i></div>' +
+        this.queues.map((_, index) => '<div class="lane"><div class="gate">' + panel('gate') + panel('gateOff') + '</div>' +
           '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('') +
         '</div><canvas id="effects" class="fx" aria-hidden="true"></canvas></div></div>' +
         '<aside class="play-side"><div class="mission"><div class="mission-art" style="--art-accent:' + this.level.colors[0] +
         '"><img src="' + image(this.level) + '" alt=""><span class="mission-category">' + t(this.level.category) + '</span></div>' +
-        '<dl><div><dt id="move-label"></dt><dd id="move-count"></dd></div><div><dt id="remaining-label"></dt><dd id="remaining-count"></dd></div></dl>' +
-        '<div class="slot-meter"><span id="occupied-label"></span><div id="slot-pips" aria-hidden="true"></div><strong id="occupied-count" dir="ltr"></strong></div></div>' +
+        '<dl><div>' + panel('shuffle') + '<dt id="move-label"></dt><dd id="move-count"></dd></div><div>' + panel('pixels') + '<dt id="remaining-label"></dt><dd id="remaining-count"></dd></div></dl>' +
+        '<div class="slot-meter">' + panel('stack') + '<span id="occupied-label"></span><div id="slot-pips" aria-hidden="true"></div><strong id="occupied-count" dir="ltr"></strong></div></div>' +
         '<div class="aid-panel"><h2 id="aid-heading"></h2><div class="aids"></div><p id="guidance"></p></div></aside></div></section>';
       this.stage = app.querySelector('.game-stage');
       this.platforms = [...this.stage.querySelectorAll('.platform-space')];
@@ -658,12 +660,12 @@
       html('occupied-label', t('occupied'));
       this.stage.querySelector('#board').ariaLabel = levelName(this.index) + ' · ' + t(this.level.category) + ' · ' + t('guidance');
       const back = document.getElementById('back');
-      back.innerHTML = icon('back');
+      back.innerHTML = '<span class="play-wordmark" dir="ltr">Pixel<span>Eaters</span></span>' + icon('back');
       back.ariaLabel = t('home');
-      back.firstElementChild.style.transform = settings.language === 'ar' ? 'scaleX(-1)' : '';
-      html('play-pause', icon('pause'));
+      back.lastElementChild.style.transform = settings.language === 'ar' ? 'scaleX(-1)' : '';
+      html('play-pause', panel('pause'));
       document.getElementById('play-pause').ariaLabel = t('pause');
-      html('play-settings', icon('gear'));
+      html('play-settings', panel('gear'));
       document.getElementById('play-settings').ariaLabel = t('settings');
       this.refreshQueues();
       this.refreshAids();
@@ -671,7 +673,7 @@
 
     refreshSoundControl() {
       const button = document.getElementById('game-sound');
-      button.innerHTML = icon(settings.sound ? 'speaker' : 'mute');
+      button.innerHTML = panel('speaker') + (settings.sound ? '' : '<i class="sound-slash" aria-hidden="true"></i>');
       button.ariaLabel = t(settings.sound ? 'unmuted' : 'muted');
       button.setAttribute('aria-pressed', String(!settings.sound));
     }
@@ -691,6 +693,9 @@
         if (eater.arrival) eater.arrival += elapsed;
         if (eater.next) eater.next += elapsed;
         if (eater.exit) eater.exit += elapsed;
+        if (eater.exitStart) eater.exitStart += elapsed;
+        if (eater.biteAt) eater.biteAt += elapsed;
+        if (eater.napAt) eater.napAt += elapsed;
       }
       if (this.stalledAt != null) this.stalledAt += elapsed;
       this.renderer.delay(elapsed);
@@ -739,9 +744,12 @@
         element.classList.toggle('locked', locked);
         element.classList.toggle('occupied', occupied);
         const old = element.querySelector('.monster');
+        if (element.dataset.land !== String(locked)) {
+          element.dataset.land = locked;
+          element.firstElementChild.innerHTML = panel(locked ? 'cracked' : 'platform') + (locked ? icon('lock') : '');
+        }
         if (!occupied) {
           old?.remove();
-          element.firstElementChild.innerHTML = locked ? icon('lock') : '';
         } else if (previousId !== String(eater.id)) {
           old?.remove();
           element.insertAdjacentHTML('beforeend', monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : ''));
@@ -781,7 +789,7 @@
         if (key === 'slot') disabled ||= this.unlocked;
         if (['pick', 'special', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
         return '<button class="aid" data-aid="' + key + '" aria-pressed="' + (this.mode === key) + '"' +
-          (disabled ? ' disabled' : '') + '>' + icon(key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
+          (disabled ? ' disabled' : '') + '>' + panel(key === 'slot' ? 'cracked' : key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
       }).join('');
       html('guidance', t(this.strict ? 'strictRules' : this.mode ? this.mode + 'Mode' : 'guidance'));
       html('move-count', this.moves);
@@ -959,12 +967,27 @@
         }
         const element = this.platforms[index].querySelector('.monster');
         if (!eater.n) {
-          if (now < eater.exit) continue;
+          if (now < eater.exit) {
+            if (now >= eater.exitStart) character(element, 'exit', (now - eater.exitStart) / (eater.exit - eater.exitStart));
+            else character(element, 'bite', .48);
+            continue;
+          }
           if (settings.effects) this.renderer.burst(element, this.level.colors[eater.c - 1]);
           this.slots[index] = null;
           redrawSlots = true;
           audio.play('clear');
           continue;
+        }
+        const napping = this.waiting(eater);
+        if (napping) eater.napAt ??= now;
+        else eater.napAt = null;
+        const biteProgress = (now - (eater.biteAt ?? -Infinity)) / (250 * this.speed);
+        if (settings.effects && napping && (biteProgress >= 1)) {
+          character(element, 'sleep', Math.min(1, (now - eater.napAt) / 520));
+        } else if (settings.effects && biteProgress < 1) {
+          character(element, 'bite', biteProgress);
+        } else {
+          character(element, napping ? 'sleep' : 'idle', napping ? 1 : 0);
         }
         if (now < eater.next) continue;
         eater.next = now + (settings.effects ? 82 : 57) * this.speed;
@@ -975,12 +998,7 @@
         const onImpact = () => audio.play('bite', eater.c);
         if (settings.effects) {
           const mouth = element.querySelector('.mouth');
-          if (!eater.chomp || ['finished', 'idle'].includes(eater.chomp.playState)) {
-            eater.chomp = mouth.animate([
-              { transform: 'scaleY(.63)' }, { transform: 'scale(1.24,2.15)', offset: .58 },
-              { transform: 'scaleY(.68)' },
-            ], { duration: 260 * this.speed, easing: 'ease-in-out' });
-          }
+          if (biteProgress >= 1) eater.biteAt = now;
           if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape);
           this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight, onImpact);
         } else {
@@ -989,7 +1007,8 @@
         eater.n--;
         element.querySelector('.monster-number').textContent = eater.n;
         if (!eater.n) {
-          eater.exit = now + (settings.effects ? flight + 100 * this.speed : 1);
+          eater.exitStart = now + (settings.effects ? flight : 0);
+          eater.exit = eater.exitStart + (settings.effects ? 310 * this.speed : 1);
           element.classList.add('exiting');
         }
         this.dirty = true;
