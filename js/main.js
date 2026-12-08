@@ -454,9 +454,10 @@
 
   const islandMascot = '<div class="dialog-mascot">' + panel('mascot') + '</div>';
 
+  const hotspot = (id, label) => '<button id="' + id + '" class="settings-hotspot" aria-label="' + t(label) + '"></button>';
+
   function openPause() {
     if (!current || current.finished || current.failed) return;
-    const hotspot = (id, label) => '<button id="' + id + '" class="settings-hotspot" aria-label="' + t(label) + '"></button>';
     showDialog('pause', '<h2>' + t('pause') + '</h2>' +
       hotspot('close-pause', 'close') + hotspot('pause-map', 'exitMap') +
       hotspot('pause-restart', 'restart') + hotspot('resume', 'resume'));
@@ -1067,13 +1068,12 @@
         Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
           '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
           ';--delay:' + Math.random() * .7 + 's;--drift:' + (Math.random() - .5) * 130 + 'px"></i>').join('') + '</div>' : '';
-      showDialog('win', '<div class="result result-win">' + confetti + '<div class="result-scene"><img class="result-character" src="assets/interface/victory.webp" alt=""></div>' +
-        '<h2>' + t('won') + '</h2><div class="result-summary"><div class="result-display"><img class="result-art" src="' + image(this.level) +
-        '" alt=""></div><div><strong>' + levelName(this.index) + '</strong><span>' + t('moves') + ' · ' + this.moves + '</span></div>' +
-        grade(this.level) + '</div><div class="actions">' + (this.index + 1 < levels.length ? '<button class="primary" id="next">' + t('next') + '</button>' : '') +
-        '<button class="secondary" id="replay">' + t('replay') + '</button><button class="secondary" id="quit">' + t('home') + '</button></div></div>');
-      if (this.index + 1 < levels.length) click('next', () => start(this.index + 1));
-      click('replay', () => start(this.index));
+      const hasNext = this.index + 1 < levels.length;
+      showDialog('win', '<div class="outcome-dialog outcome-win">' + confetti +
+        '<h2 class="visually-hidden">' + t('won') + '</h2>' +
+        '<p class="visually-hidden">' + levelName(this.index) + ' · ' + t('moves') + ' ' + this.moves + '</p>' +
+        hotspot('quit', 'home') + hotspot('next', hasNext ? 'next' : 'home') + '</div>');
+      click('next', () => hasNext ? start(this.index + 1) : navigate('home'));
       click('quit', () => navigate('home'));
     }
 
@@ -1082,11 +1082,10 @@
       audio.play('lose');
       if (settings.vibration) navigator.vibrate?.(60);
       const recover = this.aids.slot && !this.unlocked;
-      showDialog('loss', '<div class="result result-loss"><div class="result-scene"><img class="result-character" src="assets/interface/retry.webp" alt=""></div><h2>' +
-        t('lost') + '</h2><p>' + t(this.strict ? 'strictBlocked' : 'blocked') + '</p><div class="actions">' +
-        '<button class="primary" id="retry">' + t('retry') + '</button>' +
-        (recover ? '<button class="secondary" id="recover">' + icon('slot') + t('slot') + '</button>' : '') +
-        '<button class="secondary" id="quit">' + t('home') + '</button></div></div>');
+      showDialog('loss', '<div class="outcome-dialog ' + (recover ? 'outcome-rescue' : 'outcome-loss') +
+        '"><h2 class="visually-hidden">' + t('lost') + '</h2><p class="visually-hidden">' +
+        t(this.strict ? 'strictBlocked' : 'blocked') + '</p>' + hotspot('quit', 'home') +
+        (recover ? hotspot('recover', 'slot') : '') + hotspot('retry', 'retry') + '</div>');
       click('retry', () => start(this.index));
       if (recover) click('recover', () => {
         closeDialog();
