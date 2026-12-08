@@ -72,6 +72,47 @@
     }
   }
 
+  // Join islands in the source artwork with the shortest missing pixel paths.
+  function connectArtwork(grid, width, height) {
+    const board = new Board(width, height, grid);
+    const first = grid.findLastIndex(Boolean);
+    const connected = new Set([first]);
+    function flood(start) {
+      const pending = [start];
+      for (const index of pending) {
+        for (const next of board.neighbors(index)) {
+          if (!grid[next] || connected.has(next)) continue;
+          connected.add(next);
+          pending.push(next);
+        }
+      }
+    }
+    flood(first);
+    let count = board.left;
+    while (connected.size < count) {
+      const pending = [...connected];
+      const previous = new Map(pending.map(index => [index, -1]));
+      for (const index of pending) {
+        if (grid[index] && !connected.has(index)) {
+          for (let cell = previous.get(index); cell !== -1 && !connected.has(cell); cell = previous.get(cell)) {
+            grid[cell] = grid[index];
+            count++;
+          }
+          connected.add(index);
+          flood(index);
+          break;
+        }
+        for (const next of board.neighbors(index)) {
+          const x = next % width;
+          const y = Math.floor(next / width);
+          if (x < 2 || x >= width - 2 || y < 2 || y >= height - 2 || previous.has(next)) continue;
+          previous.set(next, index);
+          pending.push(next);
+        }
+      }
+    }
+  }
+
   function settle(board, active) {
     let changed;
     do {
@@ -138,7 +179,7 @@
     return new Board(level.w, level.h, decode(level), walls);
   }
 
-  const api = { Board, decode, boardFor, settle, solve, laneCount: 4 };
+  const api = { Board, connectArtwork, decode, boardFor, settle, solve, laneCount: 4 };
   if (typeof module !== 'undefined') module.exports = api;
   else root.PixelEngine = api;
 })(globalThis);

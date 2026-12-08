@@ -559,11 +559,20 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   touch-action: manipulation;
 }
 .reference-progress { position: absolute; display: grid; place-items: center; }
-.level-card:disabled { opacity: 1; cursor: default; transform: none; }
-.level-card:disabled img { animation: none; }
-.card-lock {
-  position: absolute; inset-block-start: 5px; inset-inline-end: 5px;
-  display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%;
-  background: #201937; color: #ffda88;
+.card-stars {
+  position: absolute; inset-block-end: 4px; inset-inline-end: 5px;
+  background: #231735e8; border-radius: 12px; padding: 3px 4px;
 }
-.card-lock .icon { width: 14px; height: 14px; }
+.card-stars .icon { width: 14px; height: 14px; }
+.map-node .star-rating .icon { width: clamp(9px,3cqw,14px); height: clamp(9px,3cqw,14px); }
+.gallery-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.gallery-actions button { min-height: 34px; padding-block: 4px; }
+.custom-level-form { display: grid; gap: 10px; }
+.custom-level-form label { display: grid; gap: 3px; }
+.custom-level-form input { width: 100%; padding: 7px; color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+.custom-level-status:empty { display: none; }
+@media (max-width: 480px) {
+  .gallery-actions { justify-content: flex-start; }
+  .library-top { flex-wrap: wrap; }
+}
+.custom-rating .icon { width: 12px; height: 12px; }

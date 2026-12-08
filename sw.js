@@ -1,12 +1,12 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v6';
+const cacheName = cachePrefix + 'v7';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/islands.css', 'css/game-art.css', 'css/app-shell.css',
-  'js/engine.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
+  'js/engine.js', 'js/custom-level.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
   'assets/fonts/Cairo.ttf', 'assets/fonts/SpaceGrotesk.ttf',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png',

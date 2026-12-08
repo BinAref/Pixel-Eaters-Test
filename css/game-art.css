@@ -404,12 +404,13 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 }
 .outcome-dialog {
   position: relative;
+  container-type: inline-size;
   isolation: isolate;
   background: var(--outcome-art) center / 100% 100% no-repeat;
 }
 .outcome-dialog .confetti { z-index: 1; }
 .outcome-dialog .settings-hotspot { border-radius: 21%; z-index: 2; }
-.outcome-win { --outcome-art: url('../assets/interface/outcome-win.webp'); aspect-ratio: 630 / 668; }
+.outcome-win { --outcome-art: url('../assets/interface/outcome-win.webp'); aspect-ratio: 1217 / 1292; }
 .outcome-rescue { --outcome-art: url('../assets/interface/outcome-rescue.webp'); aspect-ratio: 655 / 623; }
 .outcome-loss { --outcome-art: url('../assets/interface/outcome-loss.webp'); aspect-ratio: 654 / 623; }
 .outcome-win button { top: 51.9%; width: 32.5%; height: 20.2%; }
@@ -572,3 +573,36 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 }
 .sky-play .game-stage .platforms { background: none; border: 0; box-shadow: none; }
 .sky-play .aid-panel .aid-count { color: #fff3c7; text-shadow: 0 1px 2px #220844; }
+
+.theme-toggle {
+  top: 12.5%; left: 5%; min-height: 7%; padding: 1% 3%;
+  display: inline-flex; gap: .45em; align-items: center;
+  font: 800 4cqw/1 Cairo,sans-serif; color: #fff4d8;
+  border: 2px solid #ffd47b; border-radius: .65em; background: #2b2049;
+}
+[data-theme=dark] .reference-backdrop { filter: brightness(.58) saturate(.88); }
+[data-theme=dark] .play-screen.sky-play {
+  background-image: linear-gradient(#0b102b70, #080c24a3), url('../assets/interface/playfield-original.png');
+}
+[data-theme=dark] .sky-play .game { background: none; }
+[data-theme=dark] .sky-play .play-side .mission { background: #191c3b; color: #fff3da; border-color: #676697; }
+[data-theme=dark] .sky-play #back, [data-theme=dark] .sky-play #stage-title { background: linear-gradient(#393360,#1b1b38); }
+[data-theme=dark] .advanced-options { background: #262041; color: #fff1de; }
+
+.sky-play .aid-panel .aid:disabled { opacity: 1; }
+.sky-play .aid-panel .aid:disabled .game-component { opacity: .46; }
+.sky-play .aid-panel .aid-count {
+  inset: -4px 0 auto auto; z-index: 1; min-width: 16px; height: 16px;
+  padding: 0 2px; display: grid; place-items: center;
+  border-radius: 9px; border: 1px solid #ffc95e;
+  color: #fff7da; background: #2a1748; text-shadow: none; font-size: 11px; line-height: 1;
+}
+.star-rating, .empty-stars { display: inline-flex; align-items: center; }
+.star-rating { color: #ffd64e; direction: ltr; }
+.star-rating .empty-stars { color: #876e80; }
+.star-rating .icon { flex: none; }
+.outcome-stars {
+  position: absolute; inset: 32.3% 0 auto; justify-content: center;
+  gap: 1%; pointer-events: none; filter: drop-shadow(0 2px 2px #3a1526);
+}
+.outcome-stars .icon { width: auto; height: 9cqw; }

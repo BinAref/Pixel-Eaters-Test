@@ -329,12 +329,28 @@
       const point = u => [from[0] + dx * u, from[1] + dy * u - Math.sin(Math.PI * u) * arc];
       const [x, y] = point(travel);
       ctx.save();
-      for (let step = 3; step > 0; step--) {
-        const before = Math.max(0, travel - step * .038);
-        if (!before) continue;
-        const [tailX, tailY] = point(before);
-        ctx.globalAlpha = .48 / step;
-        tile(ctx, tailX, tailY, size * (.44 - step * .067), light.fill, shape);
+      const tailStart = Math.max(0, travel - .23);
+      const [tailX, tailY] = point(tailStart);
+      if (travel > .02) {
+        const glow = ctx.createLinearGradient(tailX, tailY, x, y);
+        glow.addColorStop(0, 'transparent');
+        glow.addColorStop(1, light.fill);
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        for (let step = 1; step <= 7; step++) {
+          ctx.lineTo(...point(tailStart + (travel - tailStart) * step / 7));
+        }
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = glow;
+        ctx.shadowColor = light.fill;
+        ctx.shadowBlur = Math.min(13, Math.max(5, size));
+        ctx.lineWidth = Math.max(3, size * .5);
+        ctx.globalAlpha = .52;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = Math.max(1, size * .16);
+        ctx.globalAlpha = .92;
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
       ctx.translate(x, y);

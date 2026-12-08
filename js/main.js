@@ -8,6 +8,27 @@
     shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const settings = { ...defaultSettings };
+  const themeKey = 'pixel-eaters-theme';
+  const ratingsKey = 'pixel-eaters-ratings';
+  const ratings = new Map();
+  try {
+    if (localStorage.getItem(themeKey) === 'dark') settings.theme = 'dark';
+    for (const [index, stars] of Object.entries(JSON.parse(localStorage.getItem(ratingsKey) || '{}'))) {
+      const stage = Number(index);
+      if (Number.isInteger(stage) && stage >= 0 && stage < levels.length &&
+          Number.isInteger(stars) && stars >= 1 && stars <= 3) ratings.set(stage, stars);
+    }
+  } catch {
+    // The game can run without access to storage.
+  }
+
+  function saveLocal(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // The current session still retains this state.
+    }
+  }
   const audio = new window.PixelAudio();
   const { panel, tint, character } = window.PixelArtwork;
   audio.configure(settings);
@@ -34,6 +55,13 @@
   const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
   const words = {
     home: ['خريطة الجزر', 'Island map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
+    customLevel: ['مرحلتك الخاصة', 'Custom level'],
+    createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
+    selectImage: ['اختر صورة', 'Choose image'],
+    createAndPlay: ['أنشئ والعب', 'Create and play'],
+    creating: ['جارٍ تحويل الصورة…', 'Converting image…'],
+    customImageError: ['تعذّر تحويل الصورة. اختر صورة مرئية بصيغة PNG أو JPG أو WebP.', 'Could not convert the image. Choose a visible PNG, JPG, or WebP.'],
+    rating: ['النجوم', 'Stars'], aidRemaining: ['المتبقي', 'Remaining'],
     choose: ['اختيار المرحلة', 'Choose a level'], settings: ['الإعدادات', 'Settings'],
     island: ['المستوى', 'Level'], completed: ['المراحل المكتملة', 'Stages cleared'],
     previousIsland: ['الجزيرة السابقة', 'Previous island'], nextIsland: ['الجزيرة التالية', 'Next island'],
@@ -120,10 +148,12 @@
   const image = level => 'data:image/png;base64,' + level.thumb;
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
-  const levelName = index => t('level') + ' ' + (index + 1);
+  const levelName = index => index === -1 ? t('customLevel') : t('level') + ' ' + (index + 1);
   const html = (id, value) => { document.getElementById(id).innerHTML = value; };
   const click = (id, handler) => { document.getElementById(id).onclick = handler; };
   let screen = 'home';
+  let customLevel = null;
+  let customBest = 0;
   let current = null;
   let modal = '';
   let toastTimer;
@@ -188,17 +218,26 @@
     document.getElementById('settings').ariaLabel = t('settings');
   }
 
+  function starRating(count, className) {
+    return '<span class="star-rating ' + className + '" aria-label="' + t('rating') + ' ' + count + ' / 3">' +
+      icon('star').repeat(count) +
+      (count < 3 ? '<span class="empty-stars" aria-hidden="true">' + icon('star').repeat(3 - count) + '</span>' : '') +
+      '</span>';
+  }
+
+  function bestStars(index) {
+    return ratings.get(index) || (solved.has(index) ? 3 : 0);
+  }
+
   function cards(entries) {
     return entries.map(index => {
       const level = levels[index];
-      const locked = !canPlay(index);
+      const stars = bestStars(index);
       const name = level.name.replaceAll('"', '&quot;');
-      return '<button class="level-card" data-level="' + index + '" title="' + name + '"' +
-        (locked ? ' disabled aria-label="' + levelName(index) + ' · ' + name + ' · ' + t('lockedRound') + '"' : '') + '>' +
+      return '<button class="level-card" data-level="' + index + '" title="' + name + '">' +
         '<span class="level-art" style="--art-accent:' + level.colors[0] + '"><span class="art-grid"></span>' +
         '<img src="' + image(level) + '" loading="lazy" alt="">' +
-        (locked ? '<span class="card-lock" aria-hidden="true">' + icon('lock') + '</span>' :
-          solved.has(index) ? '<span class="solved">' + icon('check') + '</span>' : '') +
+        (stars ? starRating(stars, 'card-stars') : '') +
         '</span><span class="card-meta"><span><strong>' + levelName(index) + '</strong><small>' + t(level.category) +
         '</small></span>' + grade(level) + '</span></button>';
     }).join('');
@@ -222,7 +261,7 @@
     return '<button class="map-node ' + state + (state === 'open' ? ' current' : '') + (sprite ? ' uses-sprite' : '') +
       '" data-level="' + index + '" aria-label="' + name + ' · ' + label + '"' + (state === 'locked' ? ' disabled' : '') +
       ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + (index + 1) +
-      '</span>' + (state === 'cleared' ? '<i class="round-symbol">' + icon('star').repeat(3) + '</i>' :
+      '</span>' + (state === 'cleared' ? starRating(bestStars(index), 'round-symbol') :
       state === 'locked' && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
   }
 
@@ -316,8 +355,12 @@
     const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
     const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
     app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t('choose') +
-      '</h1><p id="results-count"></p></div><button id="random" class="primary">' + icon('shuffle') + t('random') +
-      '</button></div><div class="filter-shell"><div class="search-row">' + icon('pick') +
+      '</h1><p id="results-count"></p></div><div class="gallery-actions"><button id="create-level" class="primary">' +
+      icon('pixel') + t('createLevel') + '</button>' +
+      (customLevel ? '<button id="play-custom" class="secondary">' + t('customLevel') +
+        (customBest ? starRating(customBest, 'custom-rating') : '') + '</button>' : '') +
+      '<button id="random" class="secondary">' + icon('shuffle') + t('random') +
+      '</button></div></div><div class="filter-shell"><div class="search-row">' + icon('pick') +
       '<input id="level-search" type="search" inputmode="numeric" placeholder="' + t('search') + '" aria-label="' + t('search') +
       '"><button id="filter-toggle" class="secondary" aria-controls="catalog-filters">' + icon('filter') + t('filters') +
       '</button></div><div class="filters" id="catalog-filters">' +
@@ -337,6 +380,8 @@
       difficulty: document.getElementById('difficulty'), order: document.getElementById('order') };
     const filterToggle = document.getElementById('filter-toggle');
     const randomButton = document.getElementById('random');
+    click('create-level', openCustomLevel);
+    if (customLevel) click('play-custom', () => start(-1));
 
     function setExpanded() {
       filterToggle.setAttribute('aria-expanded', libraryState.expanded);
@@ -363,7 +408,7 @@
 
     function update() {
       const entries = matches();
-      randomButton.disabled = !entries.some(canPlay);
+      randomButton.disabled = !entries.length;
       const small = innerWidth <= 660;
       const size = small ? (innerHeight < 740 || libraryState.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
       const total = Math.max(1, Math.ceil(entries.length / size));
@@ -397,12 +442,41 @@
       update();
     };
     click('random', () => {
-      const pool = matches().filter(canPlay);
+      const pool = matches();
       if (pool.length) start(pool[Math.floor(Math.random() * pool.length)]);
     });
     libraryResize = update;
     setExpanded();
     update();
+  }
+
+  function openCustomLevel() {
+    showDialog('custom-level', '<div class="dialog-head"><h2>' + t('createLevel') +
+      '</h2><button id="close-custom" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
+      '</button></div><form class="custom-level-form"><label>' + t('selectImage') +
+      '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' +
+      t('difficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
+      '<p class="custom-level-status" role="status"></p><button class="primary">' + t('createAndPlay') + '</button></form>');
+    click('close-custom', closeDialog);
+    const form = dialog.querySelector('form');
+    const status = form.querySelector('[role=status]');
+    const submit = form.querySelector('button');
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled || !form.reportValidity()) return;
+      submit.disabled = true;
+      status.textContent = t('creating');
+      try {
+        const created = await window.PixelCustomLevel.create(form.elements.picture.files[0], form.elements.difficulty.valueAsNumber);
+        if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
+        customLevel = created;
+        customBest = 0;
+        start(-1);
+      } catch {
+        status.textContent = t('customImageError');
+        submit.disabled = false;
+      }
+    };
   }
 
   let libraryResize = null;
@@ -425,8 +499,9 @@
     window.scrollTo(0, 0);
   }
 
-  function start(index) {
-    if (!canPlay(index)) return;
+  function start(index, gallery = screen === 'levels' || Boolean(current?.gallery)) {
+    if (index === -1 ? !customLevel || !gallery :
+        !Number.isInteger(index) || index < 0 || index >= levels.length || (!gallery && !canPlay(index))) return;
     closeDialog();
     audio.setPlaying(true);
     audio.play('navigate');
@@ -434,9 +509,9 @@
     current?.destroy();
     screen = 'play';
     document.documentElement.classList.remove('reference-home');
-    islandPage = Math.floor(index / 10);
+    if (index >= 0 && !gallery) islandPage = Math.floor(index / 10);
     header();
-    current = new Game(index);
+    current = new Game(index, gallery);
     current.mount();
     window.scrollTo(0, 0);
   }
@@ -496,7 +571,10 @@
 
   function openArtworkSettings() {
     const toggles = [['sound', 'soundEffects'], ['music', 'music'], ['vibration', 'vibration']];
+    const dark = settings.theme === 'dark';
     showDialog('settings', '<h2>' + t('settings') + '</h2>' +
+      '<button id="theme-toggle" class="settings-hotspot theme-toggle" aria-pressed="' + dark + '">' +
+      '<span aria-hidden="true">' + (dark ? '☀' : '☾') + '</span>' + t(dark ? 'light' : 'dark') + '</button>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
       '<div class="home-settings-form">' + toggles.map(([key, label]) =>
@@ -513,8 +591,14 @@
     click('close-settings', closeDialog);
     click('settings-done', closeDialog);
     click('advanced-settings', () => openAdvancedSettings());
+    click('theme-toggle', () => {
+      updateSetting('theme', dark ? 'light' : 'dark');
+      openArtworkSettings();
+      document.getElementById('theme-toggle').focus();
+    });
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
+      saveLocal(themeKey, settings.theme);
       audio.configure(settings);
       header();
       if (current) {
@@ -600,6 +684,7 @@
 
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
+    if (key === 'theme') saveLocal(themeKey, settings.theme);
     if (key === 'vibration') return;
     if (key === 'sound' || key === 'music') {
       audio.configure({ [key]: settings[key] });
@@ -622,7 +707,7 @@
     const now = performance.now();
     logoTaps = logoTaps.filter(timestamp => now - timestamp <= 10000);
     logoTaps.push(now);
-    if (logoTaps.length < 5) return;
+    if (logoTaps.length < 10) return;
     logoTaps = [];
     navigate('levels');
   }
@@ -652,9 +737,11 @@
   });
 
   class Game {
-    constructor(index) {
+    constructor(index, gallery) {
       this.index = index;
-      this.level = levels[index];
+      this.gallery = gallery;
+      this.custom = index === -1;
+      this.level = this.custom ? customLevel : levels[index];
       this.strict = Boolean(this.level.strict);
       this.board = boardFor(this.level);
       this.total = this.board.left;
@@ -877,7 +964,8 @@
         let disabled = !this.aids[key] || busy || this.finished;
         if (key === 'slot') disabled ||= this.unlocked;
         if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
-        return '<button class="aid" data-aid="' + key + '" aria-label="' + t(key) + '" aria-pressed="' + (this.mode === key) + '"' +
+        return '<button class="aid" data-aid="' + key + '" aria-label="' + t(key) + ' · ' + t('aidRemaining') + ' ' + this.aids[key] +
+          '" aria-pressed="' + (this.mode === key) + '"' +
           (disabled ? ' disabled' : '') + '>' + panel(key === 'slot' ? 'cracked' : key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
       }).join('');
       html('guidance', t(this.strict ? 'strictRules' : this.mode ? this.mode + 'Mode' : 'guidance'));
@@ -1112,12 +1200,17 @@
 
     win() {
       this.finished = true;
-      solved.add(this.index);
-      if (this.index === nextLevel) nextLevel++;
-      try {
-        localStorage.setItem(progressKey, JSON.stringify([...solved]));
-      } catch {
-        // The current session still retains completed stages.
+      const used = Object.entries(this.aids).reduce((total, [aid, remaining]) => total + aidLimits[aid] - remaining, 0);
+      const stars = Math.max(1, 3 - used);
+      if (this.custom) customBest = Math.max(customBest, stars);
+      else if (stars > (ratings.get(this.index) || 0)) {
+        ratings.set(this.index, stars);
+        saveLocal(ratingsKey, JSON.stringify(Object.fromEntries(ratings)));
+      }
+      if (this.index === nextLevel) {
+        solved.add(this.index);
+        nextLevel++;
+        saveLocal(progressKey, JSON.stringify([...solved]));
       }
       audio.play('win');
       if (settings.vibration) navigator.vibrate?.([32, 45, 45]);
@@ -1125,12 +1218,12 @@
         Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
           '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
           ';--delay:' + Math.random() * .7 + 's;--drift:' + (Math.random() - .5) * 130 + 'px"></i>').join('') + '</div>' : '';
-      const hasNext = this.index + 1 < levels.length;
+      const hasNext = !this.custom && this.index + 1 < levels.length;
       showDialog('win', '<div class="outcome-dialog outcome-win">' + confetti +
         '<h2 class="visually-hidden">' + t('won') + '</h2>' +
         '<p class="visually-hidden">' + levelName(this.index) + ' · ' + t('moves') + ' ' + this.moves + '</p>' +
-        hotspot('quit', 'home') + hotspot('next', hasNext ? 'next' : 'home') + '</div>');
-      click('next', () => hasNext ? start(this.index + 1) : navigate('home'));
+        starRating(stars, 'outcome-stars') + hotspot('quit', 'home') + hotspot('next', this.custom ? 'levels' : hasNext ? 'next' : 'home') + '</div>');
+      click('next', () => hasNext ? start(this.index + 1) : navigate(this.custom ? 'levels' : 'home'));
       click('quit', () => navigate('home'));
     }
 

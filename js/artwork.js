@@ -21,6 +21,7 @@
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
     const delta = max - min;
+    if (min >= .84 && delta <= .10) return 'grayscale(1) brightness(1.43) contrast(1.08)';
     let hue = 0;
     if (delta) {
       if (max === r) hue = ((g - b) / delta + 6) % 6;
