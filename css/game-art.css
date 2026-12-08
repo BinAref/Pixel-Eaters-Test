@@ -478,7 +478,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   margin: 0; background: none; border: 0; box-shadow: none;
 }
 .sky-play .platform-space {
-  --dock-center: 29%;
+  --dock-center: 22%;
   position: absolute; inset: 0 auto 0 var(--route-x); width: 14.8%; translate: -50%;
 }
 .sky-play .platform-space:nth-child(1) { --route-x: 10.63%; }

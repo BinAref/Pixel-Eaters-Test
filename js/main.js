@@ -11,7 +11,18 @@
   const audio = new window.PixelAudio();
   const { panel, tint, character } = window.PixelArtwork;
   audio.configure(settings);
+  const progressKey = 'pixel-eaters-progress';
   const solved = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey) || '[]');
+    if (Array.isArray(saved)) {
+      for (const index of saved) {
+        if (Number.isInteger(index) && index >= 0 && index < levels.length) solved.add(index);
+      }
+    }
+  } catch {
+    // Playing remains possible when the browser blocks storage.
+  }
   const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
   const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
   const words = {
@@ -1073,6 +1084,11 @@
     win() {
       this.finished = true;
       solved.add(this.index);
+      try {
+        localStorage.setItem(progressKey, JSON.stringify([...solved]));
+      } catch {
+        // The current session still retains completed stages.
+      }
       audio.play('win');
       if (settings.vibration) navigator.vibrate?.([32, 45, 45]);
       const confetti = settings.effects ? '<div class="confetti" aria-hidden="true">' +
