@@ -14,32 +14,72 @@
     return { ctx, width, height };
   }
 
-  function tile(ctx, x, y, size, color, shape) {
-    const gap = shape === 'square' ? Math.min(.9, size * .065) : size * .09;
+  function tileOutline(x, y, size, shape) {
+    const path = new Path2D();
+    const gap = Math.min(1.15, size * .07);
     const half = (size - gap) / 2;
-    ctx.fillStyle = color;
-    if (shape === 'square') {
-      ctx.fillRect(x - half, y - half, half * 2, half * 2);
-      return;
-    }
-    ctx.beginPath();
-    if (shape === 'round') {
-      ctx.roundRect(x - half, y - half, half * 2, half * 2, size * .19);
+    if (shape === 'square' || shape === 'round') {
+      path.roundRect(x - half, y - half, half * 2, half * 2, size * (shape === 'round' ? .19 : .095));
     } else if (shape === 'circle') {
-      ctx.arc(x, y, half, 0, Math.PI * 2);
+      path.arc(x, y, half, 0, Math.PI * 2);
     } else {
       const points = { star: 10, jewel: 4, hex: 6 }[shape];
       for (let point = 0; point < points; point++) {
         const angle = point * Math.PI * 2 / points - Math.PI / 2;
-        const radius = shape === 'star' && point % 2 ? half * .52 : half;
+        const radius = shape === 'star' && point % 2 ? half * .54 : half;
         const px = x + Math.cos(angle) * radius;
         const py = y + Math.sin(angle) * radius;
-        if (point) ctx.lineTo(px, py);
-        else ctx.moveTo(px, py);
+        if (point) path.lineTo(px, py);
+        else path.moveTo(px, py);
       }
-      ctx.closePath();
+      path.closePath();
     }
-    ctx.fill();
+    return path;
+  }
+
+  function tile(ctx, x, y, size, color, shape) {
+    ctx.fillStyle = color;
+    ctx.fill(tileOutline(x, y, size, shape));
+  }
+
+  function pixelColors(color) {
+    const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+    const average = rgb.reduce((sum, channel) => sum + channel, 0) / 3;
+    const base = rgb.map(channel => Math.max(0, Math.min(255, average + (channel - average) * 1.24 + 7)));
+    const light = base.map(channel => channel + (255 - channel) * .39);
+    const shade = base.map(channel => channel * .69);
+    const glow = base.map(channel => channel + (255 - channel) * .19);
+    return {
+      fill: 'rgb(' + base.join(',') + ')',
+      light: 'rgb(' + light.join(',') + ')',
+      shade: 'rgb(' + shade.join(',') + ')',
+      halo: 'rgba(' + glow.join(',') + ',.44)',
+    };
+  }
+
+  function pixelSprite(size, shape, color, ratio) {
+    const canvas = document.createElement('canvas');
+    const margin = Math.max(2, Math.min(5, size * .22));
+    canvas.width = canvas.height = Math.ceil((size + margin * 2) * ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(ratio, ratio);
+    const center = canvas.width / ratio / 2;
+    const path = tileOutline(center, center, size, shape);
+    const gradient = ctx.createLinearGradient(center - size * .29, center - size * .5,
+      center + size * .27, center + size * .5);
+    gradient.addColorStop(0, color.light);
+    gradient.addColorStop(.27, color.fill);
+    gradient.addColorStop(.73, color.fill);
+    gradient.addColorStop(1, color.shade);
+    ctx.shadowColor = color.halo;
+    ctx.shadowBlur = margin * ratio * .9;
+    ctx.fillStyle = gradient;
+    ctx.fill(path);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,.27)';
+    ctx.lineWidth = Math.min(.75, size * .105);
+    ctx.stroke(path);
+    return { canvas, extent: canvas.width / ratio };
   }
 
   function drawBarrier(ctx, board, dx, dy, size, palette) {
@@ -96,11 +136,21 @@
 
     board(level, board, shape) {
       const { ctx, width, height } = align(this.canvas);
-      const size = Math.min((width - 24) / level.w, (height - 34) / level.h, 19);
+      const size = Math.min((width - 10) / Math.max(1, level.w - 2),
+        (height - 12) / Math.max(1, level.h - 2), 36);
       const dx = (width - size * level.w) / 2;
-      const dy = (height - size * level.h - 5) / 2;
+      const dy = (height - size * level.h) / 2;
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      const spriteKey = [size, shape, ratio].join(':');
+      if (this.spriteLevel !== level || this.spriteKey !== spriteKey) {
+        this.spriteLevel = level;
+        this.spriteKey = spriteKey;
+        this.swatches = new Map(level.colors.map(color => [color, pixelColors(color)]));
+        this.sprites = level.colors.map(color => pixelSprite(size, shape, this.swatches.get(color), ratio));
+      }
       if (this.terrainLevel !== level || this.terrainSize !== size ||
-          this.terrainTheme !== document.documentElement.dataset.theme || this.terrainX !== dx || this.terrainY !== dy) {
+          this.terrainTheme !== document.documentElement.dataset.theme || this.terrainX !== dx || this.terrainY !== dy ||
+          this.terrain.width !== this.canvas.width || this.terrain.height !== this.canvas.height) {
         this.terrain ??= document.createElement('canvas');
         this.terrain.width = this.canvas.width;
         this.terrain.height = this.canvas.height;
@@ -120,7 +170,11 @@
       this.layout = { size, dx, dy };
       for (let index = 0; index < board.cells.length; index++) {
         const color = board.cells[index];
-        if (color) tile(ctx, dx + (index % level.w + .5) * size, dy + (Math.floor(index / level.w) + .5) * size, size, level.colors[color - 1], shape);
+        if (!color) continue;
+        const { canvas, extent } = this.sprites[color - 1];
+        const x = dx + (index % level.w + .5) * size;
+        const y = dy + (Math.floor(index / level.w) + .5) * size;
+        ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);
       }
     }
 
@@ -133,10 +187,13 @@
     bite(index, width, color, mouth, shape, duration, onImpact) {
       const { size, dx, dy } = this.layout;
       const [x, y] = this.point(this.canvas, 0, 0);
-      this.particles.push({
-        from: [x + dx + (index % width + .5) * size, y + dy + (Math.floor(index / width) + .5) * size],
-        to: this.point(mouth), size, shape, color, start: performance.now(), duration, kind: 'bite', onImpact,
-      });
+      const from = [x + dx + (index % width + .5) * size, y + dy + (Math.floor(index / width) + .5) * size];
+      const start = performance.now();
+      const light = this.swatches.get(color);
+      this.particles.push({ from, to: this.point(mouth), size, shape, color: light.fill, light,
+        start, duration, kind: 'bite', onImpact });
+      this.particles.push({ from, kind: 'ring', color: light.light, start, duration: duration * .65,
+        size: Math.max(4, size * .48) });
     }
 
     burst(element, color, count = 16) {
@@ -180,7 +237,14 @@
         if (t >= 1) {
           if (kind === 'bite') {
             particle.onImpact?.();
-            burst.push({ from: to, kind: 'ring', color, start: now, duration: 130, size: Math.max(8, size) });
+            burst.push({ from: to, kind: 'ring', color: particle.light.light, start: now, duration: 150, size: Math.max(6, size * .73) });
+            for (let i = 0; i < 3; i++) {
+              const angle = (i / 3) * Math.PI * 2 + Math.random() * .5;
+              const radius = Math.max(8, size * .66);
+              burst.push({ from: to, to: [to[0] + Math.cos(angle) * radius, to[1] + Math.sin(angle) * radius],
+                kind: 'burst', color: i ? color : particle.light.light, shape: 'square',
+                start: now, duration: 130, size: Math.max(1.8, size * .15) });
+            }
           }
           return false;
         }
@@ -193,27 +257,21 @@
           ctx.stroke();
           return true;
         }
-        const travel = kind === 'burst' ? 1 - (1 - t) ** 3 : t * t * (.65 + .35 * t);
         const dx = to[0] - from[0];
         const dy = to[1] - from[1];
-        const x = from[0] + dx * travel;
-        const y = from[1] + dy * travel - Math.sin(Math.PI * travel) * (kind === 'burst' ? 13 : 19);
-        ctx.globalAlpha = kind === 'burst' ? 1 - t : .98;
         if (kind === 'bite') {
-          ctx.beginPath();
-          ctx.strokeStyle = color;
-          ctx.globalAlpha = (1 - t) * .5;
-          ctx.lineWidth = Math.max(1, size * .17);
-          ctx.moveTo(x - dx * .045, y - dy * .045);
-          ctx.lineTo(x, y);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
+          this.flight(ctx, particle, t, dx, dy);
+        } else {
+          const travel = 1 - (1 - t) ** 3;
+          const x = from[0] + dx * travel;
+          const y = from[1] + dy * travel - Math.sin(Math.PI * travel) * 13;
+          ctx.save();
+          ctx.globalAlpha = 1 - t;
+          ctx.translate(x, y);
+          ctx.rotate(t * 4);
+          tile(ctx, 0, 0, size * (1 - .64 * t), color, shape);
+          ctx.restore();
         }
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(t * (kind === 'burst' ? 4 : .42));
-        tile(ctx, 0, 0, size * (1 - .64 * t), color, shape);
-        ctx.restore();
         return true;
       });
       this.particles.push(...burst);
@@ -262,6 +320,35 @@
         return true;
       });
       ctx.globalAlpha = 1;
+    }
+
+    flight(ctx, particle, t, dx, dy) {
+      const { from, size, shape, light } = particle;
+      const travel = t * t * (.54 + .46 * t);
+      const arc = Math.min(33, Math.hypot(dx, dy) * .20);
+      const point = u => [from[0] + dx * u, from[1] + dy * u - Math.sin(Math.PI * u) * arc];
+      const [x, y] = point(travel);
+      ctx.save();
+      for (let step = 3; step > 0; step--) {
+        const before = Math.max(0, travel - step * .038);
+        if (!before) continue;
+        const [tailX, tailY] = point(before);
+        ctx.globalAlpha = .48 / step;
+        tile(ctx, tailX, tailY, size * (.44 - step * .067), light.fill, shape);
+      }
+      ctx.globalAlpha = 1;
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(t * Math.PI) * .32);
+      ctx.shadowColor = light.halo;
+      ctx.shadowBlur = Math.max(4, Math.min(15, size * .75));
+      const body = tileOutline(0, 0, Math.max(2, size * (1.07 - t * .62)), shape);
+      ctx.fillStyle = light.fill;
+      ctx.fill(body);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = light.light;
+      ctx.lineWidth = Math.max(.55, Math.min(1.25, size * .105));
+      ctx.stroke(body);
+      ctx.restore();
     }
 
     delay(elapsed) {

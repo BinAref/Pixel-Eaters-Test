@@ -331,3 +331,29 @@ dialog[data-kind=home-settings] {
   .play-screen .board { height: clamp(115px,27dvh,164px); }
   .play-screen .lanes { height: 110px; }
 }
+
+/* A neutral, low-light stage for luminous pixels, inside the illustrated island. */
+.play-screen .board {
+  --barrier-edge: #a5a0cb;
+  --barrier-base: #5d577f;
+  --barrier-shadow: #1a1930;
+  isolation: isolate;
+  border: 1px solid #7c91c6;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 35%,#2b3655,#111b30 76%);
+  box-shadow: inset 0 0 11px #070d22, 0 2px 0 #202b45;
+}
+.play-screen .board::before {
+  position: absolute; z-index: -1; inset: 0; border-radius: inherit; content: '';
+  background: radial-gradient(circle,#b5c5ff51 .65px,transparent 1.15px) center / 13px 13px;
+  mask-image: radial-gradient(ellipse,#000,transparent 93%); opacity: .52; pointer-events: none;
+}
+@media (min-width: 790px) and (min-aspect-ratio: 6/5) {
+  .play-screen .board { height: 44%; width: 83%; margin: 0 auto; }
+}
+@media (max-width: 789px), (max-aspect-ratio: 1199/1000) {
+  .play-screen .board { height: clamp(147px,35dvh,346px); }
+}
+@media (max-width: 789px) and (max-height: 635px) {
+  .play-screen .board { height: clamp(123px,29dvh,174px); }
+}

@@ -1045,7 +1045,7 @@
         const pixel = this.board.bite(eater.c, eater.special);
         element.classList.toggle('chomp', pixel >= 0);
         if (pixel < 0) continue;
-        const flight = 218 * this.speed;
+        const flight = 285 * this.speed;
         const onImpact = () => audio.play('bite', eater.c);
         if (settings.effects) {
           const mouth = element.querySelector('.mouth');
