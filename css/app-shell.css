@@ -8,7 +8,7 @@ html, body { min-height: 100%; }
   width: 100%;
   min-height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #06152e;
+  background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))), #06152e;
 }
 .play-screen.sky-play, .reference-map {
   width: min(100%, var(--usable-height) * 941 / 1672);
@@ -48,8 +48,8 @@ html, body { min-height: 100%; }
   .sky-play .play-head {
     inset: 50% auto auto max(12px, calc((100% - var(--scene-width)) / 4 - var(--side-width) / 2));
     translate: 0 -50%; width: var(--side-width);
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    grid-template-areas: "back back back" "title title grade" "sound settings pause" "progress progress progress";
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    grid-template-areas: "back back back back" "title title title grade" "sound settings boost pause" "progress progress progress progress";
     gap: clamp(5px,1.3dvh,12px);
   }
   .sky-play .play-head #play-pause, .sky-play .play-head #game-sound, .sky-play .play-head #play-settings {
@@ -68,6 +68,12 @@ html, body { min-height: 100%; }
   .sky-play .mission .game-component { width: clamp(10px,3dvh,23px); }
   .sky-play .game-stage { container-type: inline-size; }
   .sky-play .game-stage .board { top: 2%; }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 650px) {
+  .sky-play .play-head {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-areas: "back back" "title title" "grade grade" "sound settings" "boost pause" "progress progress";
+  }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .sky-play .eater-button, .sky-play .eater-button.front { height: clamp(14px,7cqw,24px); }

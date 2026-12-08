@@ -133,8 +133,8 @@
     ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.clip();
     const stone = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    stone.addColorStop(0, 'rgba(94,132,132,' + (.64 - .12 * dim) + ')');
-    stone.addColorStop(1, 'rgba(55,93,104,' + (.68 - .12 * dim) + ')');
+    stone.addColorStop(0, '#456470');
+    stone.addColorStop(1, '#304456');
     ctx.fillStyle = stone;
     ctx.fill(wall);
     ctx.restore();
@@ -203,8 +203,6 @@
     ctx.stroke();
   }
 
-  const zoomLevels = [.76, .9, 1];
-
   class Renderer {
     constructor(stage) {
       this.stage = stage;
@@ -212,14 +210,6 @@
       this.effects = stage.querySelector('#effects');
       this.particles = [];
       this.travelers = [];
-      this.zoomIndex = 1;
-    }
-
-    get canZoomIn() { return this.zoomIndex < zoomLevels.length - 1; }
-    get canZoomOut() { return this.zoomIndex > 0; }
-
-    changeZoom(step) {
-      this.zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, this.zoomIndex + step));
     }
 
     board(level, board, shape, brightness) {
@@ -231,11 +221,8 @@
       const { left, right, top, bottom } = this.bounds;
       const custom = level.category === 'customLevel';
       const inset = Math.min(5, width * .02);
-      const zoom = zoomLevels[this.zoomIndex];
-      const availableWidth = width - 2 * inset;
-      const availableHeight = height - 2 * inset;
-      const frameWidth = availableWidth * zoom;
-      const frameHeight = availableHeight * zoom;
+      const frameWidth = width - 2 * inset;
+      const frameHeight = height - 2 * inset;
       const frameLeft = (width - frameWidth) / 2;
       const frameTop = (height - frameHeight) / 2;
       const frameRight = frameLeft + frameWidth;
@@ -245,7 +232,7 @@
       const size = Math.min((frameWidth - 2) / columns, (frameHeight - 2) / rows);
       const dx = (width - size * (left + right + 1)) / 2;
       const dy = frameBottom - 1 - (bottom + 1) * size;
-      const stroke = Math.min(4, inset * .73) * zoom;
+      const stroke = Math.min(4, inset * .73);
       const view = { width, height, dx, dy, size, inset, frameLeft, frameRight, frameTop, frameBottom, stroke };
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const spriteKey = [size, shape, ratio].join(':');
@@ -314,11 +301,7 @@
       return [box.left - area.left + box.width * x, box.top - area.top + box.height * y];
     }
 
-    bite(path, width, color, mouth, shape, speed, minDuration, onImpact) {
-      if (!path.length) {
-        onImpact();
-        return 0;
-      }
+    bite(path, width, color, mouth, shape, start, speed, minDuration, onImpact) {
       const { size, dx, dy, frameLeft, frameRight, frameTop, frameBottom } = this.layout;
       const [boardX, boardY] = this.point(this.canvas, 0, 0);
       const track = [];
@@ -341,11 +324,10 @@
       append(...to);
       const from = [track[0].x, track[0].y];
       const duration = Math.max(minDuration, Math.max(285, Math.min(640, 165 + distance * .95)) * speed);
-      const start = performance.now();
       const light = this.swatches.get(color);
       this.particles.push({ from, to, track, distance, size, shape, color: light.fill, light,
-        start, duration, kind: 'bite', onImpact });
-      this.particles.push({ from, kind: 'ring', color: light.light, start, duration: duration * .65,
+        start, duration, kind: 'bite', feeding: true, onImpact });
+      this.particles.push({ from, kind: 'ring', color: light.light, start, duration: duration * .65, feeding: true,
         size: Math.max(4, size * .48) });
       return duration;
     }
@@ -382,11 +364,13 @@
       });
     }
 
-    frame(now) {
+    frame(now, feedTime) {
       const { ctx } = align(this.effects);
       const burst = [];
       this.particles = this.particles.filter(particle => {
-        const t = Math.max(0, (now - particle.start) / particle.duration);
+        const time = particle.feeding ? feedTime : now;
+        const t = (time - particle.start) / particle.duration;
+        if (t < 0) return true;
         const { from, to, color, kind, size, shape } = particle;
         if (t >= 1) {
           if (kind === 'bite') {
@@ -438,39 +422,21 @@
         }
         let x = from[0];
         let height = y;
-        let tilt = 0;
-        let stretch = 1;
-        let pose;
+        let pose = 'back';
+        let walking = 0;
         if (t < .27) {
-          const walk = t / .27;
-          pose = 'back';
-          height = from[1] + (y - from[1]) * walk;
-          stretch = 1 + Math.sin(walk * Math.PI * 5) * .07;
+          height = from[1] + (y - from[1]) * t / .27;
         } else if (t < .66) {
           pose = to[0] < from[0] ? 'left' : 'right';
-          const roll = (t - .27) / .39;
-          const ease = roll * roll * (3 - 2 * roll);
-          x += (to[0] - x) * ease;
-          height -= Math.sin(roll * Math.PI * 3) ** 2 * 4;
-          tilt = Math.sign(to[0] - from[0]) * Math.sin(roll * Math.PI) * 12;
-          for (let i = 1; i <= 3; i++) {
-            ctx.globalAlpha = .31 / i;
-            tile(ctx, x - Math.sign(tilt) * (9 + 6 * i), y + 5, 6 - i, coat, 'square');
-          }
+          walking = (t - .27) / .39;
+          x += (to[0] - x) * walking;
         } else {
           x = to[0];
-          const jump = (t - .66) / .34;
-          pose = jump > .83 ? 'front' : 'jump';
-          height += (to[1] - y) * jump - Math.sin(Math.PI * jump) * 27;
-          stretch = 1 + Math.sin(jump * Math.PI * 2) * .12;
+          height += (to[1] - y) * (t - .66) / .34;
         }
         if (element.dataset.pose !== pose) element.dataset.pose = pose;
-        const animation = pose === 'left' || pose === 'right' ? 'walk' : pose === 'front' ? 'idle' : pose;
-        const progress = animation === 'walk' ? (((t - .27) / .39) * 2) % 1 :
-          animation === 'jump' ? (t - .66) / .34 : 0;
-        window.PixelArtwork.character(element, animation, progress, pose === 'left');
-        element.style.transform = 'translate(' + (x - halfWidth) + 'px,' + (height - halfHeight) +
-          'px) rotate(' + tilt + 'deg) scale(' + (2 - stretch) + ',' + stretch + ')';
+        window.PixelArtwork.character(element, pose === 'back' ? 'back' : 'walk', (walking * 2) % 1, pose === 'left');
+        element.style.transform = 'translate(' + (x - halfWidth) + 'px,' + (height - halfHeight) + 'px)';
         return true;
       });
       ctx.globalAlpha = 1;
@@ -531,7 +497,9 @@
     }
 
     delay(elapsed) {
-      for (const particle of this.particles) particle.start += elapsed;
+      for (const particle of this.particles) {
+        if (!particle.feeding) particle.start += elapsed;
+      }
       for (const traveler of this.travelers) traveler.start += elapsed;
     }
 

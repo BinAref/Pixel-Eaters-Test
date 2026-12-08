@@ -2,6 +2,7 @@
   const { Board, laneCount } = window.PixelEngine;
 
   const extractionVersion = 3;
+  const imageSize = 160;
   const paletteLimit = 24;
   const mergeDistance = .044;
 
@@ -186,7 +187,7 @@
       await picture.decode();
       const source = visibleSource(picture);
       const [, , sourceWidth, sourceHeight] = source;
-      const scale = Math.min(1, 160 / Math.max(sourceWidth, sourceHeight));
+      const scale = Math.min(1, imageSize / Math.max(sourceWidth, sourceHeight));
       canvas.width = Math.max(1, Math.round(sourceWidth * scale));
       canvas.height = Math.max(1, Math.round(sourceHeight * scale));
       const context = canvas.getContext('2d');
@@ -252,5 +253,5 @@
       ...queuesFor(new Board(w, h, cells, walls), colors.length, targetDifficulty) };
   }
 
-  window.PixelCustomLevel = { create, extractionVersion };
+  window.PixelCustomLevel = { create, extractionVersion, imageSize };
 })();

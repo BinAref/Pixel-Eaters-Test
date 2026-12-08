@@ -75,8 +75,8 @@
     galleryTab: ['المعرض', 'Gallery'],
     createRound: ['إنشاء جولة', 'Create round'],
     createStage: ['إنشاء مرحلة', 'Create stage'],
-    zoomIn: ['تكبير اللوحة', 'Zoom in'],
-    zoomOut: ['تصغير اللوحة', 'Zoom out'],
+    boost: ['تسريع الافتراس', 'Boost eating speed'],
+    seconds: ['ث', 's'],
     assignedOnly: ['على خريطتي', 'On my map'],
     unassigned: ['غير معيّنة', 'Unassigned'],
     placeLevel: ['تعيين الجولة', 'Assign round'],
@@ -90,6 +90,7 @@
     noCustom: ['أنشئ مرحلة من صورة لتظهر هنا.', 'Create a stage from an image to see it here.'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
+    pictureSize: ['المقاس المثالي {size} بكسل', 'Ideal size {size} pixels'],
     originalImage: ['الصورة الأصلية', 'Original image'],
     targetDifficulty: ['الصعوبة المطلوبة', 'Target difficulty'],
     difficultyEstimate: ['تُقدّر صعوبة المرحلة من الألوان والشكل وترتيب المفترسين.', 'The stage rating is estimated from its colors, shape and eater queues.'],
@@ -185,6 +186,7 @@
   const brand = '<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M5 4h4v4h10V4h4v5h3v13h-4v3H6v-3H2V9h3z"/><path fill="#dafa76" d="M7 12h4v4H7zm10 0h4v4h-4zm-6 7h6v2h-6z"/></svg>';
   const categories = ['nature', 'food', 'places', 'objects', 'activities', 'faces', 'fantasy', 'shapes'];
   const aidLimits = { slot: 1, shuffle: 1, pick: 2, hint: 3 };
+  const boostDuration = 20_000;
   const image = level => 'data:image/png;base64,' + level.thumb;
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
@@ -253,10 +255,8 @@
   function applyBrightness() {
     const root = document.documentElement;
     const dim = 1 - settings.brightness / 100;
-    root.style.setProperty('--brightness', (screen === 'home' ? 100 : settings.brightness) + '%');
     root.style.setProperty('--scene-shade', dim * .69);
     root.style.setProperty('--art-brightness', 1 - dim * .65);
-    root.classList.toggle('dim-controls', screen !== 'home' && settings.brightness < 44);
     if (current) current.dirty = true;
   }
 
@@ -618,13 +618,15 @@
   }
 
   function openCustomLevel(slot) {
+    const side = window.PixelCustomLevel.imageSize;
     showDialog('custom-level', '<h2>' + t(slot === undefined ? 'createStage' : 'createRound') + '</h2>' +
       '<button id="close-custom" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<form id="round-form" class="art-dialog-body round-form">' +
       (slot === undefined ? '' : '<strong class="round-destination">' + slotLabel(slot) + '</strong>') +
       '<div class="image-choice"><label class="image-picker" title="' + t('selectImage') + '">' + icon('image') +
       '<img id="image-preview" alt="" hidden><input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required aria-label="' +
-      t('selectImage') + '"></label><span id="image-name">' + t('selectImage') + '</span></div>' +
+      t('selectImage') + '" aria-describedby="image-size"></label><span id="image-name">' + t('selectImage') + '</span>' +
+      '<small id="image-size">' + t('pictureSize').replace('{size}', '<bdi>' + side + ' × ' + side + '</bdi>') + '</small></div>' +
       '<div class="round-fields"><label>' + t('stageName') + '<input type="text" name="stageName" maxlength="60"></label>' +
       '<label>' + t('targetDifficulty') + '<input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label></div>' +
       '<small>' + t('difficultyEstimate') + '</small><p class="custom-level-status" role="status"></p></form>' +
@@ -778,10 +780,12 @@
     if (button) start(Number(button.dataset.level));
   });
 
+  const gameDialogs = ['pause', 'settings', 'advanced-settings', 'loss', 'win'];
+
   function showDialog(kind, content) {
     modal = kind;
     dialog.dataset.kind = kind;
-    if (kind === 'pause' || kind === 'settings' || kind === 'advanced-settings') current?.pause();
+    if (gameDialogs.includes(kind)) current?.pause();
     dialog.innerHTML = content;
     dialog.querySelector('h2').id = 'dialog-title';
     dialog.setAttribute('aria-labelledby', 'dialog-title');
@@ -793,7 +797,7 @@
   }
 
   function closeDialog() {
-    const wasPaused = modal === 'pause' || modal === 'settings' || modal === 'advanced-settings';
+    const wasPaused = gameDialogs.includes(modal);
     modal = '';
     if (dialog.open) dialog.close();
     if (wasPaused) {
@@ -1029,6 +1033,10 @@
       this.launching = false;
       this.dirty = true;
       this.milestone = 0;
+      this.feedTime = 0;
+      this.feedUpdatedAt = performance.now();
+      this.boost = 1;
+      this.boostUntil = 0;
     }
 
     get shape() {
@@ -1044,11 +1052,10 @@
         '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
         '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
         '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
-        '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
+        '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button>' +
+        '<button id="feed-boost" class="icon-button" type="button" dir="ltr"><b aria-hidden="true">&gt;&gt;</b><small aria-hidden="true"></small></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
-        '<div class="board"><canvas id="board" role="img"></canvas>' +
-        '<div class="board-zoom-controls"><button id="board-zoom-in" type="button">+</button>' +
-        '<button id="board-zoom-out" type="button">−</button></div></div>' +
+        '<div class="board"><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"></div><div class="lanes">' +
         this.queues.map((_, index) => '<div class="lane">' +
@@ -1063,6 +1070,7 @@
       this.platforms = [...this.stage.querySelectorAll('.platform-space')];
       this.lanes = [...this.stage.querySelectorAll('.lane')];
       this.renderer = new PixelRenderer(this.stage);
+      this.boostButton = document.getElementById('feed-boost');
       const head = app.querySelector('.play-head');
       this.observer = new ResizeObserver(() => {
         this.stage.style.setProperty('--board-top', (head.offsetTop + head.offsetHeight + 5) + 'px');
@@ -1070,7 +1078,6 @@
       });
       this.observer.observe(this.stage);
       this.observer.observe(head);
-      this.mountZoom();
       this.relabel();
       this.refreshSlots();
       this.progress();
@@ -1078,6 +1085,7 @@
       click('play-pause', openPause);
       click('play-settings', openSettings);
       click('game-sound', () => updateSetting('sound', settings.sound ? 'off' : 'on'));
+      this.boostButton.onclick = () => this.extendBoost();
       this.stage.querySelector('.lanes').onclick = event => {
         const button = event.target.closest('[data-eater]');
         if (button) this.launch(Number(button.dataset.lane), Number(button.dataset.eater));
@@ -1089,29 +1097,40 @@
       this.animation = requestAnimationFrame(now => this.frame(now));
     }
 
-    mountZoom() {
-      const changeZoom = step => {
-        this.renderer.changeZoom(step);
-        this.relabelZoom();
-        this.dirty = true;
-      };
-      click('board-zoom-in', () => changeZoom(1));
-      click('board-zoom-out', () => changeZoom(-1));
+    updateFeedClock(now) {
+      now = Math.max(now, this.feedUpdatedAt);
+      const boostedTime = Math.max(0, Math.min(now, this.boostUntil) - this.feedUpdatedAt);
+      this.feedTime += now - this.feedUpdatedAt + boostedTime * (this.boost - 1);
+      this.feedUpdatedAt = now;
+      if (now >= this.boostUntil) this.boost = 1;
     }
 
-    relabelZoom() {
-      const zoomIn = document.getElementById('board-zoom-in');
-      const zoomOut = document.getElementById('board-zoom-out');
-      zoomIn.ariaLabel = t('zoomIn');
-      zoomOut.ariaLabel = t('zoomOut');
-      zoomIn.title = t('zoomIn');
-      zoomOut.title = t('zoomOut');
-      zoomIn.disabled = !this.renderer.canZoomIn;
-      zoomOut.disabled = !this.renderer.canZoomOut;
+    extendBoost() {
+      if (this.finished || this.failed || this.pausedAt != null) return;
+      const now = performance.now();
+      this.updateFeedClock(now);
+      this.boost++;
+      this.boostUntil = now + boostDuration;
+      this.refreshBoost(now);
+      audio.play('tap');
+    }
+
+    refreshBoost(now) {
+      const active = this.boost > 1;
+      const remaining = Math.max(0, Math.ceil((this.boostUntil - now) / 1000));
+      const readout = active ? this.boost + '× · ' + remaining + t('seconds') : '';
+      const button = this.boostButton;
+      if (button.lastElementChild.textContent !== readout) button.lastElementChild.textContent = readout;
+      const label = t('boost') + (active ? ' · ' + readout : '');
+      if (button.ariaLabel !== label) {
+        button.ariaLabel = label;
+        button.title = label;
+        button.classList.toggle('boosting', active);
+      }
     }
 
     relabel() {
-      this.relabelZoom();
+      this.refreshBoost(this.pausedAt ?? performance.now());
       document.getElementById('stage-title').textContent = this.entry?.name || levelName(this.index);
       html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
       html('aid-heading', t(this.strict ? 'strict' : 'helpers'));
@@ -1143,6 +1162,8 @@
     pause() {
       if (this.pausedAt != null) return;
       this.pausedAt = performance.now();
+      this.updateFeedClock(this.pausedAt);
+      this.refreshBoost(this.pausedAt);
       this.pausedAnimations = this.stage.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running');
       for (const animation of this.pausedAnimations) animation.pause();
     }
@@ -1151,13 +1172,10 @@
       if (this.pausedAt == null) return;
       const elapsed = performance.now() - this.pausedAt;
       this.pausedAt = null;
+      this.feedUpdatedAt += elapsed;
+      if (this.boost > 1) this.boostUntil += elapsed;
       for (const eater of this.active) {
         if (eater.arrival) eater.arrival += elapsed;
-        if (eater.next) eater.next += elapsed;
-        if (eater.exit) eater.exit += elapsed;
-        if (eater.exitStart) eater.exitStart += elapsed;
-        if (eater.impactAt) eater.impactAt += elapsed;
-        if (eater.biteAt) eater.biteAt += elapsed;
         if (eater.napAt) eater.napAt += elapsed;
       }
       if (this.stalledAt != null) this.stalledAt += elapsed;
@@ -1297,8 +1315,9 @@
     launch(lane, id) {
       if (this.finished || this.failed || dialog.open) return;
       const queue = this.queues[lane];
+      if (!queue) return;
       const position = queue.findIndex(eater => eater.id === id);
-      if (position < 0 || (position > 0 && this.mode !== 'pick')) return;
+      if (position < 0 || (position > 0 && (this.mode !== 'pick' || !this.aids.pick))) return;
       const slot = this.openSlot();
       if (slot < 0) {
         announce('full');
@@ -1313,7 +1332,6 @@
       this.witness = this.witness?.filter(item => item !== id);
       const duration = settings.effects ? 720 * this.speed : 1;
       eater.arrival = performance.now() + duration;
-      eater.next = eater.arrival;
       this.slots[slot] = eater;
       this.launching = true;
       this.stage.classList.add('in-transit');
@@ -1410,15 +1428,18 @@
         this.dirty = false;
       }
       if (this.pausedAt == null && (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length)) {
-        this.renderer.frame(now);
+        this.renderer.frame(now, this.feedTime);
         this.fxActive = Boolean(this.renderer.particles.length || this.renderer.travelers.length);
       }
       this.animation = requestAnimationFrame(time => this.frame(time));
     }
 
     advance(now) {
+      this.updateFeedClock(now);
+      this.refreshBoost(now);
+      const time = this.feedTime;
       let redrawSlots = false;
-      let progress = false;
+      const ready = [];
       for (const [index, eater] of this.slots.entries()) {
         if (!eater) continue;
         if (eater.arrival) {
@@ -1429,12 +1450,12 @@
           audio.play('land');
           this.refreshSlots();
           this.refreshAids();
-          if (settings.effects) eater.next = now + 135 * this.speed;
+          eater.next = time + (settings.effects ? 135 * this.speed : 0);
         }
         const element = this.platforms[index].querySelector('.monster');
         if (!eater.n) {
-          if (now < eater.exit) {
-            if (now >= eater.exitStart) character(element, 'exit', (now - eater.exitStart) / (eater.exit - eater.exitStart));
+          if (time < eater.exit) {
+            if (time >= eater.exitStart) character(element, 'exit', (time - eater.exitStart) / (eater.exit - eater.exitStart));
             else character(element, 'bite', .48);
             continue;
           }
@@ -1447,7 +1468,7 @@
         const napping = this.waiting(eater);
         if (napping) eater.napAt ??= now;
         else eater.napAt = null;
-        const biteProgress = (now - (eater.biteAt ?? -Infinity)) / (250 * this.speed);
+        const biteProgress = (time - (eater.biteAt ?? -Infinity)) / (250 * this.speed);
         if (settings.effects && napping && (biteProgress >= 1)) {
           character(element, 'sleep', Math.min(1, (now - eater.napAt) / 520));
         } else if (settings.effects && biteProgress < 1) {
@@ -1455,35 +1476,9 @@
         } else {
           character(element, napping ? 'sleep' : 'idle', napping ? 1 : 0);
         }
-        if (now < eater.next) continue;
-        eater.next = now + (settings.effects ? 82 : 57) * this.speed;
-        const pixel = this.board.bite(eater.c);
-        element.classList.toggle('chomp', pixel >= 0);
-        if (pixel < 0) continue;
-        let impactAt = now;
-        const onImpact = () => audio.play('bite', eater.c);
-        if (settings.effects) {
-          const mouth = element.querySelector('.mouth');
-          if (biteProgress >= 1) eater.biteAt = now;
-          if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape, settings.brightness);
-          const path = this.board.pathToBottom(pixel);
-          const minDuration = eater.impactAt ? eater.impactAt - now + 35 * this.speed : 0;
-          const duration = this.renderer.bite(path, this.level.w, this.level.colors[eater.c - 1], mouth,
-            this.shape, this.speed, minDuration, onImpact);
-          eater.impactAt = impactAt = now + duration;
-        } else {
-          onImpact();
-        }
-        eater.n--;
-        element.querySelector('.monster-number').textContent = eater.n;
-        if (!eater.n) {
-          eater.exitStart = impactAt;
-          eater.exit = eater.exitStart + (settings.effects ? 310 * this.speed : 1);
-          element.classList.add('exiting');
-        }
-        this.dirty = true;
-        progress = true;
+        ready.push({ eater, element });
       }
+      const progress = this.feed(ready, time);
       if (redrawSlots) {
         this.refreshSlots();
         this.refreshAids();
@@ -1501,6 +1496,54 @@
       } else {
         this.stalledAt = null;
       }
+    }
+
+    feed(ready, time) {
+      const interval = (settings.effects ? 82 : 57) * this.speed;
+      let progress = false;
+      // Process due bites in time order, even when several fall in one display frame.
+      for (let count = 0; count < 96; count++) {
+        let next;
+        for (const slot of ready) {
+          const eater = slot.eater;
+          if (eater.n && eater.next <= time && (!next || eater.next < next.eater.next)) next = slot;
+        }
+        if (!next) break;
+        const { eater, element } = next;
+        const at = eater.next;
+        const ate = this.consume(eater, element, at);
+        eater.next = (ate ? at : time) + interval;
+        progress ||= ate;
+      }
+      return progress;
+    }
+
+    consume(eater, element, at) {
+      const path = settings.effects ? this.board.biteWithPath(eater.c) : null;
+      const ate = settings.effects ? Boolean(path) : this.board.bite(eater.c) >= 0;
+      element.classList.toggle('chomp', ate);
+      if (!ate) return false;
+      const onImpact = () => audio.play('bite', eater.c);
+      let impactAt = at;
+      if (path) {
+        if (at - (eater.biteAt ?? -Infinity) >= 250 * this.speed) eater.biteAt = at;
+        if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape, settings.brightness);
+        const minDuration = eater.impactAt ? eater.impactAt - at + 35 * this.speed : 0;
+        const duration = this.renderer.bite(path, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'),
+          this.shape, at, this.speed, minDuration, onImpact);
+        eater.impactAt = impactAt = at + duration;
+      } else {
+        onImpact();
+      }
+      eater.n--;
+      element.querySelector('.monster-number').textContent = eater.n;
+      if (!eater.n) {
+        eater.exitStart = impactAt;
+        eater.exit = impactAt + (settings.effects ? 310 * this.speed : 1);
+        element.classList.add('exiting');
+      }
+      this.dirty = true;
+      return true;
     }
 
     win() {

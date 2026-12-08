@@ -1,16 +1,15 @@
 :root {
-  --brightness: 100%;
   --scene-shade: 0;
   --art-brightness: 1;
-  --page: color-mix(in srgb,#2795e4 var(--brightness),#08101d);
-  --bar: color-mix(in srgb,#225ba5 var(--brightness),#101729);
+  --page: #2795e4;
+  --bar: #225ba5;
   --panel: var(--cream);
-  --panel-up: color-mix(in srgb,#ffe9bb var(--brightness),#22172c);
-  --field: color-mix(in srgb,#fbe1bd var(--brightness),#211b2c);
+  --panel-up: #ffe9bb;
+  --field: #fbe1bd;
   --socket: #392951;
   --text: #1b101d;
-  --muted: color-mix(in srgb,#654153 var(--brightness),#1b101d);
-  --border: color-mix(in srgb,#bb7951 var(--brightness),#685574);
+  --muted: #654153;
+  --border: #bb7951;
   --lime: #a9ed32;
   --lime-ink: #15340e;
   --lime-text: #386511;
@@ -18,17 +17,11 @@
   --shadow: #16245165;
   --wood: #833e25;
   --gold: #f1ad41;
-  --cream: color-mix(in srgb,#fff2d8 var(--brightness),#151021);
+  --cream: #fff2d8;
   --barrier-edge: #b59bea;
   --barrier-base: #7651a9;
   --barrier-shadow: #332651;
   color-scheme: light;
-}
-.dim-controls {
-  color-scheme: dark;
-  --text: #fff9f4;
-  --muted: #fff0e2;
-  --violet: #e6d5ff;
 }
 body {
   background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))),
@@ -72,8 +65,7 @@ body {
 .primary:hover { background: linear-gradient(#efff8c,#a5e845 67%,#80c824); box-shadow: inset 0 2px #faffb9,0 5px #345d21; }
 .secondary {
   border: 2px solid #a16caa; color: var(--text);
-  background: linear-gradient(color-mix(in srgb,#fff5ff var(--brightness),#151021),
-    color-mix(in srgb,#d4b8eb var(--brightness),#151021));
+  background: linear-gradient(#fff5ff,#d4b8eb);
   box-shadow: inset 0 2px #fff4,0 3px #704e82;
 }
 .secondary:hover { border-color: var(--violet); }
@@ -320,8 +312,7 @@ body {
 .monster-number { font-size: 10px; background: #271830; border-color: #fff6; }
 .platform-space .monster.chomp .mouth { animation: none; }
 .platform-space.waiting .monster .mouth { width: 16%; left: 42%; border-radius: 50%; }
-.traveler[data-pose=back] .monster-face, .traveler[data-pose=jump] .monster-face,
-.traveler[data-pose=back] .mouth, .traveler[data-pose=jump] .mouth { visibility: hidden; }
+.traveler[data-pose=back] .monster-face, .traveler[data-pose=back] .mouth { visibility: hidden; }
 .traveler[data-pose=right] .monster-face { transform: translateX(25%); }
 .traveler[data-pose=left] .monster-face { transform: translateX(-25%); }
 .traveler[data-pose=right] .eye:first-child, .traveler[data-pose=left] .eye:last-child { visibility: hidden; }

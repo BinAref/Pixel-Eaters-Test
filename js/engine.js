@@ -61,8 +61,17 @@
       return index;
     }
 
+    biteWithPath(color) {
+      const start = this.frontier.get(color)?.values().next().value;
+      if (start === undefined) return null;
+      const path = this.pathToBottom(start);
+      if (!path.length) return null;
+      this.bite(color);
+      return path;
+    }
+
     pathToBottom(index) {
-      if (!this.open[index] || this.walls[index] || this.cells[index]) return [];
+      if (!this.open[index] || this.walls[index]) return [];
       const bottom = this.cells.length - this.width;
       const previous = new Int32Array(this.cells.length).fill(-1);
       previous[index] = index;
