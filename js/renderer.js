@@ -82,47 +82,19 @@
     return { canvas, extent: canvas.width / ratio };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, palette) {
-    const { width, height, walls } = board;
-    const contour = new Path2D();
-    const centerX = x => dx + (x + .5) * size;
-    const centerY = y => dy + (y + .5) * size;
-    function connect(x, y, toX, toY) {
-      contour.moveTo(centerX(x), centerY(y));
-      contour.lineTo(centerX(toX), centerY(toY));
+  function drawBarrier(ctx, board, dx, dy, size, palette, ratio) {
+    const stone = pixelSprite(size, 'square', {
+      fill: palette.getPropertyValue('--barrier-base').trim(),
+      light: palette.getPropertyValue('--barrier-edge').trim(),
+      shade: palette.getPropertyValue('--barrier-shadow').trim(),
+      halo: 'transparent',
+    }, ratio);
+    for (let index = 0; index < board.walls.length; index++) {
+      if (!board.walls[index]) continue;
+      const x = dx + (index % board.width + .5) * size;
+      const y = dy + (Math.floor(index / board.width) + .5) * size;
+      ctx.drawImage(stone.canvas, x - stone.extent / 2, y - stone.extent / 2, stone.extent, stone.extent);
     }
-    for (let y = 1; y < height - 1; y++) {
-      for (let x = 1; x < width - 1; x++) {
-        const i = y * width + x;
-        if (!walls[i]) continue;
-        connect(x, y, x + .001, y);
-        if (walls[i + 1]) connect(x, y, x + 1, y);
-        if (walls[i + width]) connect(x, y, x, y + 1);
-        if (!walls[i + width] && walls[i + width + 1] && !walls[i + 1]) connect(x, y, x + 1, y + 1);
-        if (!walls[i + width] && walls[i + width - 1] && !walls[i - 1]) connect(x, y, x - 1, y + 1);
-      }
-    }
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.translate(0, size * .1);
-    ctx.strokeStyle = palette.getPropertyValue('--barrier-shadow').trim();
-    ctx.lineWidth = size * 1.06;
-    ctx.stroke(contour);
-    ctx.translate(0, -size * .1);
-    const gradient = ctx.createLinearGradient(0, dy, 0, dy + height * size);
-    gradient.addColorStop(0, palette.getPropertyValue('--barrier-edge').trim());
-    gradient.addColorStop(1, palette.getPropertyValue('--barrier-base').trim());
-    ctx.strokeStyle = gradient;
-    ctx.lineWidth = size * .89;
-    ctx.stroke(contour);
-    ctx.translate(0, -size * .12);
-    ctx.strokeStyle = palette.getPropertyValue('--barrier-edge').trim();
-    ctx.lineWidth = Math.max(1, size * .15);
-    ctx.globalAlpha = .55;
-    ctx.stroke(contour);
-    ctx.restore();
   }
 
   class Renderer {
@@ -156,7 +128,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, dx, dy, size, getComputedStyle(this.canvas));
+        drawBarrier(terrainCtx, board, dx, dy, size, getComputedStyle(this.canvas), ratio);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;

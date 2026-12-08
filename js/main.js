@@ -46,14 +46,13 @@
     music: ['موسيقى اللعب', 'Game music'], volume: ['مستوى الصوت', 'Volume'],
     muted: ['تشغيل المؤثرات الصوتية', 'Turn sound effects on'], unmuted: ['كتم المؤثرات الصوتية', 'Mute sound effects'],
     level: ['المرحلة', 'Level'], moves: ['الحركات', 'Moves'], close: ['إغلاق', 'Close'],
-    guidance: ['يتبع الحاجز حدود الشكل. يبدأ الافتراس من الفتحات السفلية.', 'The barrier follows the picture. Eating starts at the bottom openings.'],
+    guidance: ['أفرغ أدنى صف قبل الانتقال إلى الصف الذي فوقه.', 'Clear the lowest row to unlock the row above.'],
     strict: ['مسار حاسم', 'Sudden-death route'],
     strictRules: ['منصة واحدة بلا مساعدات. عند كل اختيار، لون واحد فقط يستطيع وحشه إكمال سعته.', 'One platform and no helpers. At each decision, only one color can finish its capacity.'],
     strictBlocked: ['توقّف الوحش قبل أن يكمل سعته. في المسار الحاسم، الاختيار الخاطئ ينهي المحاولة.', 'The monster stalled before it could finish. One wrong choice ends the sudden-death run.'],
     slot: ['منصة إضافية', 'Extra slot'], shuffle: ['خلط', 'Shuffle'],
-    pick: ['اختيار حر', 'Deep pick'], special: ['اختراق', 'Bypass'], hint: ['تلميح', 'Hint'],
+    pick: ['اختيار حر', 'Deep pick'], hint: ['تلميح', 'Hint'],
     pickMode: ['اختر أي وحش من الطوابير.', 'Choose any monster in the queues.'],
-    specialMode: ['اختر وحشًا ليتجاوز الحواجز ويأكل لونه.', 'Choose a monster to reach its color through barriers.'],
     shuffled: ['تغيّر ترتيب الطوابير مع الحفاظ على حل صالح.', 'Queues shuffled with a verified solution.'],
     shuffleUnavailable: ['تعذّر العثور على ترتيب قابل للحل من الوضع الحالي. بقيت المساعدة متاحة.', 'A solvable rearrangement could not be found from this position. Your shuffle is still available.'],
     hintUnavailable: ['تعذّر العثور على حركة مؤكدة. جرّب مساعدة أخرى.', 'A safe move could not be confirmed. Try another helper.'],
@@ -87,7 +86,6 @@
     slot: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8m-4-4v8"/>',
     shuffle: '<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c1 0 3-2 4-4m4-4c1-2 2-4 4-4h3m-4-4 4 4-4 4"/>',
     pick: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
-    special: '<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>',
     hint: '<path d="M9 18h6m-5 3h4m-5-6a6 6 0 1 1 6 0v1H9z"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     check: '<path d="m5 12 5 5L19 7"/>',
@@ -100,7 +98,7 @@
   const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   const brand = '<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M5 4h4v4h10V4h4v5h3v13h-4v3H6v-3H2V9h3z"/><path fill="#dafa76" d="M7 12h4v4H7zm10 0h4v4h-4zm-6 7h6v2h-6z"/></svg>';
   const categories = ['nature', 'food', 'places', 'objects', 'activities', 'faces', 'fantasy', 'shapes'];
-  const aidLimits = { slot: 1, shuffle: 1, pick: 2, special: 1, hint: 3 };
+  const aidLimits = { slot: 1, shuffle: 1, pick: 2, hint: 3 };
   const image = level => 'data:image/png;base64,' + level.thumb;
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
@@ -148,8 +146,8 @@
     toastTimer = setTimeout(() => { toast.textContent = ''; }, 3100);
   }
 
-  function monster(color, count, decorated = '') {
-    return '<span class="monster ' + decorated + '" style="--coat:' + color + ';--character-tint:' + tint(color) + '"><i class="character-frame" aria-hidden="true"></i><i class="fins"><i></i><i></i></i>' +
+  function monster(color, count) {
+    return '<span class="monster" style="--coat:' + color + ';--character-tint:' + tint(color) + '"><i class="character-frame" aria-hidden="true"></i><i class="fins"><i></i><i></i></i>' +
       '<span class="monster-face"><i class="eye"></i><i class="eye"></i></span><i class="mouth"></i>' +
       '<b class="monster-number">' + count + '</b></span>';
   }
@@ -790,7 +788,7 @@
     }
 
     waiting(eater) {
-      return Boolean(eater?.n && !eater.arrival && !eater.special && !this.board.accessible(eater.c));
+      return Boolean(eater?.n && !eater.arrival && !this.board.accessible(eater.c));
     }
 
     refreshSlots() {
@@ -810,7 +808,7 @@
           old?.remove();
         } else if (previousId !== String(eater.id)) {
           old?.remove();
-          element.insertAdjacentHTML('beforeend', monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : ''));
+          element.insertAdjacentHTML('beforeend', monster(this.level.colors[eater.c - 1], eater.n));
           element.lastElementChild.dataset.id = eater.id;
         }
         if (eater) element.style.setProperty('--dock-color', this.level.colors[eater.c - 1]);
@@ -845,7 +843,7 @@
       app.querySelector('.aids').innerHTML = Object.keys(this.aids).map(key => {
         let disabled = !this.aids[key] || busy || this.finished;
         if (key === 'slot') disabled ||= this.unlocked;
-        if (['pick', 'special', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
+        if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
         return '<button class="aid" data-aid="' + key + '" aria-pressed="' + (this.mode === key) + '"' +
           (disabled ? ' disabled' : '') + '>' + panel(key === 'slot' ? 'cracked' : key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
       }).join('');
@@ -887,10 +885,6 @@
       if (this.launching) return;
       const [eater] = queue.splice(position, 1);
       if (position > 0) this.aids.pick--;
-      if (this.mode === 'special') {
-        this.aids.special--;
-        eater.special = true;
-      }
       this.mode = '';
       this.highlighted = null;
       this.moves++;
@@ -905,7 +899,7 @@
       this.lanes[lane].querySelector('.gate').animate([{ filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], settings.effects ? duration : 0);
       if (settings.effects) {
         const template = document.createElement('template');
-        template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : '');
+        template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n);
         this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('[data-eater="' + id + '"]'), this.platforms[slot], duration);
       }
       audio.play('launch');
@@ -933,7 +927,7 @@
 
     use(key) {
       if (!this.aids[key] || this.launching || this.finished) return;
-      if (key === 'pick' || key === 'special') {
+      if (key === 'pick') {
         if (this.openSlot() < 0 || !this.queues.some(queue => queue.length)) return;
         this.mode = this.mode === key ? '' : key;
         if (this.mode) announce(key + 'Mode');
@@ -1042,7 +1036,7 @@
         }
         if (now < eater.next) continue;
         eater.next = now + (settings.effects ? 82 : 57) * this.speed;
-        const pixel = this.board.bite(eater.c, eater.special);
+        const pixel = this.board.bite(eater.c);
         element.classList.toggle('chomp', pixel >= 0);
         if (pixel < 0) continue;
         const flight = 285 * this.speed;

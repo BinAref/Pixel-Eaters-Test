@@ -8,48 +8,53 @@
       this.cells = Uint8Array.from(cells);
       this.walls = walls;
       this.left = this.cells.reduce((total, color) => total + Number(color !== 0), 0);
-      this.open = new Uint8Array(this.cells.length);
+      this.row = height;
       this.frontier = new Map();
-      this.expand(Array.from({ length: width }, (_, x) => (height - 1) * width + x));
+      this.advanceRow();
     }
 
-    neighbors(index) {
-      const x = index % this.width;
-      const result = [];
-      if (index >= this.width) result.push(index - this.width);
-      if (x > 0) result.push(index - 1);
-      if (x + 1 < this.width) result.push(index + 1);
-      if (index + this.width < this.cells.length) result.push(index + this.width);
-      return result;
-    }
-
-    expand(stack) {
-      while (stack.length) {
-        const index = stack.pop();
-        if (this.open[index] || this.walls[index]) continue;
-        this.open[index] = 1;
-        const color = this.cells[index];
-        if (color) {
+    advanceRow() {
+      this.frontier.clear();
+      while (--this.row >= 0) {
+        const start = this.row * this.width;
+        for (let index = start; index < start + this.width; index++) {
+          const color = this.cells[index];
+          if (!color) continue;
           if (!this.frontier.has(color)) this.frontier.set(color, new Set());
           this.frontier.get(color).add(index);
-        } else {
-          stack.push(...this.neighbors(index));
         }
+        if (this.frontier.size) return;
       }
     }
 
     accessible(color) {
-      return Boolean(this.frontier.get(color)?.size);
+      return this.frontier.has(color);
     }
 
-    bite(color, special = false) {
-      let index = this.frontier.get(color)?.values().next().value;
-      if (index === undefined && special) index = this.cells.lastIndexOf(color);
-      if (index === undefined || index < 0) return -1;
-      this.frontier.get(color)?.delete(index);
+    reachableCount(color) {
+      let total = this.frontier.get(color)?.size ?? 0;
+      if (!total || this.frontier.size > 1) return total;
+      for (let row = this.row - 1; row >= 0; row--) {
+        let containsOtherColor = false;
+        for (let i = row * this.width; i < (row + 1) * this.width; i++) {
+          const cell = this.cells[i];
+          if (cell === color) total++;
+          else if (cell) containsOtherColor = true;
+        }
+        if (containsOtherColor) break;
+      }
+      return total;
+    }
+
+    bite(color) {
+      const available = this.frontier.get(color);
+      if (!available) return -1;
+      const index = available.values().next().value;
+      available.delete(index);
+      if (!available.size) this.frontier.delete(color);
       this.cells[index] = 0;
       this.left--;
-      if (this.open[index]) this.expand(this.neighbors(index));
+      if (!this.frontier.size) this.advanceRow();
       return index;
     }
 
@@ -57,7 +62,6 @@
       const copy = Object.create(Board.prototype);
       Object.assign(copy, this, {
         cells: this.cells.slice(),
-        open: this.open.slice(),
         frontier: new Map(Array.from(this.frontier, ([color, cells]) => [color, new Set(cells)])),
       });
       return copy;
@@ -69,7 +73,7 @@
     do {
       changed = false;
       for (const eater of active) {
-        if (eater.n && board.bite(eater.c, eater.special) !== -1) {
+        if (eater.n && board.bite(eater.c) !== -1) {
           eater.n--;
           changed = true;
         }

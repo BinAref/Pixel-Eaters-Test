@@ -182,7 +182,7 @@ dialog[data-kind=pause] .dialog-head, dialog[data-kind=settings] .dialog-head {
   .play-screen .aid-panel h2 { justify-self: center; margin: 0; font-size: clamp(10px,1.13cqw,18px); padding-inline: .55cqw; line-height: 1.3; }
   .play-screen .aids {
     align-self: stretch; grid-template-columns: repeat(2,minmax(0,1fr));
-    grid-template-rows: repeat(3,minmax(0,1fr)); gap: .35cqw;
+    grid-template-rows: repeat(2,minmax(0,1fr)); gap: .35cqw;
   }
   .play-screen .aid:has(.game-component) {
     padding: .16cqw .2cqw; min-height: 0; height: 100%; width: 100%; overflow: hidden;
@@ -319,7 +319,7 @@ dialog[data-kind=home-settings] {
   .play-screen .mission dt, .play-screen .slot-meter span { font-size: clamp(7px,2.35cqw,12px); line-height: 1.1; white-space: normal; }
   .play-screen .mission dd, .play-screen .slot-meter strong { font: 700 clamp(10px,3.4cqw,16px)/1 'Space Grotesk',sans-serif; margin: 0; }
   .play-screen .aid-panel { padding: 3px; margin-top: 5px; border-radius: 8px; border-color: #eca946; }
-  .play-screen .aids { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; }
+  .play-screen .aids { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; }
   .play-screen .aid { min-height: 36px; padding: 2px 1px; }
   .play-screen .aid .game-component { width: clamp(18px,5cqw,26px); }
   .play-screen .aid > span { font-size: clamp(8px,2.2cqw,12px); }
@@ -334,9 +334,9 @@ dialog[data-kind=home-settings] {
 
 /* A neutral, low-light stage for luminous pixels, inside the illustrated island. */
 .play-screen .board {
-  --barrier-edge: #a5a0cb;
-  --barrier-base: #5d577f;
-  --barrier-shadow: #1a1930;
+  --barrier-edge: #8e87b6;
+  --barrier-base: #524b72;
+  --barrier-shadow: #302842;
   isolation: isolate;
   border: 1px solid #7c91c6;
   border-radius: 13px;
