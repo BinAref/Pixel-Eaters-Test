@@ -588,7 +588,8 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   min-height: 32px; padding: 2px .65em; border: 1px solid #ffc763; border-radius: 9px;
   color: #fff0d0; background: #301f36; font: 900 clamp(11px,3.8cqw,17px)/1.2 Cairo,sans-serif;
 }
-.home-map-switch button[aria-pressed=true] {
+.home-map-switch .map-switch-primary {
+  display: inline-flex; align-items: center; gap: 4px;
   color: #2f1e0e; background: #ffd273; box-shadow: inset 0 0 0 1px #fff3cc;
 }
 .custom-card { display: grid; gap: 5px; min-width: 0; align-content: start; }
@@ -605,3 +606,5 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 }
 .custom-card-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .custom-card-actions .secondary { flex: 1 1 auto; min-height: 30px; padding: 3px 6px; }
+
+.home-map-switch .map-switch-primary .icon { width: 14px; height: 14px; }

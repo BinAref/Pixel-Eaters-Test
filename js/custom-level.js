@@ -1,7 +1,7 @@
 (() => {
   const { Board, laneCount } = window.PixelEngine;
 
-  const extractionVersion = 2;
+  const extractionVersion = 3;
   const paletteLimit = 24;
   const mergeDistance = .044;
 
@@ -31,9 +31,9 @@
       sample.distance = Infinity;
     }
     const groups = [];
-    let seed = ordered[0];
+    let seed = samples.get('black') || ordered[0];
     while (seed && groups.length < paletteLimit) {
-      groups.push({ rgb: seed.rgb, lab: seed.lab });
+      groups.push({ rgb: seed.rgb, lab: seed.lab, fixed: seed.black });
       const center = seed.lab;
       seed = null;
       let best = 0;
@@ -54,6 +54,7 @@
         let nearest = 0;
         let best = Infinity;
         for (const [index, group] of groups.entries()) {
+          if (sample.black && !group.fixed) continue;
           const distance = colorDistance(sample.lab, group.lab);
           if (distance < best) {
             nearest = index;
@@ -68,7 +69,7 @@
       if (pass === 2) break;
       for (const [index, group] of groups.entries()) {
         const [r, g, b, count] = sums[index];
-        if (!count) continue;
+        if (!count || group.fixed) continue;
         group.rgb = [r / count, g / count, b / count];
         group.lab = perceptual(group.rgb);
       }
@@ -90,7 +91,7 @@
     let bottom = -1;
     for (let y = 0; y < scan.height; y++) {
       for (let x = 0; x < scan.width; x++) {
-        if (data[(y * scan.width + x) * 4 + 3] < 96) continue;
+        if (data[(y * scan.width + x) * 4 + 3] === 0) continue;
         left = Math.min(left, x);
         right = Math.max(right, x);
         top = Math.min(top, y);
@@ -202,13 +203,14 @@
     const indexed = [];
     for (let index = 0; index < count; index++) {
       const offset = index * 4;
-      if (data.data[offset + 3] < 96) continue;
+      if (data.data[offset + 3] === 0) continue;
       const rgb = Array.from(data.data.subarray(offset, offset + 3));
-      const key = rgb.map(value => value >> 3).join(',');
-      if (!samples.has(key)) samples.set(key, { rgb: [0, 0, 0], count: 0 });
+      const black = rgb.every(channel => channel <= 3);
+      const key = black ? 'black' : rgb.map(value => value >> 3).join(',');
+      if (!samples.has(key)) samples.set(key, { rgb: [0, 0, 0], count: 0, black });
       const sample = samples.get(key);
       sample.count++;
-      for (let channel = 0; channel < 3; channel++) sample.rgb[channel] += rgb[channel];
+      for (let channel = 0; channel < 3; channel++) sample.rgb[channel] += black ? 0 : rgb[channel];
       indexed[index] = sample;
     }
     if (!samples.size) throw Error('Empty image');

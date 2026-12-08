@@ -43,6 +43,9 @@
   }
 
   function pixelColors(color) {
+    if (color.toLowerCase() === '#000000') {
+      return { fill: '#000000', light: '#292b34', shade: '#000000', halo: '#57658166' };
+    }
     const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
     const average = rgb.reduce((sum, channel) => sum + channel, 0) / 3;
     const base = rgb.map(channel => Math.max(0, Math.min(255, average + (channel - average) * 1.24 + 7)));
@@ -101,14 +104,11 @@
   }
 
   function drawBarrier(ctx, board, view, bounds, custom) {
-    const { width, height, dx, dy, size, inset } = view;
+    const { dx, dy, size, frameLeft, frameRight, frameTop: upper, frameBottom: lower, stroke } = view;
     const { left, right, top, bottom, cells } = bounds;
-    const frame = Math.min(4, inset * .73);
-    const frameLeft = inset;
-    const frameRight = width - inset;
-    const upper = inset;
-    const lower = height - inset;
-    ctx.fillStyle = '#102d64';
+    const frame = stroke;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    ctx.fillStyle = dark ? '#11182c' : '#101b33';
     ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.save();
     ctx.beginPath();
@@ -123,7 +123,7 @@
         const x = dx + col * size;
         if (cells[index] || x + size < frameLeft || x > frameRight) continue;
         if (!board.walls[index] && custom && col > left && col < right && row > top && row < bottom) {
-          ctx.fillStyle = '#152b52';
+          ctx.fillStyle = dark ? '#172139' : '#172641';
           ctx.fillRect(x, y, size + .15, size + .15);
         }
         if (size >= 8) {
@@ -166,6 +166,12 @@
     }
   }
 
+  const zoomLevels = [
+    { scale: .82, frame: .82 },
+    { scale: 1, frame: .95 },
+    { scale: 1.75, frame: 1 },
+  ];
+
   class Renderer {
     constructor(stage) {
       this.stage = stage;
@@ -173,15 +179,18 @@
       this.effects = stage.querySelector('#effects');
       this.particles = [];
       this.travelers = [];
-      this.zoom = 1;
+      this.zoomIndex = 1;
       this.panX = 0;
       this.panY = 0;
     }
 
-    toggleZoom() {
-      this.zoom = this.zoom > 1 ? 1 : 1.75;
+    get canPan() { return this.zoomIndex > 1; }
+    get canZoomIn() { return this.zoomIndex < zoomLevels.length - 1; }
+    get canZoomOut() { return this.zoomIndex > 0; }
+
+    changeZoom(step) {
+      this.zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, this.zoomIndex + step));
       this.panX = this.panY = 0;
-      return this.zoom > 1;
     }
 
     panBoard(dx, dy) {
@@ -198,19 +207,30 @@
       const { left, right, top, bottom } = this.bounds;
       const custom = level.category === 'customLevel';
       const inset = Math.min(5, width * .02);
+      const zoom = zoomLevels[this.zoomIndex];
+      const availableWidth = width - 2 * inset;
+      const availableHeight = height - 2 * inset;
+      const frameWidth = availableWidth * zoom.frame;
+      const frameHeight = availableHeight * zoom.frame;
+      const frameLeft = (width - frameWidth) / 2;
+      const frameTop = (height - frameHeight) / 2;
+      const frameRight = frameLeft + frameWidth;
+      const frameBottom = frameTop + frameHeight;
       const columns = right - left + 1;
       const rows = bottom - top + 1;
-      const base = Math.min((width - 2 * inset - 2) / columns, (height - 2 * inset - 2) / rows);
-      const size = base * this.zoom;
-      const maxPanX = Math.max(0, (columns * size - width + 2 * inset) / 2);
-      const maxPanY = Math.max(0, (rows * size - height + 2 * inset) / 2);
+      const fit = zoomLevels[1].frame;
+      const base = Math.min((availableWidth * fit - 2) / columns, (availableHeight * fit - 2) / rows);
+      const size = base * zoom.scale;
+      const maxPanX = Math.max(0, (columns * size - frameWidth) / 2);
+      const maxPanY = Math.max(0, (rows * size - frameHeight) / 2);
       this.panX = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
       this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
       const dx = (width - size * (left + right + 1)) / 2 + this.panX;
-      const dy = this.zoom > 1 && maxPanY
+      const dy = this.canPan && maxPanY
         ? (height - size * (top + bottom + 1)) / 2 + this.panY
-        : height - inset - 1 - (bottom + 1) * size;
-      const view = { width, height, dx, dy, size, inset };
+        : frameBottom - 1 - (bottom + 1) * size;
+      const stroke = Math.min(4, inset * .73) * zoom.frame;
+      const view = { width, height, dx, dy, size, inset, frameLeft, frameRight, frameTop, frameBottom, stroke };
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const spriteKey = [size, shape, ratio].join(':');
       if (this.spriteLevel !== level || this.spriteKey !== spriteKey) {
@@ -241,15 +261,15 @@
       this.layout = view;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(inset, inset, width - 2 * inset, height - 2 * inset);
+      ctx.rect(frameLeft, frameTop, frameWidth, frameHeight);
       ctx.clip();
       for (let index = 0; index < board.cells.length; index++) {
         const color = board.cells[index];
         if (!color) continue;
         const x = dx + (index % level.w + .5) * size;
         const y = dy + (Math.floor(index / level.w) + .5) * size;
-        if (x + size / 2 < inset || x - size / 2 > width - inset ||
-            y + size / 2 < inset || y - size / 2 > height - inset) continue;
+        if (x + size / 2 < frameLeft || x - size / 2 > frameRight ||
+            y + size / 2 < frameTop || y - size / 2 > frameBottom) continue;
         if (custom && (shape === 'square' || shape === 'round')) {
           const left = Math.round((x - size / 2) * ratio) / ratio;
           const top = Math.round((y - size / 2) * ratio) / ratio;
@@ -276,12 +296,12 @@
     }
 
     bite(index, width, color, mouth, shape, duration, onImpact) {
-      const { size, dx, dy, inset, width: canvasWidth, height: canvasHeight } = this.layout;
+      const { size, dx, dy, frameLeft, frameRight, frameTop, frameBottom } = this.layout;
       const [x, y] = this.point(this.canvas, 0, 0);
       const tileX = dx + (index % width + .5) * size;
       const tileY = dy + (Math.floor(index / width) + .5) * size;
-      const from = [x + Math.max(inset, Math.min(canvasWidth - inset, tileX)),
-        y + Math.max(inset, Math.min(canvasHeight - inset, tileY))];
+      const from = [x + Math.max(frameLeft, Math.min(frameRight, tileX)),
+        y + Math.max(frameTop, Math.min(frameBottom, tileY))];
       const start = performance.now();
       const light = this.swatches.get(color);
       this.particles.push({ from, to: this.point(mouth), size, shape, color: light.fill, light,

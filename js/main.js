@@ -64,10 +64,12 @@
     myLevels: ['مراحلي', 'My levels'],
     stageName: ['اسم المرحلة', 'Stage name'],
     useCustomMap: ['عرض خريطتي في الرئيسية', 'Show my map on home'],
-    originalMapTab: ['المراحل الأساسية', 'Main stages'],
+    returnToMainMap: ['رجوع', 'Back'],
+    myGallery: ['معرض مراحلي', 'My stage gallery'],
+    pixelShapeShort: ['الشكل', 'Shape'],
     personalMapTab: ['خريطتي', 'My map'],
     zoomIn: ['تكبير اللوحة', 'Zoom in'],
-    zoomOut: ['عرض اللوحة كاملة', 'Fit board'],
+    zoomOut: ['تصغير اللوحة', 'Zoom out'],
     zoomHint: ['اسحب للتنقل', 'Drag to move'],
     useOriginalMap: ['عرض الخريطة الأصلية', 'Show original map'],
     assignedOnly: ['على خريطتي', 'On my map'],
@@ -329,10 +331,10 @@
       return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
         (target + 1) + '"' + (target === page ? ' aria-current="page"' : '') + '></button>';
     }).join('');
-    const switcher = '<div class="home-map-switch"><button id="home-map-original" type="button" aria-pressed="' +
-      !customMap + '">' + t('originalMapTab') + '</button><button id="home-map-custom" type="button" aria-pressed="' +
-      customMap + '">' + t('personalMapTab') + '</button><button id="home-my-levels" type="button">' +
-      t('myLevels') + '</button></div>';
+    const switcher = '<div class="home-map-switch"><button id="home-map-toggle" type="button" class="map-switch-primary" aria-label="' +
+      t(customMap ? 'useOriginalMap' : 'useCustomMap') + '">' +
+      (customMap ? icon('back') + t('returnToMainMap') : t('personalMapTab')) +
+      '</button><button id="home-my-levels" type="button">' + t(customMap ? 'myGallery' : 'myLevels') + '</button></div>';
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
@@ -378,13 +380,9 @@
       click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(nextLevel));
     }
     click('home-my-levels', () => navigate('my-levels'));
-    click('home-map-original', () => {
-      if (customMap) showCustomMap(false);
-      document.getElementById('home-map-original').focus({ preventScroll: true });
-    });
-    click('home-map-custom', () => {
-      if (!customMap) showCustomMap(true);
-      document.getElementById('home-map-custom').focus({ preventScroll: true });
+    click('home-map-toggle', () => {
+      showCustomMap(!customMap);
+      document.getElementById('home-map-toggle').focus({ preventScroll: true });
     });
     click('island-prev', () => moveIsland(page - 1, 'island-prev'));
     click('island-next', () => moveIsland(page + 1, 'island-next'));
@@ -771,15 +769,15 @@
     showDialog('settings', '<h2>' + t('settings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
-      '<label class="settings-shape"><span>' + t('shape') + '</span><select data-setting="shape">' +
-      settingOptions('shape', shapes) + '</select></label>' +
       '<div class="home-settings-form">' + toggles.map(([key, label]) =>
         '<label class="home-settings-row"><span>' + t(label) + '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' +
         key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
       '<div class="home-settings-row home-settings-selects"><label><span>' + t('lang') +
       '</span><select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select></label>' +
       '<label><span>' + t('theme') + '</span><select data-setting="theme">' +
-      settingOptions('theme', ['light', 'dark']) + '</select></label></div>' +
+      settingOptions('theme', ['light', 'dark']) + '</select></label>' +
+      '<label><span>' + t('pixelShapeShort') + '</span><select data-setting="shape" aria-label="' + t('shape') + '">' +
+      settingOptions('shape', shapes) + '</select></label></div>' +
       '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
       settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
       '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
@@ -972,7 +970,8 @@
         '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><canvas id="board" role="img"></canvas>' +
-        '<button id="board-zoom" type="button" aria-pressed="false"></button></div>' +
+        '<div class="board-zoom-controls"><button id="board-zoom-in" type="button">+</button>' +
+        '<button id="board-zoom-out" type="button">−</button></div></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"></div><div class="lanes">' +
         this.queues.map((_, index) => '<div class="lane">' +
@@ -1016,21 +1015,23 @@
     mountZoom() {
       const canvas = this.renderer.canvas;
       const board = canvas.parentElement;
-      const button = document.getElementById('board-zoom');
       let drag = null;
       const pan = (x, y) => {
         this.renderer.panBoard(x, y);
         this.dirty = true;
       };
-      button.onclick = () => {
-        const zoomed = this.renderer.toggleZoom();
+      const changeZoom = step => {
+        this.renderer.changeZoom(step);
+        const zoomed = this.renderer.canPan;
         board.classList.toggle('zoomed', zoomed);
         canvas.tabIndex = zoomed ? 0 : -1;
         this.relabelZoom();
         this.dirty = true;
       };
+      click('board-zoom-in', () => changeZoom(1));
+      click('board-zoom-out', () => changeZoom(-1));
       canvas.onpointerdown = event => {
-        if (this.renderer.zoom === 1 || !event.isPrimary || event.button !== 0) return;
+        if (!this.renderer.canPan || !event.isPrimary || event.button !== 0) return;
         canvas.setPointerCapture(event.pointerId);
         drag = [event.clientX, event.clientY];
       };
@@ -1043,19 +1044,21 @@
       canvas.onkeydown = event => {
         const directions = { ArrowLeft: [28, 0], ArrowRight: [-28, 0], ArrowUp: [0, 28], ArrowDown: [0, -28] };
         const delta = directions[event.key];
-        if (!delta || this.renderer.zoom === 1) return;
+        if (!delta || !this.renderer.canPan) return;
         event.preventDefault();
         pan(...delta);
       };
     }
 
     relabelZoom() {
-      const button = document.getElementById('board-zoom');
-      const zoomed = this.renderer.zoom > 1;
-      button.textContent = zoomed ? '−' : '+';
-      button.ariaLabel = t(zoomed ? 'zoomOut' : 'zoomIn');
-      button.title = zoomed ? t('zoomOut') + ' · ' + t('zoomHint') : t('zoomIn');
-      button.setAttribute('aria-pressed', String(zoomed));
+      const zoomIn = document.getElementById('board-zoom-in');
+      const zoomOut = document.getElementById('board-zoom-out');
+      zoomIn.ariaLabel = t('zoomIn');
+      zoomOut.ariaLabel = t('zoomOut');
+      zoomIn.title = t('zoomIn');
+      zoomOut.title = this.renderer.canPan ? t('zoomOut') + ' · ' + t('zoomHint') : t('zoomOut');
+      zoomIn.disabled = !this.renderer.canZoomIn;
+      zoomOut.disabled = !this.renderer.canZoomOut;
     }
 
     relabel() {

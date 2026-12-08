@@ -23,6 +23,9 @@ html, body { min-height: 100%; }
 }
 .reference-home #install-game { bottom: calc(54px + env(safe-area-inset-bottom)); }
 #install-game[hidden], [data-screen=play] #install-game { display: none; }
+@media (display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui) {
+  #install-game { display: none; }
+}
 :root[lang=ar] .install-en, :root[lang=en] .install-ar { display: none; }
 
 @media (max-aspect-ratio: 1/1) {
