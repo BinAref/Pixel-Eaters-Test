@@ -82,25 +82,46 @@
     return { canvas, extent: canvas.width / ratio };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, width, palette, ratio) {
-    const stone = pixelSprite(size, 'square', {
-      fill: palette.getPropertyValue('--barrier-base').trim(),
-      light: palette.getPropertyValue('--barrier-edge').trim(),
-      shade: palette.getPropertyValue('--barrier-shadow').trim(),
-      halo: 'transparent',
-    }, ratio);
+  function drawBarrier(ctx, board, dx, dy, size, width) {
     const first = Math.floor(-dx / size);
     const last = Math.ceil((width - dx) / size);
-    for (let row = 0; row < board.height; row++) {
+    const firstWall = board.walls.findIndex(Boolean);
+    if (firstWall === -1) return;
+    const top = Math.floor(firstWall / board.width);
+    const bottom = Math.floor(board.walls.findLastIndex(Boolean) / board.width);
+    const frame = Math.min(6, size * .42);
+    const edge = frame + 1;
+    for (let row = top; row <= bottom; row++) {
       const start = row * board.width;
       const walls = board.walls.subarray(start, start + board.width);
-      if (!walls.includes(1)) continue;
-      const y = dy + (row + .5) * size;
+      const y = dy + row * size;
       for (let col = first; col < last; col++) {
         if (col > 0 && col < board.width - 1 && !walls[col]) continue;
-        const x = dx + (col + .5) * size;
-        ctx.drawImage(stone.canvas, x - stone.extent / 2, y - stone.extent / 2, stone.extent, stone.extent);
+        const x = dx + col * size;
+        const left = Math.max(edge, x);
+        const right = Math.min(width - edge, x + size);
+        if (right <= left) continue;
+        ctx.fillStyle = (row + col) % 2 ? '#0d2866' : '#102e70';
+        ctx.fillRect(left, y, right - left + .15, size + .15);
+        ctx.strokeStyle = '#7099de44';
+        ctx.lineWidth = .65;
+        if (x >= edge && x + size <= width - edge) ctx.strokeRect(x, y, size, size);
       }
+    }
+    const upper = dy + top * size;
+    const lower = dy + (bottom + 1) * size;
+    // Three-sided channel with an open lower edge.
+    ctx.beginPath();
+    ctx.moveTo(edge, lower);
+    ctx.lineTo(edge, upper + frame);
+    ctx.lineTo(edge + frame, upper);
+    ctx.lineTo(width - edge - frame, upper);
+    ctx.lineTo(width - edge, upper + frame);
+    ctx.lineTo(width - edge, lower);
+    for (const [weight, color] of [[2.5, '#0b1332'], [1.5, '#8497af'], [.58, '#e8f4fc']]) {
+      ctx.lineWidth = frame * weight;
+      ctx.strokeStyle = color;
+      ctx.stroke();
     }
   }
 
@@ -135,7 +156,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, dx, dy, size, width, getComputedStyle(this.canvas), ratio);
+        drawBarrier(terrainCtx, board, dx, dy, size, width);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
@@ -195,8 +216,9 @@
       const to = this.point(slot.querySelector('.dock-anchor'));
       const via = this.point(this.stage.querySelector('.road'));
       element.classList.add('traveler');
-      element.dataset.pose = 'back';
-      window.PixelArtwork.character(element, 'back');
+      element.dataset.pose = 'idle';
+      window.PixelArtwork.character(element, 'idle');
+      element.style.setProperty('--emerge', '45%');
       this.stage.append(element);
       const bounds = element.getBoundingClientRect();
       const coat = element.style.getPropertyValue('--coat');
@@ -267,10 +289,12 @@
         let stretch = 1;
         let pose;
         if (t < .27) {
-          pose = 'back';
-          const rise = t / .27;
-          height = from[1] + (y - from[1]) * Math.sin(rise * Math.PI / 2);
-          stretch = 1 + Math.sin(rise * Math.PI) * .16;
+          const emerge = Math.min(1, t / .085);
+          const walk = Math.max(0, (t - .085) / .185);
+          pose = emerge < 1 ? 'front' : 'back';
+          height = from[1] - 11 * emerge + (y - from[1] + 11) * walk;
+          stretch = 1 + Math.sin(walk * Math.PI * 5) * .07;
+          element.style.setProperty('--emerge', (1 - emerge) * 45 + '%');
         } else if (t < .66) {
           pose = to[0] < from[0] ? 'left' : 'right';
           const roll = (t - .27) / .39;

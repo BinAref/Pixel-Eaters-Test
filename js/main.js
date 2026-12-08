@@ -644,7 +644,7 @@
     get capacity() { return this.strict ? 1 : this.unlocked ? 6 : 5; }
 
     mount() {
-      app.innerHTML = '<section class="screen play-screen' + (this.strict ? ' strict-mode' : '') + '"><div class="play-head"><button id="back" class="icon-button"></button>' +
+      app.innerHTML = '<section class="screen play-screen sky-play' + (this.strict ? ' strict-mode' : '') + '"><div class="play-head"><button id="back" class="icon-button"></button>' +
         '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
         '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
         '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
@@ -653,7 +653,7 @@
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="lanes">' +
-        this.queues.map((_, index) => '<div class="lane"><div class="gate">' + panel('gate') + panel('gateOff') + '</div>' +
+        this.queues.map((_, index) => '<div class="lane"><div class="gate" aria-hidden="true"></div><i class="lane-path" aria-hidden="true"></i>' +
           '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('') +
         '</div><canvas id="effects" class="fx" aria-hidden="true"></canvas></div></div>' +
         '<aside class="play-side"><div class="mission"><div class="mission-art" style="--art-accent:' + this.level.colors[0] +
@@ -760,7 +760,7 @@
             eater.id + '" aria-label="' + t('capacity') + ' ' + eater.n + ' · ' + this.level.colors[eater.c - 1] +
             '"' + (position && this.mode !== 'pick' ? ' disabled' : '') + '>' + monster(this.level.colors[eater.c - 1], eater.n) + '</button>';
         }).join('');
-        line.querySelectorAll('.monster').forEach(element => character(element, 'back'));
+        line.querySelectorAll('.monster').forEach(element => character(element, 'idle'));
         line.scrollTop = scroll;
         this.lanes[lane].classList.toggle('empty', !queue.length);
         this.lanes[lane].ariaLabel = t('lane') + ' ' + (lane + 1);
@@ -825,7 +825,7 @@
         let disabled = !this.aids[key] || busy || this.finished;
         if (key === 'slot') disabled ||= this.unlocked;
         if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
-        return '<button class="aid" data-aid="' + key + '" aria-pressed="' + (this.mode === key) + '"' +
+        return '<button class="aid" data-aid="' + key + '" aria-label="' + t(key) + '" aria-pressed="' + (this.mode === key) + '"' +
           (disabled ? ' disabled' : '') + '>' + panel(key === 'slot' ? 'cracked' : key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
       }).join('');
       html('guidance', t(this.strict ? 'strictRules' : this.mode ? this.mode + 'Mode' : 'guidance'));
