@@ -3,10 +3,11 @@
   const { boardFor, solve, settle, laneCount } = window.PixelEngine;
   const app = document.querySelector('#app');
   const dialog = document.querySelector('#dialog');
-  const settings = {
-    language: 'ar', theme: 'light', sound: true, music: false, volume: 65,
+  const defaultSettings = {
+    language: 'ar', theme: 'light', sound: true, music: false, volume: 65, vibration: false,
     shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
+  const settings = { ...defaultSettings };
   const audio = new window.PixelAudio();
   const { panel, tint, character } = window.PixelArtwork;
   audio.configure(settings);
@@ -24,7 +25,9 @@
     invalidArtwork: ['تعذّر فتح الصورة. اختر ملف PNG أو JPG أو WebP.', 'Could not open the image. Choose PNG, JPG, or WebP.'],
     islandNumber: ['رقم الجزيرة', 'Island number'], stages: ['المراحل', 'Stages'],
     pause: ['توقف مؤقت', 'Paused'], resume: ['استمرار', 'Resume'], exitMap: ['خريطة الجزر', 'Island map'],
-    done: ['تم', 'Done'],
+    done: ['تم', 'Done'], save: ['حفظ', 'Save'], reset: ['إعادة الضبط', 'Reset'],
+    vibration: ['الاهتزاز', 'Vibration'], soundEffects: ['مؤثرات الصوت', 'Sound effects'],
+    advancedSettings: ['إعدادات إضافية', 'More settings'],
     random: ['مرحلة عشوائية', 'Random level'], search: ['ابحث برقم المرحلة', 'Search by level number'],
     category: ['كل الأنواع', 'All types'], noResults: ['لا توجد مراحل مطابقة.', 'No matching levels.'],
     nature: ['الحيوانات والنباتات', 'Animals & plants'], food: ['الأطعمة والمشروبات', 'Food & drinks'],
@@ -470,7 +473,60 @@
     click('pause-map', () => navigate('home'));
   }
 
-  function openSettings(fromPause = false) {
+  function openHomeSettings() {
+    const toggles = [['sound', 'soundEffects'], ['music', 'music'], ['vibration', 'vibration']];
+    showDialog('home-settings', '<h2 class="visually-hidden">' + t('settings') + '</h2>' +
+      '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
+      '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
+      '<div class="home-settings-form">' + toggles.map(([key, label]) =>
+        '<label class="home-settings-row"><span>' + t(label) + '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' +
+        key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
+      '<label class="home-settings-row"><span>' + t('lang') + '</span><select data-setting="language">' +
+      ['ar', 'en'].map(language => '<option value="' + language + '"' + (settings.language === language ? ' selected' : '') +
+        '>' + t(language) + '</option>').join('') + '</select></label>' +
+      '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
+      settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
+      '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
+      '<button id="settings-done" class="settings-hotspot home-settings-save">' + t('save') +
+      '</button><button id="settings-reset" class="settings-hotspot home-settings-reset">' + t('reset') + '</button>');
+    click('close-settings', closeDialog);
+    click('settings-done', closeDialog);
+    click('advanced-settings', () => openSettings(false, true));
+    click('settings-reset', () => {
+      Object.assign(settings, defaultSettings);
+      audio.configure(settings);
+      header();
+      home();
+      openHomeSettings();
+      document.getElementById('settings-reset').focus();
+    });
+    const volume = document.getElementById('volume');
+    volume.oninput = () => {
+      settings.volume = Number(volume.value);
+      volume.style.setProperty('--volume', settings.volume + '%');
+      audio.configure({ volume: settings.volume });
+      html('volume-value', settings.volume + '%');
+    };
+    volume.onchange = () => { void audio.unlock().then(ready => { if (ready) audio.play('tap'); }); };
+    dialog.querySelectorAll('[data-setting]').forEach(control => {
+      control.onchange = () => {
+        const key = control.dataset.setting;
+        const value = control.type === 'checkbox' ? (control.checked ? 'on' : 'off') : control.value;
+        updateSetting(key, value);
+        if (key === 'vibration' && settings.vibration) navigator.vibrate?.(24);
+        if (key === 'language') {
+          openHomeSettings();
+          dialog.querySelector('[data-setting=language]').focus();
+        }
+      };
+    });
+  }
+
+  function openSettings(fromPause = false, extra = false) {
+    if (screen === 'home' && !extra) {
+      openHomeSettings();
+      return;
+    }
     settingsFromPause = fromPause === true;
     const options = (key, keys, label = key) => {
       const selected = settings[key];
@@ -521,7 +577,7 @@
       html('volume-value', settings.volume + '%');
     };
     volume.onchange = () => { void audio.unlock().then(ready => { if (ready) audio.play('tap'); }); };
-    const done = () => settingsFromPause ? openPause() : closeDialog();
+    const done = () => settingsFromPause ? openPause() : (screen === 'home' ? openHomeSettings() : closeDialog());
     click('close-settings', done);
     click('settings-done', done);
     if (current) click('restart', () => start(current.index));
@@ -529,7 +585,7 @@
       control.onchange = () => {
         updateSetting(control.dataset.setting, control.type === 'checkbox' ? (control.checked ? 'on' : 'off') : control.value);
         if (control.dataset.setting === 'language') {
-          openSettings(settingsFromPause);
+          openSettings(settingsFromPause, extra);
           dialog.querySelector('[data-setting=language]').focus();
         }
       };
@@ -538,6 +594,7 @@
 
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
+    if (key === 'vibration') return;
     if (key === 'sound' || key === 'music') {
       audio.configure({ [key]: settings[key] });
       if (settings[key]) void audio.unlock().then(ready => { if (ready) audio.play('tap'); });
@@ -1031,6 +1088,7 @@
       this.finished = true;
       solved.add(this.index);
       audio.play('win');
+      if (settings.vibration) navigator.vibrate?.([32, 45, 45]);
       const confetti = settings.effects ? '<div class="confetti" aria-hidden="true">' +
         Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
           '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
@@ -1048,6 +1106,7 @@
     loss() {
       this.failed = true;
       audio.play('lose');
+      if (settings.vibration) navigator.vibrate?.(60);
       const recover = this.aids.slot && !this.unlocked;
       showDialog('loss', '<div class="result result-loss"><div class="result-scene"><img class="result-character" src="assets/interface/retry.webp" alt=""></div><h2>' +
         t('lost') + '</h2><p>' + t(this.strict ? 'strictBlocked' : 'blocked') + '</p><div class="actions">' +
