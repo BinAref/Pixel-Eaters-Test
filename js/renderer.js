@@ -90,6 +90,7 @@
 
   function artworkBounds(level) {
     const cells = window.PixelEngine.decode(level);
+    if (level.fullArtwork) return { left: 0, right: level.w - 1, top: 0, bottom: level.h - 1, cells };
     let left = level.w;
     let right = 0;
     let top = level.h;
@@ -151,7 +152,7 @@
     ctx.lineTo(frameRight - frame, lower);
     const bottomStart = bottom * board.width;
     let segmentStart = frameLeft + frame;
-    for (let col = left + 1; col < right; col++) {
+    for (let col = left; col <= right; col++) {
       if (!cells[bottomStart + col]) continue;
       const openingLeft = Math.min(frameRight - frame, Math.max(segmentStart, dx + col * size));
       if (openingLeft > segmentStart) {
@@ -219,17 +220,19 @@
         this.bounds = artworkBounds(level);
       }
       const { left, right, top, bottom } = this.bounds;
-      const custom = level.category === 'customLevel';
+      const retainDetail = level.category === 'customLevel' && level.pixelDetail !== 'standard';
       const inset = Math.min(5, width * .02);
-      const frameWidth = width - 2 * inset;
-      const frameHeight = height - 2 * inset;
-      const frameLeft = (width - frameWidth) / 2;
-      const frameTop = (height - frameHeight) / 2;
-      const frameRight = frameLeft + frameWidth;
-      const frameBottom = frameTop + frameHeight;
       const columns = right - left + 1;
       const rows = bottom - top + 1;
-      const size = Math.min((frameWidth - 2) / columns, (frameHeight - 2) / rows);
+      const availableWidth = width - 2 * inset;
+      const availableHeight = height - 2 * inset;
+      const size = Math.min((availableWidth - 2) / columns, (availableHeight - 2) / rows);
+      const frameWidth = level.fullArtwork ? columns * size + 2 : availableWidth;
+      const frameHeight = level.fullArtwork ? rows * size + 2 : availableHeight;
+      const frameLeft = (width - frameWidth) / 2;
+      const frameBottom = height - inset;
+      const frameTop = frameBottom - frameHeight;
+      const frameRight = frameLeft + frameWidth;
       const dx = (width - size * (left + right + 1)) / 2;
       const dy = frameBottom - 1 - (bottom + 1) * size;
       const stroke = Math.min(4, inset * .73);
@@ -273,7 +276,7 @@
         const y = dy + (Math.floor(index / level.w) + .5) * size;
         if (x + size / 2 < frameLeft || x - size / 2 > frameRight ||
             y + size / 2 < frameTop || y - size / 2 > frameBottom) continue;
-        if (custom && (shape === 'square' || shape === 'round')) {
+        if (retainDetail && (shape === 'square' || shape === 'round')) {
           const left = Math.round((x - size / 2) * ratio) / ratio;
           const top = Math.round((y - size / 2) * ratio) / ratio;
           const right = Math.round((x + size / 2) * ratio) / ratio;
@@ -320,6 +323,7 @@
           boardY + Math.max(frameTop, Math.min(frameBottom, tileY)));
         if (tileY >= frameBottom) break;
       }
+      append(track.at(-1).x, boardY + frameBottom);
       const to = this.point(mouth);
       append(...to);
       const from = [track[0].x, track[0].y];

@@ -256,7 +256,7 @@ dialog[data-kind=pause] h2 { inset: 33.7% 30% auto; font-size: 5.45cqw; }
 }
 .art-setting-icon .icon { width: 73%; height: auto; }
 .art-setting-name { min-width: 0; line-height: 1.17; font-weight: 900; }
-.art-settings-row select, .round-fields input {
+.art-settings-row select, .round-fields input, .round-detail select {
   width: 100%; min-width: 0; min-height: max(27px,6.7cqw);
   padding: .35cqw 1.3cqw; border: 1px solid #b68758; border-radius: 1.55cqw;
   color: #412019; background: #fff6df; color-scheme: light;
@@ -310,6 +310,9 @@ dialog[data-kind=pause] h2 { inset: 33.7% 30% auto; font-size: 5.45cqw; }
 .image-picker:focus-within { outline: 2px solid #60379a; outline-offset: 2px; }
 .round-fields { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 1.5cqw; }
 .round-fields label { display: grid; gap: .5cqw; font-weight: 800; line-height: 1.2; }
+.round-detail { display: grid; gap: .5cqw; font-weight: 800; line-height: 1.2; }
+.round-detail select { cursor: pointer; }
+.image-choice small { text-align: center; }
 .round-form small { color: #664021; font-weight: 700; line-height: 1.33; }
 .round-form .custom-level-status { margin: 0; color: #883529; font-weight: 800; }
 .settings-hotspot:disabled { background: #1c142e65; cursor: wait; }
@@ -482,8 +485,8 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 }
 .sky-play .play-head {
   direction: ltr; position: absolute; z-index: 5; inset: 1.35% 2.3% auto; display: grid; align-items: center;
-  grid-template-columns: auto auto minmax(0,1fr) auto auto; grid-template-areas:
-    "grade title title title back" "sound settings progress boost pause";
+  grid-template-columns: auto auto minmax(0,1fr) auto; grid-template-areas:
+    "grade title title back" "sound settings progress pause";
   gap: clamp(5px,1.5cqw,10px); padding: 0; margin: 0; border: 0; background: none; box-shadow: none;
 }
 .sky-play .play-head > * { position: relative !important; inset: auto !important; margin: 0; }
@@ -509,17 +512,6 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play #play-pause { grid-area: pause; }
 .sky-play #game-sound { grid-area: sound; }
 .sky-play #play-settings { grid-area: settings; }
-.sky-play #feed-boost {
-  grid-area: boost; display: grid; align-content: center; justify-self: center;
-  width: clamp(40px,12cqw,63px); height: clamp(28px,7.1cqw,41px); padding: 1px 3px;
-  font: 800 clamp(13px,3.8cqw,20px)/1 'Space Grotesk',sans-serif;
-}
-.sky-play #feed-boost small { font-size: clamp(8px,2.4cqw,12px); letter-spacing: -.025em; white-space: nowrap; }
-.sky-play #feed-boost small:empty { display: none; }
-.sky-play #feed-boost.boosting {
-  color: #381e15; border-color: #9c5020; background: linear-gradient(#fff2aa,#ffb541);
-  box-shadow: inset 0 2px #fff8, 0 3px #68381e;
-}
 .sky-play .progress-box { grid-area: progress; width: auto; height: auto; direction: rtl; gap: 6px; }
 .sky-play .progress-track { background: #081d60; border: 1px solid #d3e4ff; height: 8px; direction: ltr; }
 .sky-play .progress-ticks { display: flex; }
@@ -595,7 +587,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   padding: 3px 0; overflow-y: auto;
 }
 .sky-play .picking .eater-button { position: relative; inset: auto; translate: none; flex: none; }
-.sky-play .play-side { position: absolute; z-index: 5; inset: 87% 3% auto; display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 6px; margin: 0; }
+.sky-play .play-side { position: absolute; z-index: 5; inset: 87% 3% auto; display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1.3fr); gap: 6px; margin: 0; }
 .sky-play .play-side .mission, .sky-play .play-side .aid-panel {
   position: static; width: auto; height: auto; min-width: 0; margin: 0;
 }
@@ -604,7 +596,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   background: linear-gradient(#ffe2a7,#ffbe62); color: #402119;
   border: 2px solid #fff1bd; border-radius: 10px; box-shadow: 0 2px 0 #9b471f; padding: 3px;
 }
-.sky-play .mission dl { display: grid; grid-template: 1fr / repeat(2,minmax(0,1fr)); }
+.sky-play .mission dl { display: grid; grid-template: 1fr / minmax(0,.82fr) minmax(0,1.18fr); }
 .sky-play .mission dl div, .sky-play .mission .slot-meter {
   display: flex; align-items: center; justify-content: center; gap: 2px;
   background: none; border: 0; color: inherit; padding: 0;
@@ -612,14 +604,30 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play .mission .game-component { display: block; position: static; translate: none; width: clamp(12px,4.2cqw,27px); flex: none; }
 .sky-play .mission dt, .sky-play #occupied-label, .sky-play #slot-pips { display: none; }
 .sky-play .mission dd, .sky-play .mission strong { font-size: clamp(10px,3.5cqw,23px); white-space: nowrap; }
+@media (max-width: 380px) {
+  .sky-play .mission .game-component { width: clamp(9px,3.7cqw,14px); }
+  .sky-play .mission dd, .sky-play .mission strong { font-size: clamp(9px,3.1cqw,12px); }
+}
 .sky-play .play-side .aid-panel { display: block; background: none; box-shadow: none; border: 0; padding: 0; }
-.sky-play .aid-panel .aids { grid-template: 1fr / repeat(4,minmax(0,1fr)); gap: 2px; }
+.sky-play .aid-panel .aids { grid-template: 1fr / repeat(5,minmax(0,1fr)); gap: 2px; }
+.sky-play .aid-buttons { display: contents; }
+.sky-play.strict-mode .aid-panel .aids { grid-template-columns: minmax(30px,48px); justify-content: end; }
 .sky-play .aid-panel .aid {
   display: grid; place-items: center; position: relative; padding: 1px; min-height: 30px;
   height: auto; background: #5c28a9; border: 1px solid #e1b9ff; border-radius: 8px;
 }
 .sky-play .aids .aid > span:not(.game-component), .sky-play .aid-panel p, .sky-play .aid-panel h2 { display: none; }
 .sky-play .aids .aid .game-component { width: min(100%,43px); height: auto; max-width: none; }
+.sky-play #feed-boost {
+  align-content: center; gap: 1px; min-width: 0; width: 100%; color: #fff3da;
+  font: 800 clamp(12px,3.1cqw,19px)/1 'Space Grotesk',sans-serif;
+}
+.sky-play #feed-boost small { font-size: clamp(8px,2.25cqw,11px); white-space: nowrap; }
+.sky-play #feed-boost small:empty { display: none; }
+.sky-play #feed-boost.boosting {
+  color: #381e15; border-color: #9c5020; background: linear-gradient(#fff2aa,#ffb541);
+  box-shadow: inset 0 2px #fff8, 0 3px #68381e;
+}
 .sky-play .aid .aid-count { top: 0; right: 1px; font-size: 9px; }
 .sky-play.strict-mode .aid-panel h2 { display: block; }
 .sky-play #back { grid-area: back; }

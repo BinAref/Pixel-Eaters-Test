@@ -90,7 +90,10 @@
     noCustom: ['أنشئ مرحلة من صورة لتظهر هنا.', 'Create a stage from an image to see it here.'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
-    pictureSize: ['المقاس المثالي {size} بكسل', 'Ideal size {size} pixels'],
+    pictureSize: ['المقاس المثالي {size} بكسل، ممتلئة حتى الحواف', 'Ideal size {size} pixels, filled edge to edge'],
+    pixelDetail: ['دقة البكسلة', 'Pixel detail'],
+    standardDetail: ['قياسية (مثل الأساسية)', 'Standard (like original stages)'],
+    detailSize: ['{size} بكسل على الضلع الأطول', '{size} pixels on the longest side'],
     originalImage: ['الصورة الأصلية', 'Original image'],
     targetDifficulty: ['الصعوبة المطلوبة', 'Target difficulty'],
     difficultyEstimate: ['تُقدّر صعوبة المرحلة من الألوان والشكل وترتيب المفترسين.', 'The stage rating is estimated from its colors, shape and eater queues.'],
@@ -618,7 +621,7 @@
   }
 
   function openCustomLevel(slot) {
-    const side = window.PixelCustomLevel.imageSize;
+    const { imageSize: side, detailedSizes } = window.PixelCustomLevel;
     showDialog('custom-level', '<h2>' + t(slot === undefined ? 'createStage' : 'createRound') + '</h2>' +
       '<button id="close-custom" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<form id="round-form" class="art-dialog-body round-form">' +
@@ -629,6 +632,9 @@
       '<small id="image-size">' + t('pictureSize').replace('{size}', '<bdi>' + side + ' × ' + side + '</bdi>') + '</small></div>' +
       '<div class="round-fields"><label>' + t('stageName') + '<input type="text" name="stageName" maxlength="60"></label>' +
       '<label>' + t('targetDifficulty') + '<input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label></div>' +
+      '<label class="round-detail">' + t('pixelDetail') + '<select name="pixelDetail"><option value="standard">' + t('standardDetail') +
+      '</option>' + detailedSizes.map(size =>
+        '<option value="' + size + '">' + t('detailSize').replace('{size}', size) + '</option>').join('') + '</select></label>' +
       '<small>' + t('difficultyEstimate') + '</small><p class="custom-level-status" role="status"></p></form>' +
       '<button id="reset-custom" class="settings-hotspot home-settings-reset" type="reset" form="round-form" aria-label="' +
       t('reset') + '"></button><button id="save-custom" class="settings-hotspot home-settings-save" type="submit" form="round-form" aria-label="' +
@@ -662,11 +668,11 @@
       if (submit.disabled || !form.reportValidity()) return;
       submit.disabled = reset.disabled = true;
       status.textContent = t('creating');
-      const { picture, stageName, difficulty } = form.elements;
+      const { picture, stageName, difficulty, pixelDetail } = form.elements;
       const file = picture.files[0];
       const name = stageName.value.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('customLevel');
       try {
-        const created = await window.PixelCustomLevel.create(file, difficulty.valueAsNumber);
+        const created = await window.PixelCustomLevel.create(file, difficulty.valueAsNumber, pixelDetail.value);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
         const entry = {
           id: crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
@@ -743,7 +749,9 @@
     button.disabled = true;
     button.textContent = t('creating');
     try {
-      const level = await window.PixelCustomLevel.create(entry.original, entry.level.targetDifficulty ?? entry.level.difficulty);
+      const { w, h, pixelDetail, targetDifficulty, difficulty } = entry.level;
+      const detail = pixelDetail ?? Math.max(w, h) - 4;
+      const level = await window.PixelCustomLevel.create(entry.original, targetDifficulty ?? difficulty, detail);
       const updated = await customStore.replacePuzzle(entry.id, level);
       customLevels.set(entry.id, updated);
       if (screen === 'my-levels') libraryResize?.();
@@ -1052,8 +1060,7 @@
         '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
         '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
         '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
-        '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button>' +
-        '<button id="feed-boost" class="icon-button" type="button" dir="ltr"><b aria-hidden="true">&gt;&gt;</b><small aria-hidden="true"></small></button></div>' +
+        '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
@@ -1065,7 +1072,9 @@
         '"><img src="' + image(this.level) + '" alt=""><span class="mission-category">' + t(this.level.category) + '</span></div>' +
         '<dl><div>' + panel('shuffle') + '<dt id="move-label"></dt><dd id="move-count"></dd></div><div>' + panel('pixels') + '<dt id="remaining-label"></dt><dd id="remaining-count"></dd></div></dl>' +
         '<div class="slot-meter">' + panel('stack') + '<span id="occupied-label"></span><div id="slot-pips" aria-hidden="true"></div><strong id="occupied-count" dir="ltr"></strong></div></div>' +
-        '<div class="aid-panel"><h2 id="aid-heading"></h2><div class="aids"></div><p id="guidance"></p></div></aside></div></section>';
+        '<div class="aid-panel"><h2 id="aid-heading"></h2><div class="aids"><div class="aid-buttons"></div>' +
+        '<button id="feed-boost" class="aid" type="button" dir="ltr"><b aria-hidden="true">&gt;&gt;</b><small aria-hidden="true"></small></button></div>' +
+        '<p id="guidance"></p></div></aside></div></section>';
       this.stage = app.querySelector('.game-stage');
       this.platforms = [...this.stage.querySelectorAll('.platform-space')];
       this.lanes = [...this.stage.querySelectorAll('.lane')];
@@ -1118,10 +1127,12 @@
     refreshBoost(now) {
       const active = this.boost > 1;
       const remaining = Math.max(0, Math.ceil((this.boostUntil - now) / 1000));
-      const readout = active ? this.boost + '× · ' + remaining + t('seconds') : '';
       const button = this.boostButton;
-      if (button.lastElementChild.textContent !== readout) button.lastElementChild.textContent = readout;
-      const label = t('boost') + (active ? ' · ' + readout : '');
+      const multiplier = active ? this.boost + '×' : '>>';
+      const timer = active ? remaining + t('seconds') : '';
+      if (button.firstElementChild.textContent !== multiplier) button.firstElementChild.textContent = multiplier;
+      if (button.lastElementChild.textContent !== timer) button.lastElementChild.textContent = timer;
+      const label = t('boost') + (active ? ' · ' + multiplier + ' · ' + timer : '');
       if (button.ariaLabel !== label) {
         button.ariaLabel = label;
         button.title = label;
@@ -1279,7 +1290,7 @@
     refreshAids() {
       const actionsAvailable = this.queues.some(queue => queue.length);
       const busy = this.launching;
-      app.querySelector('.aids').innerHTML = Object.keys(this.aids).map(key => {
+      app.querySelector('.aid-buttons').innerHTML = Object.keys(this.aids).map(key => {
         let disabled = !this.aids[key] || busy || this.finished;
         if (key === 'slot') disabled ||= this.unlocked;
         if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;

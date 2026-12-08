@@ -1,10 +1,12 @@
 (() => {
   const { Board, laneCount } = window.PixelEngine;
 
-  const extractionVersion = 3;
+  const extractionVersion = 4;
   const imageSize = 160;
+  const detailedSizes = [64, 96, imageSize];
   const paletteLimit = 24;
   const mergeDistance = .044;
+  const visibleAlpha = 112;
 
   // OKLab keeps the threshold consistent across hues and brightness levels.
   function perceptual(rgb) {
@@ -24,7 +26,7 @@
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
   }
 
-  function paletteFor(samples) {
+  function paletteFor(samples, limit) {
     const ordered = [...samples.values()].sort((a, b) => b.count - a.count);
     for (const sample of ordered) {
       sample.rgb = sample.rgb.map(channel => channel / sample.count);
@@ -33,7 +35,7 @@
     }
     const groups = [];
     let seed = samples.get('black') || ordered[0];
-    while (seed && groups.length < paletteLimit) {
+    while (seed && groups.length < limit) {
       groups.push({ rgb: seed.rgb, lab: seed.lab, fixed: seed.black });
       const center = seed.lab;
       seed = null;
@@ -90,19 +92,29 @@
     let top = scan.height;
     let right = -1;
     let bottom = -1;
+    const histogram = new Map();
+    let opaque = 0;
     for (let y = 0; y < scan.height; y++) {
       for (let x = 0; x < scan.width; x++) {
-        if (data[(y * scan.width + x) * 4 + 3] === 0) continue;
+        const index = (y * scan.width + x) * 4;
+        if (data[index + 3] < 100) continue;
         left = Math.min(left, x);
         right = Math.max(right, x);
         top = Math.min(top, y);
         bottom = Math.max(bottom, y);
+        if (data[index + 3] >= 128) {
+          opaque++;
+          const bucket = Math.floor(data[index] / 24) * 121 +
+            Math.floor(data[index + 1] / 24) * 11 + Math.floor(data[index + 2] / 24);
+          histogram.set(bucket, (histogram.get(bucket) || 0) + 1);
+        }
       }
     }
     if (right < left) throw Error('Empty image');
     const xScale = picture.naturalWidth / scan.width;
     const yScale = picture.naturalHeight / scan.height;
-    return [left * xScale, top * yScale, (right + 1 - left) * xScale, (bottom + 1 - top) * yScale];
+    const complexity = [...histogram.values()].filter(count => count >= Math.max(5, opaque * .013)).length;
+    return { region: [left * xScale, top * yScale, (right + 1 - left) * xScale, (bottom + 1 - top) * yScale], complexity };
   }
 
   function biteSequence(board) {
@@ -178,21 +190,29 @@
     return best;
   }
 
-  async function create(file, targetDifficulty) {
+  async function create(file, targetDifficulty, pixelDetail = 'standard') {
     const url = URL.createObjectURL(file);
     const picture = new Image();
     const canvas = document.createElement('canvas');
+    let colorLimit = paletteLimit;
     try {
       picture.src = url;
       await picture.decode();
-      const source = visibleSource(picture);
-      const [, , sourceWidth, sourceHeight] = source;
-      const scale = Math.min(1, imageSize / Math.max(sourceWidth, sourceHeight));
+      const { region, complexity } = visibleSource(picture);
+      const [, , sourceWidth, sourceHeight] = region;
+      const longest = Math.max(sourceWidth, sourceHeight);
+      // Use the middle of the built-in artwork's adaptive grid and palette sizes.
+      const standard = pixelDetail === 'standard';
+      const side = standard ? Math.min(longest, 31 + Math.min(12, complexity)) :
+        Math.max(1, Math.min(imageSize, Number(pixelDetail) || imageSize));
+      if (standard) colorLimit = Math.min(18, 6 + Math.floor(complexity / 2));
+      const scale = side / longest;
       canvas.width = Math.max(1, Math.round(sourceWidth * scale));
       canvas.height = Math.max(1, Math.round(sourceHeight * scale));
       const context = canvas.getContext('2d');
-      context.imageSmoothingEnabled = false;
-      context.drawImage(picture, ...source, 0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = standard && scale < 1;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(picture, ...region, 0, 0, canvas.width, canvas.height);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -202,9 +222,11 @@
     const count = canvas.width * canvas.height;
     const samples = new Map();
     const indexed = [];
+    let visibleCount = 0;
     for (let index = 0; index < count; index++) {
       const offset = index * 4;
-      if (data.data[offset + 3] === 0) continue;
+      if (data.data[offset + 3] < visibleAlpha) continue;
+      visibleCount++;
       const rgb = Array.from(data.data.subarray(offset, offset + 3));
       const black = rgb.every(channel => channel <= 3);
       const key = black ? 'black' : rgb.map(value => value >> 3).join(',');
@@ -215,32 +237,39 @@
       indexed[index] = sample;
     }
     if (!samples.size) throw Error('Empty image');
-    const extracted = paletteFor(samples);
+    const extracted = paletteFor(samples, colorLimit);
     const used = [...new Set([...samples.values()].map(sample => sample.index))];
     const compact = new Map(used.map((index, offset) => [index, offset + 1]));
     const palette = used.map(index => extracted[index - 1]);
     const colors = palette.map(rgb => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join(''));
-    const w = canvas.width + 4;
-    const h = canvas.height + 4;
+    const fullArtwork = visibleCount === count;
+    const padding = fullArtwork ? 0 : 2;
+    const w = canvas.width + padding * 2;
+    const h = canvas.height + padding * 2;
     const cells = new Uint8Array(w * h);
     data.data.fill(0);
     indexed.forEach((sample, index) => {
       const color = compact.get(sample.index);
-      cells[(Math.floor(index / canvas.width) + 2) * w + index % canvas.width + 2] = color;
+      cells[(Math.floor(index / canvas.width) + padding) * w + index % canvas.width + padding] = color;
       data.data.set([...palette[color - 1], 255], index * 4);
     });
     ctx.putImageData(data, 0, 0);
     const thumb = canvas.toDataURL('image/png').split(',')[1];
-    const walls = new Uint8Array(cells.length);
-    const bottom = Math.floor(cells.findLastIndex(Boolean) / w);
-    const bits = new Uint8Array(Math.ceil(cells.length / 8));
-    for (let y = 1; y <= bottom; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const index = y * w + x;
-        if (cells[index] || (y > 1 && y < bottom && x > 1 && x < w - 2)) continue;
-        walls[index] = 1;
-        bits[index >> 3] |= 1 << (index & 7);
+    let walls;
+    let wall;
+    if (!fullArtwork) {
+      walls = new Uint8Array(cells.length);
+      const bottom = Math.floor(cells.findLastIndex(Boolean) / w);
+      const bits = new Uint8Array(Math.ceil(cells.length / 8));
+      for (let y = 1; y <= bottom; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const index = y * w + x;
+          if (cells[index] || (y > 1 && y < bottom && x > 1 && x < w - 2)) continue;
+          walls[index] = 1;
+          bits[index >> 3] |= 1 << (index & 7);
+        }
       }
+      wall = btoa(String.fromCharCode(...bits));
     }
     const runs = [];
     for (const cell of cells) {
@@ -248,10 +277,10 @@
       if (last > 0 && runs[last - 1] === cell && runs[last] < 255) runs[last]++;
       else runs.push(cell, 1);
     }
-    return { w, h, colors, thumb, category: 'customLevel', extractionVersion, targetDifficulty,
-      pixels: btoa(String.fromCharCode(...runs)), wall: btoa(String.fromCharCode(...bits)),
+    return { w, h, colors, thumb, category: 'customLevel', extractionVersion, targetDifficulty, pixelDetail, fullArtwork,
+      pixels: btoa(String.fromCharCode(...runs)), wall,
       ...queuesFor(new Board(w, h, cells, walls), colors.length, targetDifficulty) };
   }
 
-  window.PixelCustomLevel = { create, extractionVersion, imageSize };
+  window.PixelCustomLevel = { create, extractionVersion, imageSize, detailedSizes };
 })();
