@@ -67,16 +67,16 @@
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
     myLevels: ['مراحلي', 'My levels'],
     stageName: ['اسم المرحلة', 'Stage name'],
-    useCustomMap: ['عرض خريطتي في الرئيسية', 'Show my map on home'],
-    returnToMainMap: ['رجوع', 'Back'],
+    originalIslands: ['الجزر الأساسية', 'Original islands'],
+    myIslands: ['جزر مراحلي', 'My islands'],
+    myGallery: ['معرض مراحلي', 'My gallery'],
+    originalGallery: ['معرض المراحل الأساسية', 'Original stage gallery'],
     islandTab: ['الجزيرة', 'Island'],
     galleryTab: ['المعرض', 'Gallery'],
     createRound: ['إنشاء جولة', 'Create round'],
-    pixelShapeShort: ['الشكل', 'Shape'],
-    personalMapTab: ['خريطتي', 'My map'],
+    createStage: ['إنشاء مرحلة', 'Create stage'],
     zoomIn: ['تكبير اللوحة', 'Zoom in'],
     zoomOut: ['تصغير اللوحة', 'Zoom out'],
-    useOriginalMap: ['عرض الخريطة الأصلية', 'Show original map'],
     assignedOnly: ['على خريطتي', 'On my map'],
     unassigned: ['غير معيّنة', 'Unassigned'],
     placeLevel: ['تعيين الجولة', 'Assign round'],
@@ -161,7 +161,12 @@
     restart: '<path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/>',
     play: '<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-    add: '<path d="M12 5v14M5 12h14"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1"/><path d="m3 17 5-4 3 2 4-5 6 6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+    shapes: '<rect x="3" y="4" width="8" height="8" rx="2"/><circle cx="16" cy="15" r="5"/>',
+    music: '<path d="M8 17V6l12-3v11M8 17a3 2 0 1 1-6 0 3 2 0 0 1 6 0Zm12-3a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z"/>',
+    vibration: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M11 18h2M4 8l-1 4 1 4m16-8 1 4-1 4"/>',
     back: '<path d="m12 5-7 7 7 7M5 12h14"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
     slot: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8m-4-4v8"/>',
@@ -189,7 +194,6 @@
   let screen = 'home';
   const customLevels = new Map();
   let customIslandPage = 0;
-  let myTab = 'island';
   const myLibraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
   let current = null;
   let modal = '';
@@ -204,11 +208,8 @@
   const lastPersonalPage = Math.floor(Number.MAX_SAFE_INTEGER / 10) - 1;
   const assignedRounds = () => new Map([...customLevels.values()].filter(entry => entry.slot !== undefined)
     .map(entry => [entry.slot, entry]));
-  const editingIsland = () => screen === 'my-levels' && myTab === 'island';
-  const personalIsland = () => editingIsland() || customMap;
-  const mapPage = () => personalIsland() ? customIslandPage : islandPage;
-  const mapPageCount = () => personalIsland() ?
-    Math.max(customIslandPage + 1, Math.floor(Math.max(0, ...assignedRounds().keys()) / 10) + 1) : islandCount;
+  const mapPage = () => customMap ? customIslandPage : islandPage;
+  const mapPageCount = () => customMap ? lastPersonalPage + 1 : islandCount;
   const isLibrary = () => screen === 'levels' || screen === 'my-levels';
   const escapeHTML = value => String(value).replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -252,10 +253,10 @@
   function applyBrightness() {
     const root = document.documentElement;
     const dim = 1 - settings.brightness / 100;
-    root.style.setProperty('--brightness', settings.brightness + '%');
+    root.style.setProperty('--brightness', (screen === 'home' ? 100 : settings.brightness) + '%');
     root.style.setProperty('--scene-shade', dim * .69);
     root.style.setProperty('--art-brightness', 1 - dim * .65);
-    root.classList.toggle('dim-controls', settings.brightness < 44);
+    root.classList.toggle('dim-controls', screen !== 'home' && settings.brightness < 44);
     if (current) current.dirty = true;
   }
 
@@ -308,48 +309,45 @@
   const roundSprite = { locked: [767,204,166,147], open: [390,204,174,147], cleared: [201,204,180,147] };
 
   function roundButton(level, index, position, state, entry = null) {
-    const personal = personalIsland();
     const empty = state === 'empty';
-    const number = personal ? index % 10 + 1 : index + 1;
-    const name = personal ? slotLabel(index) + (entry ? ' · ' + entry.name : '') : levelName(index);
+    const number = customMap ? index % 10 + 1 : index + 1;
+    const name = customMap ? slotLabel(index) + (entry ? ' · ' + entry.name : '') : levelName(index);
     const difficulty = level ? ' · ' + t('difficulty') + ' ' + level.difficulty : '';
     const label = t(empty ? 'createRound' : state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
     let sprite = '';
     if (mapArt.sheet) {
-      const [x, y, width, height] = roundSprite[empty ? 'open' : state];
+      const [x, y, width, height] = roundSprite[empty ? 'locked' : state];
       sprite = '<i class="round-sprite" style="--sprite-url:url(' + mapArt.sheet + ');--sprite-size:' +
         (1536 / width * 100) + '% ' + (1024 / height * 100) + '%;--sprite-position:' +
         (x / (1536 - width) * 100) + '% ' + (y / (1024 - height) * 100) + '%"></i>';
     }
     return '<button class="map-node ' + state + (state === 'open' ? ' current' : '') + (sprite ? ' uses-sprite' : '') +
       '"' + (entry ? ' data-custom-id="' + entry.id + '" data-map-round' :
-        empty ? ' data-create-round="' + index + '"' : personal ? '' : ' data-level="' + index + '"') +
+        empty ? ' data-create-round="' + index + '"' : customMap ? '' : ' data-level="' + index + '"') +
       ' aria-label="' + escapeHTML(name + difficulty + ' · ' + label) + '"' + (state === 'locked' ? ' disabled' : '') +
-      ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + number +
-      (empty ? icon('add') : '') + '</span>' + (state === 'cleared' ? starRating(entry?.stars || bestStars(index), 'round-symbol') :
-      state === 'locked' && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
+      ' style="--x:' + position[0] + '%;--y:' + position[1] + '%;--number-scale:' + (number < 10 ? 1 : number < 100 ? .85 : .69) +
+      '">' + sprite + '<span class="round-number" dir="ltr">' + number + '</span>' +
+      (state === 'cleared' ? starRating(entry?.stars || bestStars(index), 'round-symbol') :
+        (state === 'locked' || empty) && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
   }
 
-  function mapControl(id, label, symbol) {
-    return '<button id="' + id + '" type="button"' + (symbol === 'back' ? ' class="map-back"' : '') +
-      ' aria-label="' + t(label) + '" title="' + t(label) + '">' +
-      icon(symbol) + '</button>';
+  function mapControl(id, label, symbol, active = null) {
+    return '<button id="' + id + '" type="button" aria-label="' + t(label) + '" title="' + t(label) + '"' +
+      (active === null ? '' : ' aria-pressed="' + active + '"') + '>' + icon(symbol) + '</button>';
   }
 
   function myLevelTabs() {
     return '<nav class="my-level-tabs" aria-label="' + t('myLevels') + '">' +
-      ['island', 'gallery'].map(tab => '<button type="button" data-my-tab="' + tab + '"' +
-        (myTab === tab ? ' aria-current="page"' : '') + '>' +
-        icon(tab === 'island' ? 'island' : 'grid') + t(tab + 'Tab') + '</button>').join('') + '</nav>';
+      '<button id="my-island" type="button">' + icon('island') + t('islandTab') + '</button>' +
+      '<button type="button" aria-current="page">' + icon('grid') + t('galleryTab') + '</button></nav>';
   }
 
   function home(direction = 0) {
     const page = mapPage();
     const pageCount = mapPageCount();
-    const editing = editingIsland();
-    const atEnd = page === (editing ? lastPersonalPage : pageCount - 1);
+    const atEnd = page === pageCount - 1;
     const first = page * 10;
-    const personal = personalIsland() ? assignedRounds() : null;
+    const personal = customMap ? assignedRounds() : null;
     const rounds = personal ? Array.from({ length: 10 }, (_, offset) => personal.get(first + offset)) : levels.slice(first, first + 10);
     const placed = personal ? rounds.filter(Boolean) : rounds;
     const cleared = rounds.reduce((sum, stage, offset) =>
@@ -357,38 +355,36 @@
     const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
     const buttons = rounds.map((stage, offset) => {
       const index = first + offset;
-      const state = personal ? (stage?.stars ? 'cleared' : stage ? 'open' : editing ? 'empty' : 'locked') :
+      const state = personal ? (stage?.stars ? 'cleared' : stage ? 'open' : 'empty') :
         solved.has(index) ? 'cleared' : index === nextLevel ? 'open' : 'locked';
       return roundButton(personal ? stage?.level : stage, index, (mapArt.backdrop ? portraitRoute : route)[offset], state,
         personal ? stage : null);
     }).join('');
-    const displayedPages = editing ? Math.min(lastPersonalPage + 1, Math.max(page + 3, 4)) : pageCount;
-    const dotCount = Math.min(4, displayedPages);
-    const dotStart = Math.min(Math.max(0, page - 1), displayedPages - dotCount);
+    const dotCount = Math.min(4, pageCount);
+    const dotStart = Math.min(Math.max(0, page - 1), pageCount - dotCount);
     const dots = Array.from({ length: dotCount }, (_, offset) => {
       const target = dotStart + offset;
       return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
         (target + 1) + '"' + (target === page ? ' aria-current="page"' : '') + '></button>';
     }).join('');
-    const switcher = '<div class="home-map-switch">' + (editing ?
-      mapControl('leave-my-levels', 'returnToMainMap', 'back') + myLevelTabs() +
-        mapControl('preview-my-map', 'useCustomMap', 'island') :
-      mapControl('home-map-toggle', customMap ? 'returnToMainMap' : 'personalMapTab', customMap ? 'back' : 'island') +
-        mapControl('home-my-levels', 'myLevels', 'grid')) + '</div>';
+    const switcher = '<nav class="home-map-switch" aria-label="' + t('home') + '">' +
+      mapControl('home-map-toggle', customMap ? 'originalIslands' : 'myIslands', 'island', customMap) +
+      mapControl('home-gallery', customMap ? 'myGallery' : 'originalGallery', 'grid') + '</nav>';
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
+      (mapArt.backdrop.startsWith('blob:') ? '' :
+        '<img class="reference-foreground" src="' + mapArt.backdrop + '" alt="" draggable="false">') +
       '<button class="reference-hotspot reference-settings" id="home-art-settings" aria-label="' + t('settings') + '"></button>' +
       '<button class="reference-hotspot reference-logo" id="home-logo" aria-label="Pixel Eaters"></button>' +
       '<span class="reference-progress" aria-label="' + t('completed') + '"><b dir="ltr">' +
       cleared + '/' + placed.length + '</b></span><h1 class="reference-title">' +
       (personal ? t('islandTab') + ' ' + (page + 1) : page === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (page + 1)) + '</h1>' +
-      buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
+      switcher + buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
       (page === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
       t('nextIsland') + '"' + (atEnd ? ' disabled' : '') + '></button>' +
-      '<div class="reference-dots" dir="ltr">' + dots + '</div>' +
-      switcher + '</section>';
-    else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
+      '<div class="reference-dots" dir="ltr">' + dots + '</div></section>';
+    else app.innerHTML = '<section class="screen island-screen">' + switcher + '<div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
       '<div class="island-title"><h1>' + t('island') + ' <b>' + (page + 1) + '</b></h1><span dir="ltr">' +
       (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
       '<div class="island-content"><div class="island-stage" id="island-stage"><div class="island-art" style="--enter:' + (direction * 32) +
@@ -400,8 +396,8 @@
       cleared + ' / ' + placed.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
       t('play') + '</button></aside></div>' +
       '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
-      '</label><input id="island-number" type="number" min="1" max="' + (editing ? lastPersonalPage + 1 : pageCount) +
-      '" value="' + (page + 1) + '">' + (editing ? '' : '<span dir="ltr">/ ' + pageCount + '</span>') + '</div>' + switcher + '</section>';
+      '</label><input id="island-number" type="number" min="1" max="' + pageCount + '" value="' + (page + 1) + '">' +
+      (customMap ? '' : '<span dir="ltr">/ ' + pageCount + '</span>') + '</div></section>';
 
     if (mapArt.backdrop) {
       click('home-art-settings', openSettings);
@@ -418,19 +414,11 @@
       document.getElementById('play-now').disabled = personal ? !placed.length : nextLevel === levels.length;
       click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(nextLevel));
     }
-    if (editing) {
-      click('leave-my-levels', () => navigate('home'));
-      click('preview-my-map', () => showCustomMap(true));
-    } else {
-      click('home-my-levels', () => {
-        myTab = 'island';
-        navigate('my-levels');
-      });
-      click('home-map-toggle', () => {
-        showCustomMap(!customMap);
-        document.getElementById('home-map-toggle').focus({ preventScroll: true });
-      });
-    }
+    click('home-gallery', () => navigate(customMap ? 'my-levels' : 'levels'));
+    click('home-map-toggle', () => {
+      showCustomMap(!customMap);
+      document.getElementById('home-map-toggle').focus({ preventScroll: true });
+    });
     click('island-prev', () => moveIsland(page - 1, 'island-prev'));
     click('island-next', () => moveIsland(page + 1, 'island-next'));
     const pageNumber = document.getElementById('island-number');
@@ -447,11 +435,11 @@
   }
 
   function moveIsland(offset, focus) {
-    const lastPage = editingIsland() ? lastPersonalPage : mapPageCount() - 1;
+    const lastPage = mapPageCount() - 1;
     const target = Math.max(0, Math.min(lastPage, Math.trunc(offset) || 0));
     const direction = Math.sign(target - mapPage());
     if (direction) audio.play('navigate');
-    if (personalIsland()) customIslandPage = target;
+    if (customMap) customIslandPage = target;
     else islandPage = target;
     home(direction);
     if (focus) {
@@ -526,9 +514,7 @@
     app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t(personal ? 'myLevels' : 'choose') +
       '</h1><p id="results-count"></p></div><div class="gallery-actions"><button id="create-level" class="primary">' +
       icon('pixel') + t('createLevel') + '</button>' +
-      (personal ? '<button id="switch-map" class="secondary"' + (!customMap && !assignedRounds().size ? ' disabled' : '') + '>' +
-        t(customMap ? 'useOriginalMap' : 'useCustomMap') + '</button>' :
-        '<button id="open-my-levels" class="secondary">' + t('myLevels') + '</button>') +
+      (personal ? '' : '<button id="open-my-levels" class="secondary">' + t('myLevels') + '</button>') +
       '<button id="random" class="secondary">' + icon('shuffle') + t('random') +
       '</button></div></div>' + (personal ? myLevelTabs() : '') + '<div class="filter-shell"><div class="search-row">' + icon('pick') +
       '<input id="level-search" type="search" ' + (personal ? '' : 'inputmode="numeric" ') + 'placeholder="' + t(personal ? 'searchCustom' : 'search') + '" aria-label="' + t(personal ? 'searchCustom' : 'search') +
@@ -551,7 +537,7 @@
     const filterToggle = document.getElementById('filter-toggle');
     const randomButton = document.getElementById('random');
     click('create-level', () => openCustomLevel());
-    if (personal) click('switch-map', () => showCustomMap(!customMap));
+    if (personal) click('my-island', () => showCustomMap(true));
     else click('open-my-levels', () => navigate('my-levels'));
 
     function setExpanded() {
@@ -632,51 +618,76 @@
   }
 
   function openCustomLevel(slot) {
-    showDialog('custom-level', '<div class="dialog-head"><h2>' + t(slot === undefined ? 'createLevel' : 'createRound') +
-      '</h2><button id="close-custom" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
-      '</button></div><form class="custom-level-form">' +
-      (slot === undefined ? '' : '<strong>' + slotLabel(slot) + '</strong>') + '<label>' + t('selectImage') +
-      '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' + t('stageName') +
-      '<input type="text" name="stageName" maxlength="60"></label><label>' +
-      t('targetDifficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
-      '<small>' + t('difficultyEstimate') + '</small>' +
-      '<p class="custom-level-status" role="status"></p><button class="primary">' + t('save') + '</button></form>');
+    showDialog('custom-level', '<h2>' + t(slot === undefined ? 'createStage' : 'createRound') + '</h2>' +
+      '<button id="close-custom" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
+      '<form id="round-form" class="art-dialog-body round-form">' +
+      (slot === undefined ? '' : '<strong class="round-destination">' + slotLabel(slot) + '</strong>') +
+      '<div class="image-choice"><label class="image-picker" title="' + t('selectImage') + '">' + icon('image') +
+      '<img id="image-preview" alt="" hidden><input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required aria-label="' +
+      t('selectImage') + '"></label><span id="image-name">' + t('selectImage') + '</span></div>' +
+      '<div class="round-fields"><label>' + t('stageName') + '<input type="text" name="stageName" maxlength="60"></label>' +
+      '<label>' + t('targetDifficulty') + '<input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label></div>' +
+      '<small>' + t('difficultyEstimate') + '</small><p class="custom-level-status" role="status"></p></form>' +
+      '<button id="reset-custom" class="settings-hotspot home-settings-reset" type="reset" form="round-form" aria-label="' +
+      t('reset') + '"></button><button id="save-custom" class="settings-hotspot home-settings-save" type="submit" form="round-form" aria-label="' +
+      t('save') + '"></button>');
     click('close-custom', closeDialog);
     const form = dialog.querySelector('form');
     const status = form.querySelector('[role=status]');
-    const submit = form.querySelector('button');
+    const submit = document.getElementById('save-custom');
+    const reset = document.getElementById('reset-custom');
+    const preview = document.getElementById('image-preview');
+    const filename = document.getElementById('image-name');
+    let previewURL;
+    function showFile(file) {
+      if (previewURL) URL.revokeObjectURL(previewURL);
+      previewURL = file ? URL.createObjectURL(file) : null;
+      if (previewURL) preview.src = previewURL;
+      else preview.removeAttribute('src');
+      preview.hidden = !previewURL;
+      filename.textContent = file?.name || t('selectImage');
+    }
+    form.elements.picture.onchange = () => showFile(form.elements.picture.files[0]);
+    form.onreset = () => {
+      showFile();
+      status.textContent = '';
+    };
+    dialog.addEventListener('close', () => {
+      if (previewURL) URL.revokeObjectURL(previewURL);
+    }, { once: true });
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled || !form.reportValidity()) return;
-      submit.disabled = true;
+      submit.disabled = reset.disabled = true;
       status.textContent = t('creating');
-      const file = form.elements.picture.files[0];
+      const { picture, stageName, difficulty } = form.elements;
+      const file = picture.files[0];
+      const name = stageName.value.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('customLevel');
       try {
-        const created = await window.PixelCustomLevel.create(file, form.elements.difficulty.valueAsNumber);
+        const created = await window.PixelCustomLevel.create(file, difficulty.valueAsNumber);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
         const entry = {
           id: crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
           createdAt: Date.now(),
-          name: form.elements.stageName.value.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('customLevel'),
+          name,
           level: created, original: file, stars: 0, ...(slot === undefined ? {} : { slot }),
         };
         try {
           await customStore.add(entry);
         } catch (error) {
           status.textContent = t(error?.name === 'ConstraintError' ? 'slotTaken' : 'saveCustomError');
-          submit.disabled = false;
+          submit.disabled = reset.disabled = false;
           return;
         }
         customLevels.set(entry.id, entry);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
         if (slot === undefined) {
           Object.assign(myLibraryState, { query: '', category: '', difficulty: '', order: 'numberDown', page: 0 });
-          myTab = 'gallery';
         }
-        navigate('my-levels');
+        navigate(slot === undefined ? 'my-levels' : 'home');
       } catch {
         status.textContent = t('customImageError');
-        submit.disabled = false;
+        submit.disabled = reset.disabled = false;
       }
     };
   }
@@ -688,7 +699,7 @@
 
   function renderScreen() {
     libraryResize = null;
-    if (screen === 'home' || editingIsland()) home();
+    if (screen === 'home') home();
     else library();
   }
 
@@ -742,14 +753,6 @@
   }
 
   app.addEventListener('click', event => {
-    const tab = event.target.closest('[data-my-tab]');
-    if (tab) {
-      if (myTab === tab.dataset.myTab) return;
-      myTab = tab.dataset.myTab;
-      navigate('my-levels');
-      app.querySelector('[data-my-tab][aria-current]').focus({ preventScroll: true });
-      return;
-    }
     const emptyRound = event.target.closest('[data-create-round]');
     if (emptyRound) {
       openCustomLevel(Number(emptyRound.dataset.createRound));
@@ -828,23 +831,29 @@
       (settings[key] === value ? ' selected' : '') + '>' + t(value) + '</option>').join('');
   }
 
+  function settingsRow(label, symbol, control) {
+    return '<label class="art-settings-row"><i class="art-setting-icon">' + icon(symbol) +
+      '</i><span class="art-setting-name">' + t(label) + '</span>' + control + '</label>';
+  }
+
   function openArtworkSettings() {
-    const toggles = [['sound', 'soundEffects'], ['music', 'music'], ['vibration', 'vibration']];
+    const toggles = [['sound', 'soundEffects', 'speaker'], ['music', 'music', 'music'], ['vibration', 'vibration', 'vibration']];
     showDialog('settings', '<h2>' + t('settings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
-      '<div class="home-settings-form">' + toggles.map(([key, label]) =>
-        '<label class="home-settings-row"><span>' + t(label) + '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' +
-        key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
-      '<div class="home-settings-row home-settings-selects"><label><span>' + t('lang') +
-      '</span><select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select></label>' +
-      '<label><span>' + t('pixelShapeShort') + '</span><select data-setting="shape" aria-label="' + t('shape') + '">' +
-      settingOptions('shape', shapes) + '</select></label>' +
-      '<label class="brightness-setting"><span>' + t('brightness') + '</span><input id="brightness" type="range" dir="ltr" min="0" max="100" value="' +
-      settings.brightness + '"></label></div>' +
-      '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
-      settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
-      '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
+      '<div class="art-dialog-body settings-rows">' +
+      settingsRow('lang', 'globe', '<select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select>') +
+      settingsRow('brightness', 'sun', '<span class="setting-range"><input id="brightness" type="range" dir="ltr" min="0" max="100" value="' +
+        settings.brightness + '"><output id="brightness-value" for="brightness" dir="ltr" aria-hidden="true">' +
+        settings.brightness + '%</output></span>') +
+      settingsRow('shape', 'shapes', '<select data-setting="shape">' + settingOptions('shape', shapes) + '</select>') +
+      toggles.map(([key, label, symbol]) => settingsRow(label, symbol,
+        '<input class="option-toggle" type="checkbox" role="switch" data-setting="' + key +
+        '"' + (settings[key] ? ' checked' : '') + '>')).join('') +
+      settingsRow('volume', 'speaker', '<span class="setting-range"><input id="volume" type="range" min="0" max="100" value="' +
+        settings.volume + '" style="--volume:' + settings.volume + '%" dir="ltr">' +
+        '<output id="volume-value" for="volume" dir="ltr" aria-hidden="true">' + settings.volume + '%</output></span>') +
+      '</div>' +
       '<button id="settings-done" class="settings-hotspot home-settings-save" aria-label="' + t('save') +
       '"></button><button id="settings-reset" class="settings-hotspot home-settings-reset" aria-label="' + t('reset') + '"></button>');
     click('close-settings', closeDialog);
@@ -867,6 +876,7 @@
     brightness.oninput = () => {
       settings.brightness = brightness.valueAsNumber;
       applyBrightness();
+      html('brightness-value', settings.brightness + '%');
       saveLocal(brightnessKey, settings.brightness);
     };
     const volume = document.getElementById('volume');
@@ -931,7 +941,7 @@
         const key = control.dataset.mapArt;
         if (mapArt[key]?.startsWith('blob:')) URL.revokeObjectURL(mapArt[key]);
         mapArt[key] = url;
-        if (screen === 'home' || editingIsland()) home();
+        if (screen === 'home') home();
       };
     });
     for (const id of ['close-settings', 'settings-done', 'settings-back']) click(id, openArtworkSettings);
