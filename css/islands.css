@@ -552,3 +552,18 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   background: #ffd817; border-color: #ff6941;
   box-shadow: 0 0 0 .16cqw #fff2a1, 0 0 .95cqw #fff4a8;
 }
+
+.reference-logo {
+  inset: 1% 23% auto;
+  height: 15%;
+  touch-action: manipulation;
+}
+.reference-progress { position: absolute; display: grid; place-items: center; }
+.level-card:disabled { opacity: 1; cursor: default; transform: none; }
+.level-card:disabled img { animation: none; }
+.card-lock {
+  position: absolute; inset-block-start: 5px; inset-inline-end: 5px;
+  display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%;
+  background: #201937; color: #ffda88;
+}
+.card-lock .icon { width: 14px; height: 14px; }

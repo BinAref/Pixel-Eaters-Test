@@ -23,6 +23,13 @@
   } catch {
     // Playing remains possible when the browser blocks storage.
   }
+  let nextLevel = 0;
+  while (solved.has(nextLevel)) nextLevel++;
+  for (const index of solved) {
+    if (index > nextLevel) solved.delete(index);
+  }
+
+  const canPlay = index => Number.isInteger(index) && index >= 0 && index < levels.length && index <= nextLevel;
   const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
   const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
   const words = {
@@ -120,7 +127,7 @@
   let current = null;
   let modal = '';
   let toastTimer;
-  let islandPage = 0;
+  let islandPage = Math.floor(Math.min(nextLevel, levels.length - 1) / 10);
   const mapArt = { backdrop: null, sheet: null };
   const bundledMapArt = {
     backdrop: 'assets/interface/home-reference.png',
@@ -170,7 +177,7 @@
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.classList.toggle('motion-off', !settings.effects);
     html('brand-mark', brand);
-    html('nav-links', ['home', 'levels'].map(key => '<button data-screen="' + key + '" class="' +
+    html('nav-links', (screen === 'levels' ? ['home', 'levels'] : ['home']).map(key => '<button data-screen="' + key + '" class="' +
       (screen === key ? 'active' : '') + '">' + t(key) + '</button>').join(''));
     document.querySelectorAll('#nav-links [data-screen]').forEach(button => {
       button.onclick = () => navigate(button.dataset.screen);
@@ -184,10 +191,14 @@
   function cards(entries) {
     return entries.map(index => {
       const level = levels[index];
-      return '<button class="level-card" data-level="' + index + '" title="' + level.name.replaceAll('"', '&quot;') + '">' +
+      const locked = !canPlay(index);
+      const name = level.name.replaceAll('"', '&quot;');
+      return '<button class="level-card" data-level="' + index + '" title="' + name + '"' +
+        (locked ? ' disabled aria-label="' + levelName(index) + ' · ' + name + ' · ' + t('lockedRound') + '"' : '') + '>' +
         '<span class="level-art" style="--art-accent:' + level.colors[0] + '"><span class="art-grid"></span>' +
         '<img src="' + image(level) + '" loading="lazy" alt="">' +
-        (solved.has(index) ? '<span class="solved">' + icon('check') + '</span>' : '') +
+        (locked ? '<span class="card-lock" aria-hidden="true">' + icon('lock') + '</span>' :
+          solved.has(index) ? '<span class="solved">' + icon('check') + '</span>' : '') +
         '</span><span class="card-meta"><span><strong>' + levelName(index) + '</strong><small>' + t(level.category) +
         '</small></span>' + grade(level) + '</span></button>';
     }).join('');
@@ -219,11 +230,10 @@
     const first = islandPage * 10;
     const rounds = levels.slice(first, first + 10);
     const cleared = rounds.reduce((sum, _, offset) => sum + Number(solved.has(first + offset)), 0);
-    const next = rounds.findIndex((_, offset) => !solved.has(first + offset));
     const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
     const buttons = rounds.map((level, offset) => {
       const index = first + offset;
-      const state = solved.has(index) ? 'cleared' : offset === next ? 'open' : 'locked';
+      const state = solved.has(index) ? 'cleared' : index === nextLevel ? 'open' : 'locked';
       return roundButton(level, index, (mapArt.backdrop ? portraitRoute : route)[offset], state);
     }).join('');
     const dotStart = Math.min(Math.max(0, islandPage - 1), islandCount - 4);
@@ -236,8 +246,9 @@
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
       '<button class="reference-hotspot reference-settings" id="home-art-settings" aria-label="' + t('settings') + '"></button>' +
-      '<button class="reference-hotspot reference-progress" id="choose" aria-label="' + t('levels') + '"><b dir="ltr">' +
-      cleared + '/' + rounds.length + '</b></button><h1 class="reference-title">' +
+      '<button class="reference-hotspot reference-logo" id="home-logo" aria-label="Pixel Eaters"></button>' +
+      '<span class="reference-progress" aria-label="' + t('completed') + '"><b dir="ltr">' +
+      cleared + '/' + rounds.length + '</b></span><h1 class="reference-title">' +
       (islandPage === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (islandPage + 1)) + '</h1>' +
       buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
       (islandPage === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
@@ -253,13 +264,14 @@
       t('nextIsland') + '"' + (islandPage >= islandCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
       '<aside class="island-summary"><div class="island-progress">' + icon('star') + '<span>' + t('completed') + '</span><strong dir="ltr">' +
       cleared + ' / ' + rounds.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
-      t('play') + '</button><button class="secondary" id="choose">' + icon('grid') + t('levels') + '</button></aside></div>' +
+      t('play') + '</button></aside></div>' +
       '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
       '</label><input id="island-number" type="number" min="1" max="' + islandCount + '" value="' + (islandPage + 1) +
       '"><span dir="ltr">/ ' + islandCount + '</span></div></section>';
 
     if (mapArt.backdrop) {
       click('home-art-settings', openSettings);
+      click('home-logo', tapHomeLogo);
       app.querySelectorAll('[data-island]').forEach(button => {
         button.onclick = () => {
           const target = Number(button.dataset.island);
@@ -268,8 +280,10 @@
         };
       });
     }
-    else click('play-now', () => start(first + Math.max(0, next)));
-    click('choose', () => navigate('levels'));
+    else {
+      document.getElementById('play-now').disabled = nextLevel === levels.length;
+      click('play-now', () => start(nextLevel));
+    }
     click('island-prev', () => moveIsland(islandPage - 1, 'island-prev'));
     click('island-next', () => moveIsland(islandPage + 1, 'island-next'));
     const pageNumber = document.getElementById('island-number');
@@ -322,6 +336,7 @@
     const controls = { query: document.getElementById('level-search'), category: document.getElementById('category'),
       difficulty: document.getElementById('difficulty'), order: document.getElementById('order') };
     const filterToggle = document.getElementById('filter-toggle');
+    const randomButton = document.getElementById('random');
 
     function setExpanded() {
       filterToggle.setAttribute('aria-expanded', libraryState.expanded);
@@ -348,6 +363,7 @@
 
     function update() {
       const entries = matches();
+      randomButton.disabled = !entries.some(canPlay);
       const small = innerWidth <= 660;
       const size = small ? (innerHeight < 740 || libraryState.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
       const total = Math.max(1, Math.ceil(entries.length / size));
@@ -381,9 +397,8 @@
       update();
     };
     click('random', () => {
-      const entries = matches();
-      const pool = entries.length ? entries : levels.map((_, index) => index);
-      start(pool[Math.floor(Math.random() * pool.length)]);
+      const pool = matches().filter(canPlay);
+      if (pool.length) start(pool[Math.floor(Math.random() * pool.length)]);
     });
     libraryResize = update;
     setExpanded();
@@ -411,6 +426,7 @@
   }
 
   function start(index) {
+    if (!canPlay(index)) return;
     closeDialog();
     audio.setPlaying(true);
     audio.play('navigate');
@@ -601,7 +617,20 @@
     else library();
   }
 
-  click('brand', () => navigate('home'));
+  let logoTaps = [];
+  function tapHomeLogo() {
+    const now = performance.now();
+    logoTaps = logoTaps.filter(timestamp => now - timestamp <= 10000);
+    logoTaps.push(now);
+    if (logoTaps.length < 5) return;
+    logoTaps = [];
+    navigate('levels');
+  }
+
+  document.addEventListener('click', event => {
+    if (screen !== 'home' || !event.target.closest('#home-logo, #brand')) logoTaps = [];
+  }, { capture: true });
+  click('brand', () => screen === 'home' ? tapHomeLogo() : navigate('home'));
   click('settings', openSettings);
   click('language', () => updateSetting('language', settings.language === 'ar' ? 'en' : 'ar'));
   document.addEventListener('keydown', event => {
@@ -1084,6 +1113,7 @@
     win() {
       this.finished = true;
       solved.add(this.index);
+      if (this.index === nextLevel) nextLevel++;
       try {
         localStorage.setItem(progressKey, JSON.stringify([...solved]));
       } catch {
