@@ -110,7 +110,7 @@
     }
     const upper = dy + top * size;
     const lower = dy + (bottom + 1) * size + frame * 1.25;
-    // The frame is decorative. The board remains accessible from below.
+    // The bottom row of walls records the original openings even after pixels are eaten.
     ctx.beginPath();
     ctx.moveTo(edge + frame, lower);
     ctx.lineTo(edge, lower - frame);
@@ -120,7 +120,21 @@
     ctx.lineTo(width - edge, upper + frame);
     ctx.lineTo(width - edge, lower - frame);
     ctx.lineTo(width - edge - frame, lower);
-    ctx.closePath();
+    const bottomStart = bottom * board.width;
+    let segmentStart = edge + frame;
+    for (let col = 1; col < board.width - 1; col++) {
+      if (board.walls[bottomStart + col]) continue;
+      const openingLeft = Math.min(width - edge - frame, Math.max(segmentStart, dx + col * size));
+      if (openingLeft > segmentStart) {
+        ctx.moveTo(segmentStart, lower);
+        ctx.lineTo(openingLeft, lower);
+      }
+      segmentStart = Math.min(width - edge - frame, Math.max(segmentStart, dx + (col + 1) * size));
+    }
+    if (segmentStart < width - edge - frame) {
+      ctx.moveTo(segmentStart, lower);
+      ctx.lineTo(width - edge - frame, lower);
+    }
     for (const [weight, color] of [[2.5, '#0b1332'], [1.5, '#8497af'], [.58, '#e8f4fc']]) {
       ctx.lineWidth = frame * weight;
       ctx.strokeStyle = color;
