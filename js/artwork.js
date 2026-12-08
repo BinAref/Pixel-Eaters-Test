@@ -15,21 +15,35 @@
     return '<i class="game-component art-' + name + '" style="' + style + '" aria-hidden="true"></i>';
   }
 
-  function tint(color) {
-    const hex = color.slice(1);
-    const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const delta = max - min;
-    if (min >= .84 && delta <= .10) return 'grayscale(1) brightness(1.43) contrast(1.08)';
-    let hue = 0;
-    if (delta) {
-      if (max === r) hue = ((g - b) / delta + 6) % 6;
-      else if (max === g) hue = (b - r) / delta + 2;
-      else hue = (r - g) / delta + 4;
-    }
-    return 'hue-rotate(' + (hue * 60 - 39) + 'deg) saturate(' +
-      (delta ? Math.min(1.45, delta / max * 1.22) : 0) + ') brightness(' + (.45 + max * .68) + ')';
+  function vividColor(color) {
+    const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+    const high = Math.max(...rgb);
+    const chroma = high - Math.min(...rgb);
+    if (chroma <= 24) return rgb;
+    const value = high + (255 - high) * .08;
+    const saturation = chroma / high;
+    const spread = value * (saturation + (1 - saturation) * .24) / chroma;
+    return rgb.map(channel => Math.round(value - (high - channel) * spread));
+  }
+
+  const colorFilterId = color => 'predator-' + color.slice(1).toLowerCase();
+
+  function colorFilters(colors) {
+    const filters = [...new Set(colors)].map(color => {
+      const rgb = vividColor(color).map(channel => channel / 255);
+      const whiteCoat = Math.min(...rgb) > .95;
+      // Recolor by luminance so highlights and shadows retain their contrast.
+      const transfer = ['R', 'G', 'B'].map((channel, index) => {
+        const base = rgb[index];
+        const floor = [.045, .031, .076][index];
+        const values = [floor * .5, floor, floor + base * .17, base * .48 + floor * .52,
+          whiteCoat ? base : base * .90 + floor * .10, base, base, base + (1 - base) * .20, 1];
+        return '<feFunc' + channel + ' type="table" tableValues="' + values.map(value => value.toFixed(3)).join(' ') + '"/>';
+      }).join('');
+      return '<filter id="' + colorFilterId(color) + '" color-interpolation-filters="sRGB">' +
+        '<feColorMatrix type="saturate" values="0"/><feComponentTransfer>' + transfer + '</feComponentTransfer></filter>';
+    }).join('');
+    return '<svg class="predator-colors" width="0" height="0" aria-hidden="true"><defs>' + filters + '</defs></svg>';
   }
 
   const frames = {
@@ -54,5 +68,5 @@
     element.style.setProperty('--character-flip', mirror ? -1 : 1);
   }
 
-  window.PixelArtwork = { panel, tint, character };
+  window.PixelArtwork = { panel, vividColor, colorFilterId, colorFilters, character };
 })();

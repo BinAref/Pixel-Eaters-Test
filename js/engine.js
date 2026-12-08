@@ -209,7 +209,11 @@
     return new Board(level.w, level.h, decode(level), walls);
   }
 
-  const api = { Board, connectArtwork, decode, boardFor, settle, solve, laneCount: 4 };
+  function campaignDifficulty(stage) {
+    return stage <= 100 ? stage : 90 + (stage - 101) % 11;
+  }
+
+  const api = { Board, connectArtwork, decode, boardFor, settle, solve, campaignDifficulty, laneCount: 4 };
   if (typeof module !== 'undefined') module.exports = api;
   else root.PixelEngine = api;
 })(globalThis);

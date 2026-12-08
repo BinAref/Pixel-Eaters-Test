@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="reference-home" data-screen="home">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/islands.css">
   <link rel="stylesheet" href="css/game-art.css">
   <link rel="stylesheet" href="css/app-shell.css">
+  <link rel="preload" as="image" href="assets/interface/challenge-island.webp" fetchpriority="high">
   <link rel="preload" as="image" href="assets/interface/reference-settings.webp">
   <link rel="preload" as="image" href="assets/interface/reference-pause.webp">
   <link rel="preload" as="image" href="assets/interface/outcome-win.webp">
@@ -23,7 +24,7 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/artwork.js"></script>
   <script defer src="js/levels.js"></script>
-  <script defer src="js/challenges.js"></script>
+  <script defer src="js/campaign.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/main.js"></script>
   <script defer src="js/pwa.js"></script>
@@ -55,7 +56,12 @@
       </mask>
     </defs>
   </svg>
-  <main id="app"></main>
+  <main id="app">
+    <section class="reference-map campaign-map single-island" aria-label="الجزيرة البلّورية">
+      <img class="reference-backdrop" src="assets/interface/challenge-island.webp" alt="" fetchpriority="high">
+      <h1 class="reference-title">الجزيرة البلّورية</h1>
+    </section>
+  </main>
   <button type="button" id="install-game" hidden><span class="install-ar">تثبيت اللعبة</span><span class="install-en">Install game</span></button>
   <dialog id="dialog"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>

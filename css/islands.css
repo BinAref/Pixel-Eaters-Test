@@ -511,7 +511,7 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   position: absolute;
   z-index: -1;
   inset: 0;
-  background-image: var(--sprite-url);
+  background-image: url('../assets/interface/home-components.png');
   background-position: var(--sprite-position);
   background-size: var(--sprite-size);
   background-repeat: no-repeat;
@@ -577,6 +577,8 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 .level-card.is-locked { opacity: 1; transform: none; }
 .level-card.is-locked:hover { border-color: #ce8950; box-shadow: inset 0 1px #fff9,0 3px #86543b,0 6px 15px var(--shadow); }
 .level-card.is-locked .level-art img { filter: drop-shadow(0 3px 1px #1e172c4d) saturate(.72); animation: none; }
+.level-card[data-campaign] .level-art { width: 100%; height: auto; aspect-ratio: 1; }
+.level-card[data-campaign] .level-art img { width: 100%; height: 100%; filter: none; animation: none; }
 .map-node .star-rating .icon { width: clamp(9px,3cqw,14px); height: clamp(9px,3cqw,14px); }
 .gallery-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .gallery-actions button { min-height: 34px; align-self: stretch; }
@@ -612,14 +614,17 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   font-size: 11px; color: #ffe294; background: linear-gradient(#59316e,#2a1c43);
   border-color: #d7aaff;
 }
-#home-challenges .icon { width: 15px; height: 15px; }
+#home-challenges .challenge-trophy {
+  display: block; width: 19px; height: 21px; object-fit: contain; image-rendering: pixelated;
+  filter: drop-shadow(0 1px 2px #140628);
+}
 .home-map-switch > #home-challenges[aria-pressed=true] {
   color: #48281b; background: linear-gradient(#ffe69e,#ffb83d); border-color: #fff0bc;
 }
-.challenge-map .reference-next:disabled { background: #1118318a; border-radius: 14%; }
-.challenge-map .reference-title { left: 26%; right: 26%; width: auto; font-size: 4.8cqw; white-space: nowrap; }
-:root[lang=en] .challenge-map .reference-title { font-size: 4.2cqw; }
-.challenge-map .reference-dots {
+.campaign-map .reference-hotspot:is(.reference-next,.reference-prev):disabled { background: #1118318a; border-radius: 14%; }
+.campaign-map .reference-title { left: 26%; right: 26%; width: auto; font-size: 4.8cqw; white-space: nowrap; }
+:root[lang=en] .campaign-map .reference-title { font-size: 4.2cqw; }
+.campaign-map.single-island .reference-dots {
   top: 90.95%; left: 40.55%; width: 18.4cqw; height: 4.65cqw;
   justify-content: center; border: 1px solid #cc9dfa; border-radius: 14px; background: #292248;
 }

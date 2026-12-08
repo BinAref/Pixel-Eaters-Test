@@ -43,22 +43,21 @@
   }
 
   function pixelColors(color) {
-    const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
-    const average = rgb.reduce((sum, channel) => sum + channel, 0) / 3;
-    const neutral = Math.max(...rgb) - Math.min(...rgb) <= 24;
+    const base = window.PixelArtwork.vividColor(color);
+    const average = base.reduce((sum, channel) => sum + channel, 0) / 3;
+    const neutral = Math.max(...base) - Math.min(...base) <= 24;
     const edge = neutral ? (average < 112 ? '#a9bad1' : '#15253c') : null;
     if (average === 0) {
       return { fill: color, light: '#343a48', shade: color, halo: '#7387aa66', edge };
     }
-    const base = neutral ? rgb : rgb.map(channel => Math.max(0, Math.min(255, average + (channel - average) * 1.24 + 7)));
-    const light = base.map(channel => channel + (255 - channel) * .39);
+    const light = base.map(channel => channel + (255 - channel) * .28);
     const shade = base.map(channel => channel * .69);
     const glow = base.map(channel => channel + (255 - channel) * .19);
     return {
       fill: 'rgb(' + base.join(',') + ')',
       light: 'rgb(' + light.join(',') + ')',
       shade: 'rgb(' + shade.join(',') + ')',
-      halo: 'rgba(' + glow.join(',') + ',.44)',
+      halo: 'rgba(' + glow.join(',') + ',.32)',
       edge,
     };
   }

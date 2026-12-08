@@ -105,9 +105,10 @@ dialog[data-kind=pause] .dialog-head, dialog[data-kind=settings] .dialog-head {
 .character-frame {
   display: block; position: absolute; inset: -7% 0 0;
   background: url('../assets/interface/character-frames.png') var(--character-position,12.33% 6.37%) / var(--character-size,958.92% 490.06%) no-repeat;
-  filter: var(--character-tint); scale: var(--character-flip,1) 1;
+  filter: var(--character-tint) drop-shadow(0 0 2px var(--predator-glow)); scale: var(--character-flip,1) 1;
   pointer-events: none;
 }
+.predator-colors { position: absolute; pointer-events: none; }
 .play-screen .monster-number {
   bottom: -8%; padding: 1px 3px; min-width: 15px;
   background: #2f2148; border: 1px solid var(--coat); color: #fffafa;
