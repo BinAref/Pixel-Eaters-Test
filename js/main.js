@@ -17,6 +17,10 @@
     choose: ['اختيار المرحلة', 'Choose a level'], settings: ['الإعدادات', 'Settings'],
     island: ['المستوى', 'Level'], completed: ['المراحل المكتملة', 'Stages cleared'],
     previousIsland: ['الجزيرة السابقة', 'Previous island'], nextIsland: ['الجزيرة التالية', 'Next island'],
+    lockedRound: ['مغلقة', 'Locked'], openRound: ['مفتوحة', 'Open'],
+    mapArtwork: ['صورة الواجهة بعد إزالة الجولات', 'Home image without the round markers'],
+    roundArtwork: ['لوحة مكونات الجولات', 'Round component sheet'],
+    invalidArtwork: ['تعذّر فتح الصورة. اختر ملف PNG أو JPG أو WebP.', 'Could not open the image. Choose PNG, JPG, or WebP.'],
     islandNumber: ['رقم الجزيرة', 'Island number'], stages: ['المراحل', 'Stages'],
     pause: ['توقف مؤقت', 'Paused'], resume: ['استمرار', 'Resume'], exitMap: ['خريطة الجزر', 'Island map'],
     done: ['تم', 'Done'],
@@ -104,6 +108,7 @@
   let modal = '';
   let toastTimer;
   let islandPage = 0;
+  const mapArt = { backdrop: null, sheet: null };
   const islandCount = Math.ceil(levels.length / 10);
   let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
 
@@ -170,6 +175,28 @@
     }).join('');
   }
 
+  const portraitRoute = [[44.6,79.15],[62.4,75.3],[37.4,72.08],[64.2,67.78],[37.1,64.55],
+    [63.85,60.5],[39.6,58.04],[66.35,54.8],[32.3,53.05],[50.45,49.45]];
+  // Source rectangles in the 1536 × 1024 component sheet.
+  const roundSprite = { locked: [767,204,166,147], open: [390,204,174,147], cleared: [201,204,180,147] };
+
+  function roundButton(level, index, position, state) {
+    const name = levelName(index) + ' · ' + t('difficulty') + ' ' + level.difficulty;
+    const label = t(state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
+    let sprite = '';
+    if (mapArt.sheet) {
+      const [x, y, width, height] = roundSprite[state];
+      sprite = '<i class="round-sprite" style="--sprite-url:url(' + mapArt.sheet + ');--sprite-size:' +
+        (1536 / width * 100) + '% ' + (1024 / height * 100) + '%;--sprite-position:' +
+        (x / (1536 - width) * 100) + '% ' + (y / (1024 - height) * 100) + '%"></i>';
+    }
+    return '<button class="map-node ' + state + (state === 'open' ? ' current' : '') + (sprite ? ' uses-sprite' : '') +
+      '" data-level="' + index + '" aria-label="' + name + ' · ' + label + '"' + (state === 'locked' ? ' disabled' : '') +
+      ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + (index + 1) +
+      '</span>' + (state === 'cleared' ? '<i class="round-symbol">' + icon('star').repeat(3) + '</i>' :
+      state === 'locked' && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
+  }
+
   function home(direction = 0) {
     const first = islandPage * 10;
     const rounds = levels.slice(first, first + 10);
@@ -178,14 +205,20 @@
     const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
     const buttons = rounds.map((level, offset) => {
       const index = first + offset;
-      const complete = solved.has(index);
-      const name = levelName(index) + ' · ' + t('difficulty') + ' ' + level.difficulty;
-      return '<button class="map-node' + (complete ? ' cleared' : offset === next ? ' current' : '') + '" data-level="' +
-        index + '" aria-label="' + name + (complete ? ' · ' + t('completed') : '') + '" style="--x:' + route[offset][0] +
-        '%;--y:' + route[offset][1] + '%"><span dir="ltr">' + (index + 1) + '</span>' +
-        (complete ? '<i>' + icon('star') + '</i>' : '') + '</button>';
+      const state = solved.has(index) ? 'cleared' : offset === next ? 'open' : 'locked';
+      return roundButton(level, index, (mapArt.backdrop ? portraitRoute : route)[offset], state);
     }).join('');
-    app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
+    document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
+    if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
+      '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
+      '<button class="reference-hotspot reference-settings" id="home-art-settings" aria-label="' + t('settings') + '"></button>' +
+      '<button class="reference-hotspot reference-progress" id="choose" aria-label="' + t('levels') + '"><b dir="ltr">' +
+      cleared + '/' + rounds.length + '</b></button><h1 class="reference-title">' +
+      (islandPage === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (islandPage + 1)) + '</h1>' +
+      buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
+      (islandPage === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
+      t('nextIsland') + '"' + (islandPage === islandCount - 1 ? ' disabled' : '') + '></button></section>';
+    else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
       '<div class="island-title"><h1>' + t('island') + ' <b>' + (islandPage + 1) + '</b></h1><span dir="ltr">' +
       (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
       '<div class="island-content"><div class="island-stage" id="island-stage"><div class="island-art" style="--enter:' + (direction * 32) +
@@ -200,11 +233,13 @@
       '</label><input id="island-number" type="number" min="1" max="' + islandCount + '" value="' + (islandPage + 1) +
       '"><span dir="ltr">/ ' + islandCount + '</span></div></section>';
 
-    click('play-now', () => start(first + Math.max(0, next)));
+    if (mapArt.backdrop) click('home-art-settings', openSettings);
+    else click('play-now', () => start(first + Math.max(0, next)));
     click('choose', () => navigate('levels'));
     click('island-prev', () => moveIsland(islandPage - 1, 'island-prev'));
     click('island-next', () => moveIsland(islandPage + 1, 'island-next'));
-    document.getElementById('island-number').onchange = event => moveIsland(Number(event.target.value) - 1, 'island-number');
+    const pageNumber = document.getElementById('island-number');
+    if (pageNumber) pageNumber.onchange = event => moveIsland(Number(event.target.value) - 1, 'island-number');
     const map = document.getElementById('island-stage');
     let touch;
     map.addEventListener('touchstart', event => { touch = event.changedTouches[0]; }, { passive: true });
@@ -224,7 +259,8 @@
     home(direction);
     if (focus) {
       const control = document.getElementById(focus);
-      (control.disabled ? document.getElementById('island-number') : control).focus({ preventScroll: true });
+      (control.disabled ? document.getElementById('island-number') || document.getElementById('home-art-settings') :
+        control).focus({ preventScroll: true });
     }
   }
 
@@ -333,6 +369,7 @@
     current?.destroy();
     current = null;
     screen = target;
+    document.documentElement.classList.remove('reference-home');
     header();
     if (target === 'home') home();
     else library();
@@ -346,6 +383,7 @@
     document.getElementById('toast').textContent = '';
     current?.destroy();
     screen = 'play';
+    document.documentElement.classList.remove('reference-home');
     islandPage = Math.floor(index / 10);
     header();
     current = new Game(index);
@@ -429,8 +467,31 @@
       '<fieldset><legend>' + icon('pixel') + t('visuals') + '</legend>' +
       options('theme', ['dark', 'light']) + options('language', ['ar', 'en'], 'lang') + options('shape', ['auto', ...shapes]) +
       options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) + '</fieldset></div>' +
+      (screen === 'home' ? '<div class="map-art-inputs">' + [['backdrop', 'mapArtwork'], ['sheet', 'roundArtwork']]
+        .map(([key, label]) => '<label>' + t(label) + '<input type="file" accept="image/png,image/jpeg,image/webp" data-map-art="' +
+          key + '"></label>').join('') + '</div>' : '') +
       '<div class="actions"><button class="primary" id="settings-done">' + t('done') + '</button>' +
       (current ? '<button class="secondary" id="restart">' + t('restart') + '</button>' : '') + '</div>');
+    dialog.querySelectorAll('[data-map-art]').forEach(control => {
+      control.onchange = async () => {
+        const file = control.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = url;
+        try {
+          await image.decode();
+        } catch {
+          URL.revokeObjectURL(url);
+          announce('invalidArtwork');
+          return;
+        }
+        const key = control.dataset.mapArt;
+        if (mapArt[key]) URL.revokeObjectURL(mapArt[key]);
+        mapArt[key] = url;
+        if (screen === 'home') home();
+      };
+    });
     const volume = document.getElementById('volume');
     volume.oninput = () => {
       settings.volume = Number(volume.value);

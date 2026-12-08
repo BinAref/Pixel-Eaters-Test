@@ -486,3 +486,54 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
       url('../assets/interface/grass-flowers.webp') right 5px top 51% / 64px auto no-repeat;
   }
 }
+
+/* User-provided round artwork is presented as a clipped view of the sheet. */
+.map-node.locked { text-shadow: 0 1px #fff7; }
+.map-node .round-symbol { position: absolute; display: flex; bottom: -7px; color: #ffd64e; filter: drop-shadow(0 1px #4b2c1a); }
+.map-node.locked .round-symbol { bottom: 1px; }
+.map-node.locked .round-symbol .icon { width: 12px; height: 12px; }
+.map-node.uses-sprite {
+  isolation: isolate;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 2px #14213c99);
+  animation: none;
+  color: white;
+  text-shadow: 0 1px 3px #0f1023;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px #24192c;
+}
+.round-sprite {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: var(--sprite-url);
+  background-position: var(--sprite-position);
+  background-size: var(--sprite-size);
+  background-repeat: no-repeat;
+}
+.map-node.uses-sprite > span { translate: 0 -12%; }
+.map-node.uses-sprite.locked > span { translate: 0 -22%; }
+.map-art-inputs { display: grid; gap: 5px; margin-top: 8px; }
+.map-art-inputs label { display: grid; gap: 2px; font-size: 12px; }
+.map-art-inputs input { max-width: 100%; }
+.reference-home .site-header { display: none; }
+.reference-home #app { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 0; max-width: none; }
+.reference-map { position: relative; width: min(100%, 56.25dvh); aspect-ratio: 941 / 1672; container-type: inline-size; touch-action: pan-y; }
+.reference-backdrop { width: 100%; height: 100%; position: absolute; inset: 0; }
+.reference-map .map-node { width: 10.5%; max-width: none; font-size: 5cqw; }
+.reference-hotspot { position: absolute; border: 0; padding: 0; background: transparent; }
+.reference-settings { top: 8.3%; left: 6.6%; width: 12%; height: 6%; }
+.reference-prev, .reference-next { top: 58%; width: 10%; height: 7%; }
+.reference-prev { left: 0; }
+.reference-next { right: 0; }
+.reference-progress {
+  top: 27.95%; left: 33%; width: 11%; height: 2.85%; background: #74392e;
+  font-size: 4.1cqw; color: #fff08b; text-shadow: 0 1px #2b1012;
+}
+.reference-title {
+  position: absolute; top: 36.15%; height: 3.45%; left: 29%; width: 42%; margin: 0;
+  text-align: center; line-height: 1; background: #74392e; color: #fff0dc;
+  font-size: 6.5cqw; font-weight: 1000; text-shadow: 0 .5cqw #27101a;
+}
