@@ -6,6 +6,10 @@
 
 تتضمن اللعبة 938 مرحلة متعددة الألوان موزعة على درجات صعوبة من 1 إلى 100. في المرحلة الأخيرة منصة واحدة ولا توجد مساعدات. عند كل قرار يستطيع وحش من لون واحد فقط إكمال سعته، واللون الخاطئ ينهي المحاولة بعد توقف الوحش.
 
+## تركيب رسوم الواجهة الأصلية
+
+تستخدم الخريطة صورة الواجهة المقدّمة ولوحة المكونات المرفقة. أزيلت أزرار الجولات والأرقام الثابتة من خلفية العرض، وتظهر فوقها الأرقام وحالات الجولات من اللعبة. تُعرض الواجهة الطولية بالنسب نفسها على الهاتف والويب.
+
 ## Play in English
 
 On GitHub select **Code → Download ZIP**, extract it, and open `index.html` in a modern browser. The game runs offline with no installation. Switch to English from the top bar. Enable the optional soundtrack in settings. Use keys 1–5 to launch and P or Escape to pause. Each island contains ten stages, with arrows or swipe gestures to move between islands.

@@ -520,7 +520,7 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 .map-art-inputs input { max-width: 100%; }
 .reference-home .site-header { display: none; }
 .reference-home #app { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 0; max-width: none; }
-.reference-map { position: relative; width: min(100%, 56.25dvh); aspect-ratio: 941 / 1672; container-type: inline-size; touch-action: pan-y; }
+.reference-map { position: relative; width: min(100%, calc(100dvh * 941 / 1672)); aspect-ratio: 941 / 1672; container-type: inline-size; touch-action: pan-y; }
 .reference-backdrop { width: 100%; height: 100%; position: absolute; inset: 0; }
 .reference-map .map-node { width: 10.5%; max-width: none; font-size: 5cqw; }
 .reference-hotspot { position: absolute; border: 0; padding: 0; background: transparent; }
@@ -529,11 +529,26 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 .reference-prev { left: 0; }
 .reference-next { right: 0; }
 .reference-progress {
-  top: 27.95%; left: 33%; width: 11%; height: 2.85%; background: #74392e;
+  top: 27.95%; left: 33%; width: 11%; height: 2.85%; background: transparent;
   font-size: 4.1cqw; color: #fff08b; text-shadow: 0 1px #2b1012;
 }
 .reference-title {
   position: absolute; top: 36.15%; height: 3.45%; left: 29%; width: 42%; margin: 0;
-  text-align: center; line-height: 1; background: #74392e; color: #fff0dc;
+  text-align: center; line-height: 1; color: #fff0dc;
+  paint-order: stroke fill; -webkit-text-stroke: .85cqw #2d1516;
   font-size: 6.5cqw; font-weight: 1000; text-shadow: 0 .5cqw #27101a;
+}
+
+.reference-dots {
+  position: absolute; top: 91.22%; left: 41.0%;
+  display: flex; align-items: center; gap: 1.02cqw;
+}
+.reference-dot {
+  width: 3.43cqw; aspect-ratio: 1; padding: 0; border: .37cqw solid #17263c; border-radius: 50%;
+  background: linear-gradient(#d4fbff,#73bfff 68%);
+  box-shadow: inset 0 0 0 .15cqw #e7faff;
+}
+.reference-dot[aria-current] {
+  background: #ffd817; border-color: #ff6941;
+  box-shadow: 0 0 0 .16cqw #fff2a1, 0 0 .95cqw #fff4a8;
 }

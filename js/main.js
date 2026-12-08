@@ -109,6 +109,10 @@
   let toastTimer;
   let islandPage = 0;
   const mapArt = { backdrop: null, sheet: null };
+  const bundledMapArt = {
+    backdrop: 'assets/interface/home-reference.png',
+    sheet: 'assets/interface/home-components.png',
+  };
   const islandCount = Math.ceil(levels.length / 10);
   let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
 
@@ -208,6 +212,12 @@
       const state = solved.has(index) ? 'cleared' : offset === next ? 'open' : 'locked';
       return roundButton(level, index, (mapArt.backdrop ? portraitRoute : route)[offset], state);
     }).join('');
+    const dotStart = Math.min(Math.max(0, islandPage - 1), islandCount - 4);
+    const dots = Array.from({ length: 4 }, (_, offset) => {
+      const target = dotStart + offset;
+      return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
+        (target + 1) + '"' + (target === islandPage ? ' aria-current="page"' : '') + '></button>';
+    }).join('');
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
@@ -217,12 +227,13 @@
       (islandPage === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (islandPage + 1)) + '</h1>' +
       buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
       (islandPage === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
-      t('nextIsland') + '"' + (islandPage === islandCount - 1 ? ' disabled' : '') + '></button></section>';
+      t('nextIsland') + '"' + (islandPage === islandCount - 1 ? ' disabled' : '') + '></button>' +
+      '<div class="reference-dots" dir="ltr">' + dots + '</div></section>';
     else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
       '<div class="island-title"><h1>' + t('island') + ' <b>' + (islandPage + 1) + '</b></h1><span dir="ltr">' +
       (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
       '<div class="island-content"><div class="island-stage" id="island-stage"><div class="island-art" style="--enter:' + (direction * 32) +
-      'px"><img src="assets/interface/island-map.webp" alt="" draggable="false">' + buttons + '</div>' +
+      'px"><img src="assets/interface/home-island.png" alt="" draggable="false">' + buttons + '</div>' +
       '<div class="island-arrows" dir="ltr"><button id="island-prev" class="icon-button" aria-label="' + t('previousIsland') + '"' +
       (islandPage === 0 ? ' disabled' : '') + '>' + icon('back') + '</button><button id="island-next" class="icon-button" aria-label="' +
       t('nextIsland') + '"' + (islandPage >= islandCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
@@ -233,7 +244,16 @@
       '</label><input id="island-number" type="number" min="1" max="' + islandCount + '" value="' + (islandPage + 1) +
       '"><span dir="ltr">/ ' + islandCount + '</span></div></section>';
 
-    if (mapArt.backdrop) click('home-art-settings', openSettings);
+    if (mapArt.backdrop) {
+      click('home-art-settings', openSettings);
+      app.querySelectorAll('[data-island]').forEach(button => {
+        button.onclick = () => {
+          const target = Number(button.dataset.island);
+          moveIsland(target);
+          app.querySelector('[aria-current="page"]').focus({ preventScroll: true });
+        };
+      });
+    }
     else click('play-now', () => start(first + Math.max(0, next)));
     click('choose', () => navigate('levels'));
     click('island-prev', () => moveIsland(islandPage - 1, 'island-prev'));
@@ -487,7 +507,7 @@
           return;
         }
         const key = control.dataset.mapArt;
-        if (mapArt[key]) URL.revokeObjectURL(mapArt[key]);
+        if (mapArt[key]?.startsWith('blob:')) URL.revokeObjectURL(mapArt[key]);
         mapArt[key] = url;
         if (screen === 'home') home();
       };
@@ -1031,5 +1051,16 @@
     }
   }
 
-  navigate('home');
+  Promise.all(Object.entries(bundledMapArt).map(async ([key, source]) => {
+    const image = new Image();
+    image.src = source;
+    try {
+      await image.decode();
+      mapArt[key] ??= image.src;
+    } catch {
+      // The original artwork is optional when running from the project ZIP.
+    }
+  })).then(() => {
+    navigate('home');
+  });
 })();
