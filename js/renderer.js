@@ -82,7 +82,7 @@
     return { canvas, extent: canvas.width / ratio };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, width) {
+  function drawBarrier(ctx, board, dx, dy, size, width, original) {
     const first = Math.floor(-dx / size);
     const last = Math.ceil((width - dx) / size);
     const firstWall = board.walls.findIndex(Boolean);
@@ -96,16 +96,18 @@
       const walls = board.walls.subarray(start, start + board.width);
       const y = dy + row * size;
       for (let col = first; col < last; col++) {
-        if (col > 0 && col < board.width - 1 && !walls[col]) continue;
+        const inside = col > 0 && col < board.width - 1;
+        const passage = inside && !walls[col];
+        if (passage && (!original || original[start + col])) continue;
         const x = dx + col * size;
         const left = Math.max(edge, x);
         const right = Math.min(width - edge, x + size);
         if (right <= left) continue;
-        ctx.fillStyle = (row + col) % 2 ? '#0d2866' : '#102e70';
+        ctx.fillStyle = passage ? '#152b52' : (row + col) % 2 ? '#0d2866' : '#102e70';
         ctx.fillRect(left, y, right - left + .15, size + .15);
         ctx.strokeStyle = '#7099de44';
         ctx.lineWidth = .65;
-        if (x >= edge && x + size <= width - edge) ctx.strokeRect(x, y, size, size);
+        if (size >= 4 && x >= edge && x + size <= width - edge) ctx.strokeRect(x, y, size, size);
       }
     }
     const upper = dy + top * size;
@@ -173,7 +175,8 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, dx, dy, size, width);
+        const original = level.category === 'customLevel' ? window.PixelEngine.decode(level) : null;
+        drawBarrier(terrainCtx, board, dx, dy, size, width, original);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
@@ -188,10 +191,19 @@
       for (let index = 0; index < board.cells.length; index++) {
         const color = board.cells[index];
         if (!color) continue;
-        const { canvas, extent } = this.sprites[color - 1];
         const x = dx + (index % level.w + .5) * size;
         const y = dy + (Math.floor(index / level.w) + .5) * size;
-        ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);
+        if (level.category === 'customLevel' && shape === 'square') {
+          const left = Math.round((x - size / 2) * ratio) / ratio;
+          const top = Math.round((y - size / 2) * ratio) / ratio;
+          const right = Math.round((x + size / 2) * ratio) / ratio;
+          const bottom = Math.round((y + size / 2) * ratio) / ratio;
+          ctx.fillStyle = level.colors[color - 1];
+          ctx.fillRect(left, top, right - left, bottom - top);
+        } else {
+          const { canvas, extent } = this.sprites[color - 1];
+          ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);
+        }
       }
     }
 

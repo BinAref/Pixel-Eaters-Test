@@ -1,5 +1,5 @@
 (() => {
-  const { Board, connectArtwork, laneCount } = window.PixelEngine;
+  const { Board, laneCount } = window.PixelEngine;
 
   const paletteLimit = 20;
   const mergeDistance = .055;
@@ -47,13 +47,14 @@
 
   function biteSequence(board) {
     const sequence = [];
+    const capacity = Math.max(28, Math.ceil(board.left / 95));
     while (board.left) {
       const options = [...board.frontier].sort((a, b) => b[1].size - a[1].size);
       if (!options.length) throw Error('Unreachable pixels');
       const [color] = options[0];
       const available = new Set(options.map(([candidate]) => candidate));
       let count = 0;
-      while (count < 28 && board.bite(color) !== -1) count++;
+      while (count < capacity && board.bite(color) !== -1) count++;
       sequence.push({ color, count, available });
     }
     return sequence;
@@ -71,7 +72,7 @@
       for (let offset = 0; offset < laneCount; offset++) {
         const lane = (step + phase + offset) % laneCount;
         const blocked = queues.reduce((sum, queue, index) =>
-          sum + Number(lane !== index && queue.length > 0 && !available.has(queue[0][0])), 0);
+          sum + Number(lane !== index && queue.length > 0 && !available.has(queue.at(-1)[0])), 0);
         const score = preference * blocked - queues[lane].length * .5;
         if (score > best) {
           best = score;
@@ -79,11 +80,11 @@
           selectedTraps = blocked;
         }
       }
-      queues[selected].unshift([color, count]);
-      solution.unshift(selected);
+      queues[selected].push([color, count]);
+      solution.push(selected);
       traps += selectedTraps;
     }
-    return { queues, solution, pressure: traps / (sequence.length * (laneCount - 1)) };
+    return { queues: queues.map(queue => queue.reverse()), solution: solution.reverse(), pressure: traps / (sequence.length * (laneCount - 1)) };
   }
 
   function queuesFor(board, colorCount, target) {
@@ -124,8 +125,8 @@
     try {
       picture.src = url;
       await picture.decode();
-      const longEdge = 56;
-      const scale = longEdge / Math.max(picture.naturalWidth, picture.naturalHeight);
+      const maxEdge = 160;
+      const scale = Math.min(1, maxEdge / Math.max(picture.naturalWidth, picture.naturalHeight));
       canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
       const context = canvas.getContext('2d');
@@ -163,14 +164,13 @@
     });
     ctx.putImageData(data, 0, 0);
     const thumb = canvas.toDataURL('image/png').split(',')[1];
-    connectArtwork(cells, w, h);
     const walls = new Uint8Array(cells.length);
     const bottom = Math.floor(cells.findLastIndex(Boolean) / w);
     const bits = new Uint8Array(Math.ceil(cells.length / 8));
     for (let y = 1; y <= bottom; y++) {
       for (let x = 1; x < w - 1; x++) {
         const index = y * w + x;
-        if (cells[index]) continue;
+        if (cells[index] || (y > 1 && y < bottom && x > 1 && x < w - 2)) continue;
         walls[index] = 1;
         bits[index >> 3] |= 1 << (index & 7);
       }

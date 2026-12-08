@@ -58,6 +58,7 @@
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
+    originalImage: ['الصورة الأصلية', 'Original image'],
     targetDifficulty: ['الصعوبة المطلوبة', 'Target difficulty'],
     difficultyEstimate: ['تُقدّر صعوبة المرحلة من الألوان والشكل وترتيب المفترسين.', 'The stage rating is estimated from its colors, shape and eater queues.'],
     createAndPlay: ['أنشئ والعب', 'Create and play'],
@@ -469,9 +470,12 @@
       if (submit.disabled || !form.reportValidity()) return;
       submit.disabled = true;
       status.textContent = t('creating');
+      const file = form.elements.picture.files[0];
       try {
-        const created = await window.PixelCustomLevel.create(form.elements.picture.files[0], form.elements.difficulty.valueAsNumber);
+        const created = await window.PixelCustomLevel.create(file, form.elements.difficulty.valueAsNumber);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
+        if (customLevel) URL.revokeObjectURL(customLevel.original);
+        created.original = URL.createObjectURL(file);
         customLevel = created;
         customBest = 0;
         start(-1);
@@ -572,20 +576,23 @@
     click('pause-map', () => navigate('home'));
   }
 
+  function settingOptions(key, values) {
+    return values.map(value => '<option value="' + value + '"' +
+      (settings[key] === value ? ' selected' : '') + '>' + t(value) + '</option>').join('');
+  }
+
   function openArtworkSettings() {
     const toggles = [['sound', 'soundEffects'], ['music', 'music'], ['vibration', 'vibration']];
-    const dark = settings.theme === 'dark';
     showDialog('settings', '<h2>' + t('settings') + '</h2>' +
-      '<button id="theme-toggle" class="settings-hotspot theme-toggle" aria-pressed="' + dark + '">' +
-      '<span aria-hidden="true">' + (dark ? '☀' : '☾') + '</span>' + t(dark ? 'light' : 'dark') + '</button>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
       '<div class="home-settings-form">' + toggles.map(([key, label]) =>
         '<label class="home-settings-row"><span>' + t(label) + '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' +
         key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
-      '<label class="home-settings-row"><span>' + t('lang') + '</span><select data-setting="language">' +
-      ['ar', 'en'].map(language => '<option value="' + language + '"' + (settings.language === language ? ' selected' : '') +
-        '>' + t(language) + '</option>').join('') + '</select></label>' +
+      '<div class="home-settings-row home-settings-selects"><label><span>' + t('lang') +
+      '</span><select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select></label>' +
+      '<label><span>' + t('theme') + '</span><select data-setting="theme">' +
+      settingOptions('theme', ['light', 'dark']) + '</select></label></div>' +
       '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
       settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
       '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
@@ -594,11 +601,6 @@
     click('close-settings', closeDialog);
     click('settings-done', closeDialog);
     click('advanced-settings', () => openAdvancedSettings());
-    click('theme-toggle', () => {
-      updateSetting('theme', dark ? 'light' : 'dark');
-      openArtworkSettings();
-      document.getElementById('theme-toggle').focus();
-    });
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
       saveLocal(themeKey, settings.theme);
@@ -651,7 +653,7 @@
     showDialog('advanced-settings', '<h2>' + t('advancedSettings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') +
       '"></button><div class="advanced-options">' +
-      options('theme', ['dark', 'light']) + options('shape', ['auto', ...shapes]) +
+      options('shape', ['auto', ...shapes]) +
       options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) +
       (screen === 'home' ? '<div class="map-art-inputs">' + [['backdrop', 'mapArtwork'], ['sheet', 'roundArtwork']]
         .map(([key, label]) => '<label>' + t(label) + '<input type="file" accept="image/png,image/jpeg,image/webp" data-map-art="' +
@@ -766,7 +768,7 @@
     }
 
     get shape() {
-      return settings.shape === 'auto' ? (this.index < 4 ? 'square' : defaultShape[this.index % shapes.length]) : settings.shape;
+      return settings.shape === 'auto' ? (this.custom || this.index < 4 ? 'square' : defaultShape[this.index % shapes.length]) : settings.shape;
     }
 
     get speed() { return settings.speed === 'fast' ? .42 : 1; }
@@ -1225,7 +1227,17 @@
       showDialog('win', '<div class="outcome-dialog outcome-win">' + confetti +
         '<h2 class="visually-hidden">' + t('won') + '</h2>' +
         '<p class="visually-hidden">' + levelName(this.index) + ' · ' + t('moves') + ' ' + this.moves + '</p>' +
-        starRating(stars, 'outcome-stars') + hotspot('quit', 'home') + hotspot('next', this.custom ? 'levels' : hasNext ? 'next' : 'home') + '</div>');
+        starRating(stars, 'outcome-stars') + hotspot('quit', 'home') +
+        hotspot('next', this.custom ? 'levels' : hasNext ? 'next' : 'home') + '</div>' +
+        '<figure class="win-preview"><a target="_blank" rel="noopener"><img id="win-image" alt="' + t('originalImage') +
+        '"></a><figcaption>' + t('originalImage') + '</figcaption></figure>');
+      const preview = document.getElementById('win-image');
+      const original = this.custom ? this.level.original : 'assets/' + this.level.source + '/' + this.level.code + '.png';
+      preview.onerror = () => {
+        preview.onerror = null;
+        preview.src = preview.parentElement.href = image(this.level);
+      };
+      preview.src = preview.parentElement.href = original;
       click('next', () => hasNext ? start(this.index + 1) : navigate(this.custom ? 'levels' : 'home'));
       click('quit', () => navigate('home'));
     }
