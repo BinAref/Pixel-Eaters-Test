@@ -576,3 +576,21 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   .library-top { flex-wrap: wrap; }
 }
 .custom-rating .icon { width: 12px; height: 12px; }
+
+.reference-my-levels {
+  position: absolute; z-index: 4; inset: auto auto 2% 5%;
+  min-height: 32px; padding: 0 2cqw; border: 2px solid #ffc763; border-radius: 9px;
+  color: #fff0d0; background: #562f36; font: 900 clamp(11px,3.8cqw,18px)/1 Cairo,sans-serif;
+}
+.custom-card { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.custom-card .level-card { width: 100%; min-width: 0; }
+.custom-card .card-meta > span:first-child { min-width: 0; }
+.custom-card .card-meta strong {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.custom-card > .secondary { min-height: 30px; padding-block: 4px; }
+.reference-map-note {
+  position: absolute; inset: auto 17% 12%;
+  margin: 0; padding: 3px 8px; border-radius: 8px;
+  color: #fff3da; background: #422638; text-align: center; font-size: 3.2cqw;
+}

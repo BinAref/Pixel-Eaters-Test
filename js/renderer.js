@@ -193,7 +193,7 @@
         if (!color) continue;
         const x = dx + (index % level.w + .5) * size;
         const y = dy + (Math.floor(index / level.w) + .5) * size;
-        if (level.category === 'customLevel' && shape === 'square') {
+        if (level.category === 'customLevel' && (shape === 'square' || (shape === 'round' && size < 3))) {
           const left = Math.round((x - size / 2) * ratio) / ratio;
           const top = Math.round((y - size / 2) * ratio) / ratio;
           const right = Math.round((x + size / 2) * ratio) / ratio;

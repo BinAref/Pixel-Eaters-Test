@@ -634,3 +634,17 @@ dialog[data-kind=win][open] {
   .win-preview { max-width: 49%; }
   .win-preview img { max-height: 75dvh; }
 }
+
+.settings-shape {
+  position: absolute; top: 12.2%; left: 3%; width: 26%;
+  display: grid; gap: .45cqw; padding: 1cqw;
+  border: 1px solid #ffc66a; border-radius: 2cqw; background: #422648;
+  color: #fff3d4; font: 800 2.85cqw/1.1 Cairo,sans-serif;
+}
+.settings-shape select {
+  min-height: 6cqw; width: 100%; padding: 0 .45cqw; font: inherit;
+  background: #fff0d7; color: #412019; border-color: #79544b; border-radius: 1cqw;
+}
+.sky-play #stage-title {
+  display: block; align-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

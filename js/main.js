@@ -1,18 +1,25 @@
 (() => {
   const levels = window.PIXEL_LEVELS;
   const { boardFor, solve, settle, laneCount } = window.PixelEngine;
+  const customStore = window.PixelCustomStore;
   const app = document.querySelector('#app');
   const dialog = document.querySelector('#dialog');
+  const shapes = ['round', 'square', 'circle', 'star', 'jewel', 'hex'];
   const defaultSettings = {
     language: 'ar', theme: 'light', sound: true, music: false, volume: 65, vibration: false,
-    shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    shape: 'round', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const settings = { ...defaultSettings };
   const themeKey = 'pixel-eaters-theme';
-  const ratingsKey = 'pixel-eaters-ratings';
+  const shapeKey = 'pixel-eaters-shape';
+  const mapKey = 'pixel-eaters-map';
+  let customMap = false;
   const ratings = new Map();
   try {
     if (localStorage.getItem(themeKey) === 'dark') settings.theme = 'dark';
+    const savedShape = localStorage.getItem(shapeKey);
+    if (shapes.includes(savedShape)) settings.shape = savedShape;
+    customMap = localStorage.getItem(mapKey) === 'custom';
     for (const [index, stars] of Object.entries(JSON.parse(localStorage.getItem(ratingsKey) || '{}'))) {
       const stage = Number(index);
       if (Number.isInteger(stage) && stage >= 0 && stage < levels.length &&
@@ -51,17 +58,29 @@
   }
 
   const canPlay = index => Number.isInteger(index) && index >= 0 && index < levels.length && index <= nextLevel;
-  const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
-  const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
   const words = {
     home: ['خريطة الجزر', 'Island map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
+    myLevels: ['مراحلي', 'My levels'],
+    stageName: ['اسم المرحلة', 'Stage name'],
+    useCustomMap: ['عرض خريطتي في الرئيسية', 'Show my map on home'],
+    useOriginalMap: ['عرض الخريطة الأصلية', 'Show original map'],
+    assignedOnly: ['على خريطتي', 'On my map'],
+    unassigned: ['غير معيّنة', 'Unassigned'],
+    placeLevel: ['تعيين الجولة', 'Assign round'],
+    mapLevel: ['المستوى على الخريطة', 'Map level'],
+    mapRound: ['الجولة', 'Round'],
+    unplaceLevel: ['إزالة من الخريطة', 'Remove from map'],
+    slotTaken: ['هذه الجولة فيها مرحلة أخرى. اختر جولة مختلفة.', 'Another stage occupies this round. Choose a different round.'],
+    saveCustomError: ['تعذّر الحفظ على هذا الجهاز.', 'Could not save on this device.'],
+    searchCustom: ['ابحث بالاسم أو الرقم', 'Search by name or number'],
+    noCustom: ['أنشئ مرحلة من صورة لتظهر هنا.', 'Create a stage from an image to see it here.'],
+    noMapRounds: ['عيّن جولة من «مراحلي» لتظهر على الخريطة.', 'Assign a round in My levels to place it on your map.'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
     originalImage: ['الصورة الأصلية', 'Original image'],
     targetDifficulty: ['الصعوبة المطلوبة', 'Target difficulty'],
     difficultyEstimate: ['تُقدّر صعوبة المرحلة من الألوان والشكل وترتيب المفترسين.', 'The stage rating is estimated from its colors, shape and eater queues.'],
-    createAndPlay: ['أنشئ والعب', 'Create and play'],
     creating: ['جارٍ تحويل الصورة…', 'Converting image…'],
     customImageError: ['تعذّر تحويل الصورة. اختر صورة مرئية بصيغة PNG أو JPG أو WebP.', 'Could not convert the image. Choose a visible PNG, JPG, or WebP.'],
     rating: ['النجوم', 'Stars'], aidRemaining: ['المتبقي', 'Remaining'],
@@ -114,7 +133,7 @@
     next: ['المرحلة التالية', 'Next level'],
     theme: ['المظهر', 'Theme'], dark: ['داكن', 'Dark'], light: ['فاتح', 'Light'], lang: ['اللغة', 'Language'],
     ar: ['العربية', 'العربية'], en: ['English', 'English'], sound: ['الأصوات', 'Sounds'],
-    shape: ['شكل البكسلات', 'Pixel shape'], auto: ['حسب المرحلة', 'By level'], square: ['مربع', 'Square'],
+    shape: ['شكل البكسلات', 'Pixel shape'], square: ['مربع', 'Square'],
     circle: ['دائرة', 'Circle'], round: ['مربع مستدير', 'Rounded square'], star: ['نجمة', 'Star'],
     jewel: ['جوهرة', 'Jewel'], hex: ['سداسي', 'Hexagon'], speed: ['سرعة الحركة', 'Animation speed'],
     normal: ['عادية', 'Normal'], fast: ['سريعة', 'Fast'], effects: ['المؤثرات', 'Effects'],
@@ -155,8 +174,9 @@
   const html = (id, value) => { document.getElementById(id).innerHTML = value; };
   const click = (id, handler) => { document.getElementById(id).onclick = handler; };
   let screen = 'home';
-  let customLevel = null;
-  let customBest = 0;
+  const customLevels = new Map();
+  let customIslandPage = 0;
+  const myLibraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
   let current = null;
   let modal = '';
   let toastTimer;
@@ -167,6 +187,14 @@
     sheet: 'assets/interface/home-components.png',
   };
   const islandCount = Math.ceil(levels.length / 10);
+  const assignedRounds = () => new Map([...customLevels.values()].filter(entry => entry.slot !== undefined)
+    .map(entry => [entry.slot, entry]));
+  const mapPageCount = () => customMap ? Math.ceil((Math.max(0, ...assignedRounds().keys()) + 1) / 10) : islandCount;
+  const mapPage = () => customMap ? customIslandPage : islandPage;
+  const isLibrary = () => screen === 'levels' || screen === 'my-levels';
+  const escapeHTML = value => String(value).replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const slotLabel = slot => t('island') + ' ' + (Math.floor(slot / 10) + 1) + ' · ' + t('mapRound') + ' ' + (slot % 10 + 1);
   let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
 
   function unlockAudio() {
@@ -210,8 +238,8 @@
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.classList.toggle('motion-off', !settings.effects);
     html('brand-mark', brand);
-    html('nav-links', (screen === 'levels' ? ['home', 'levels'] : ['home']).map(key => '<button data-screen="' + key + '" class="' +
-      (screen === key ? 'active' : '') + '">' + t(key) + '</button>').join(''));
+    html('nav-links', (screen === 'levels' ? ['home', 'levels', 'my-levels'] : ['home', 'my-levels']).map(key => '<button data-screen="' + key + '" class="' +
+      (screen === key ? 'active' : '') + '">' + t(key === 'my-levels' ? 'myLevels' : key) + '</button>').join(''));
     document.querySelectorAll('#nav-links [data-screen]').forEach(button => {
       button.onclick = () => navigate(button.dataset.screen);
     });
@@ -251,8 +279,10 @@
   // Source rectangles in the 1536 × 1024 component sheet.
   const roundSprite = { locked: [767,204,166,147], open: [390,204,174,147], cleared: [201,204,180,147] };
 
-  function roundButton(level, index, position, state) {
-    const name = levelName(index) + ' · ' + t('difficulty') + ' ' + level.difficulty;
+  function roundButton(level, index, position, state, entry = null) {
+    const number = customMap ? index % 10 + 1 : index + 1;
+    const name = customMap ? slotLabel(index) + (entry ? ' · ' + entry.name : '') : levelName(index);
+    const difficulty = level ? ' · ' + t('difficulty') + ' ' + level.difficulty : '';
     const label = t(state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
     let sprite = '';
     if (mapArt.sheet) {
@@ -262,27 +292,36 @@
         (x / (1536 - width) * 100) + '% ' + (y / (1024 - height) * 100) + '%"></i>';
     }
     return '<button class="map-node ' + state + (state === 'open' ? ' current' : '') + (sprite ? ' uses-sprite' : '') +
-      '" data-level="' + index + '" aria-label="' + name + ' · ' + label + '"' + (state === 'locked' ? ' disabled' : '') +
-      ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + (index + 1) +
-      '</span>' + (state === 'cleared' ? starRating(bestStars(index), 'round-symbol') :
+      '"' + (entry ? ' data-custom-id="' + entry.id + '" data-map-round' : customMap ? '' : ' data-level="' + index + '"') +
+      ' aria-label="' + escapeHTML(name + difficulty + ' · ' + label) + '"' + (state === 'locked' ? ' disabled' : '') +
+      ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + number +
+      '</span>' + (state === 'cleared' ? starRating(entry?.stars || bestStars(index), 'round-symbol') :
       state === 'locked' && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
   }
 
   function home(direction = 0) {
-    const first = islandPage * 10;
-    const rounds = levels.slice(first, first + 10);
-    const cleared = rounds.reduce((sum, _, offset) => sum + Number(solved.has(first + offset)), 0);
+    const page = mapPage();
+    const pageCount = mapPageCount();
+    const first = page * 10;
+    const personal = customMap ? assignedRounds() : null;
+    const rounds = personal ? Array.from({ length: 10 }, (_, offset) => personal.get(first + offset)) : levels.slice(first, first + 10);
+    const placed = personal ? rounds.filter(Boolean) : rounds;
+    const cleared = rounds.reduce((sum, stage, offset) =>
+      sum + Number(personal ? Boolean(stage?.stars) : solved.has(first + offset)), 0);
     const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
-    const buttons = rounds.map((level, offset) => {
+    const buttons = rounds.map((stage, offset) => {
       const index = first + offset;
-      const state = solved.has(index) ? 'cleared' : index === nextLevel ? 'open' : 'locked';
-      return roundButton(level, index, (mapArt.backdrop ? portraitRoute : route)[offset], state);
+      const state = personal ? (stage?.stars ? 'cleared' : stage ? 'open' : 'locked') :
+        solved.has(index) ? 'cleared' : index === nextLevel ? 'open' : 'locked';
+      return roundButton(personal ? stage?.level : stage, index, (mapArt.backdrop ? portraitRoute : route)[offset], state,
+        personal ? stage : null);
     }).join('');
-    const dotStart = Math.min(Math.max(0, islandPage - 1), islandCount - 4);
-    const dots = Array.from({ length: 4 }, (_, offset) => {
+    const dotCount = Math.min(4, pageCount);
+    const dotStart = Math.min(Math.max(0, page - 1), pageCount - dotCount);
+    const dots = Array.from({ length: dotCount }, (_, offset) => {
       const target = dotStart + offset;
       return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
-        (target + 1) + '"' + (target === islandPage ? ' aria-current="page"' : '') + '></button>';
+        (target + 1) + '"' + (target === page ? ' aria-current="page"' : '') + '></button>';
     }).join('');
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
@@ -290,30 +329,33 @@
       '<button class="reference-hotspot reference-settings" id="home-art-settings" aria-label="' + t('settings') + '"></button>' +
       '<button class="reference-hotspot reference-logo" id="home-logo" aria-label="Pixel Eaters"></button>' +
       '<span class="reference-progress" aria-label="' + t('completed') + '"><b dir="ltr">' +
-      cleared + '/' + rounds.length + '</b></span><h1 class="reference-title">' +
-      (islandPage === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (islandPage + 1)) + '</h1>' +
+      cleared + '/' + placed.length + '</b></span><h1 class="reference-title">' +
+      (personal ? t('myLevels') + ' · ' + (page + 1) : page === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (page + 1)) + '</h1>' +
       buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
-      (islandPage === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
-      t('nextIsland') + '"' + (islandPage === islandCount - 1 ? ' disabled' : '') + '></button>' +
-      '<div class="reference-dots" dir="ltr">' + dots + '</div></section>';
+      (page === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
+      t('nextIsland') + '"' + (page === pageCount - 1 ? ' disabled' : '') + '></button>' +
+      '<div class="reference-dots" dir="ltr">' + dots + '</div>' +
+      (personal && !personal.size ? '<p class="reference-map-note">' + t('noMapRounds') + '</p>' : '') +
+      '<button class="reference-my-levels" id="home-my-levels">' + t('myLevels') + '</button></section>';
     else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
-      '<div class="island-title"><h1>' + t('island') + ' <b>' + (islandPage + 1) + '</b></h1><span dir="ltr">' +
+      '<div class="island-title"><h1>' + t('island') + ' <b>' + (page + 1) + '</b></h1><span dir="ltr">' +
       (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
       '<div class="island-content"><div class="island-stage" id="island-stage"><div class="island-art" style="--enter:' + (direction * 32) +
       'px"><img src="assets/interface/home-island.png" alt="" draggable="false">' + buttons + '</div>' +
       '<div class="island-arrows" dir="ltr"><button id="island-prev" class="icon-button" aria-label="' + t('previousIsland') + '"' +
-      (islandPage === 0 ? ' disabled' : '') + '>' + icon('back') + '</button><button id="island-next" class="icon-button" aria-label="' +
-      t('nextIsland') + '"' + (islandPage >= islandCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
+      (page === 0 ? ' disabled' : '') + '>' + icon('back') + '</button><button id="island-next" class="icon-button" aria-label="' +
+      t('nextIsland') + '"' + (page >= pageCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
       '<aside class="island-summary"><div class="island-progress">' + icon('star') + '<span>' + t('completed') + '</span><strong dir="ltr">' +
-      cleared + ' / ' + rounds.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
+      cleared + ' / ' + placed.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
       t('play') + '</button></aside></div>' +
       '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
-      '</label><input id="island-number" type="number" min="1" max="' + islandCount + '" value="' + (islandPage + 1) +
-      '"><span dir="ltr">/ ' + islandCount + '</span></div></section>';
+      '</label><input id="island-number" type="number" min="1" max="' + pageCount + '" value="' + (page + 1) +
+      '"><span dir="ltr">/ ' + pageCount + '</span></div></section>';
 
     if (mapArt.backdrop) {
       click('home-art-settings', openSettings);
       click('home-logo', tapHomeLogo);
+      click('home-my-levels', () => navigate('my-levels'));
       app.querySelectorAll('[data-island]').forEach(button => {
         button.onclick = () => {
           const target = Number(button.dataset.island);
@@ -323,11 +365,11 @@
       });
     }
     else {
-      document.getElementById('play-now').disabled = nextLevel === levels.length;
-      click('play-now', () => start(nextLevel));
+      document.getElementById('play-now').disabled = personal ? !placed.length : nextLevel === levels.length;
+      click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(nextLevel));
     }
-    click('island-prev', () => moveIsland(islandPage - 1, 'island-prev'));
-    click('island-next', () => moveIsland(islandPage + 1, 'island-next'));
+    click('island-prev', () => moveIsland(page - 1, 'island-prev'));
+    click('island-next', () => moveIsland(page + 1, 'island-next'));
     const pageNumber = document.getElementById('island-number');
     if (pageNumber) pageNumber.onchange = event => moveIsland(Number(event.target.value) - 1, 'island-number');
     const map = document.getElementById('island-stage');
@@ -336,16 +378,17 @@
     map.addEventListener('touchend', event => {
       const end = event.changedTouches[0];
       if (touch && Math.abs(end.clientX - touch.clientX) > 48 &&
-          Math.abs(end.clientY - touch.clientY) < 42) moveIsland(islandPage + Math.sign(touch.clientX - end.clientX));
+          Math.abs(end.clientY - touch.clientY) < 42) moveIsland(page + Math.sign(touch.clientX - end.clientX));
       touch = null;
     }, { passive: true });
   }
 
   function moveIsland(offset, focus) {
-    const target = Math.max(0, Math.min(islandCount - 1, Math.trunc(offset) || 0));
-    const direction = Math.sign(target - islandPage);
+    const target = Math.max(0, Math.min(mapPageCount() - 1, Math.trunc(offset) || 0));
+    const direction = Math.sign(target - mapPage());
     if (direction) audio.play('navigate');
-    islandPage = target;
+    if (customMap) customIslandPage = target;
+    else islandPage = target;
     home(direction);
     if (focus) {
       const control = document.getElementById(focus);
@@ -354,21 +397,79 @@
     }
   }
 
+  function customCards(entries) {
+    return entries.map(entry => '<article class="custom-card"><button class="level-card" data-custom-id="' + entry.id +
+      '"><span class="level-art" style="--art-accent:' + entry.level.colors[0] + '"><span class="art-grid"></span>' +
+      '<img src="' + image(entry.level) + '" loading="lazy" alt="">' +
+      (entry.stars ? starRating(entry.stars, 'card-stars') : '') + '</span><span class="card-meta"><span><strong>' +
+      escapeHTML(entry.name) + '</strong><small>' + (entry.slot === undefined ? t('unassigned') : slotLabel(entry.slot)) +
+      '</small></span>' + grade(entry.level) + '</span></button><button class="secondary" data-place-id="' + entry.id +
+      '">' + t('placeLevel') + '</button></article>').join('');
+  }
+
+  function showCustomMap(enabled) {
+    customMap = enabled;
+    if (enabled) customIslandPage = Math.floor(Math.min(...assignedRounds().keys(), 999) / 10);
+    saveLocal(mapKey, enabled ? 'custom' : 'original');
+    navigate('home');
+  }
+
+  function openRoundPlacement(entry) {
+    const assigned = entry.slot !== undefined;
+    showDialog('placement', '<div class="dialog-head"><h2>' + t('placeLevel') +
+      '</h2><button id="close-placement" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
+      '</button></div><form class="custom-level-form"><strong>' + escapeHTML(entry.name) + '</strong><label>' + t('mapLevel') +
+      '<input type="number" dir="ltr" name="mapLevel" min="1" max="100" step="1" value="' +
+      (assigned ? Math.floor(entry.slot / 10) + 1 : 1) + '" required></label><label>' + t('mapRound') +
+      '<input type="number" dir="ltr" name="mapRound" min="1" max="10" step="1" value="' +
+      (assigned ? entry.slot % 10 + 1 : 1) + '" required></label><p class="custom-level-status" role="status"></p>' +
+      '<button class="primary" type="submit">' + t('save') + '</button>' +
+      (assigned ? '<button id="remove-placement" type="button" class="secondary">' + t('unplaceLevel') + '</button>' : '') + '</form>');
+    click('close-placement', closeDialog);
+    const form = dialog.querySelector('form');
+    const status = form.querySelector('[role=status]');
+    async function place(slot) {
+      const buttons = [...form.querySelectorAll('button')];
+      if (buttons[0].disabled) return;
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        const updated = await customStore.place(entry.id, slot);
+        customLevels.set(entry.id, updated);
+        customIslandPage = Math.min(customIslandPage, mapPageCount() - 1);
+        if (!form.isConnected || modal !== 'placement') return;
+        closeDialog();
+        library();
+      } catch (error) {
+        status.textContent = t(error?.name === 'ConstraintError' ? 'slotTaken' : 'saveCustomError');
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (form.reportValidity()) void place((form.elements.mapLevel.valueAsNumber - 1) * 10 + form.elements.mapRound.valueAsNumber - 1);
+    };
+    if (assigned) click('remove-placement', () => place(undefined));
+  }
+
   function library() {
+    const personal = screen === 'my-levels';
+    const state = personal ? myLibraryState : libraryState;
+    const collection = personal ? [...customLevels.values()].sort((a, b) => a.createdAt - b.createdAt) : levels;
     const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
     const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
-    app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t('choose') +
+    app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t(personal ? 'myLevels' : 'choose') +
       '</h1><p id="results-count"></p></div><div class="gallery-actions"><button id="create-level" class="primary">' +
       icon('pixel') + t('createLevel') + '</button>' +
-      (customLevel ? '<button id="play-custom" class="secondary">' + t('customLevel') +
-        (customBest ? starRating(customBest, 'custom-rating') : '') + '</button>' : '') +
+      (personal ? '<button id="switch-map" class="secondary"' + (!customMap && !assignedRounds().size ? ' disabled' : '') + '>' +
+        t(customMap ? 'useOriginalMap' : 'useCustomMap') + '</button>' :
+        '<button id="open-my-levels" class="secondary">' + t('myLevels') + '</button>') +
       '<button id="random" class="secondary">' + icon('shuffle') + t('random') +
       '</button></div></div><div class="filter-shell"><div class="search-row">' + icon('pick') +
-      '<input id="level-search" type="search" inputmode="numeric" placeholder="' + t('search') + '" aria-label="' + t('search') +
+      '<input id="level-search" type="search" ' + (personal ? '' : 'inputmode="numeric" ') + 'placeholder="' + t(personal ? 'searchCustom' : 'search') + '" aria-label="' + t(personal ? 'searchCustom' : 'search') +
       '"><button id="filter-toggle" class="secondary" aria-controls="catalog-filters">' + icon('filter') + t('filters') +
       '</button></div><div class="filters" id="catalog-filters">' +
       '<select id="category" aria-label="' + t('category') + '"><option value="">' + t('category') + '</option>' +
-      categories.map(key => '<option value="' + key + '">' + t(key) + '</option>').join('') + '</select>' +
+      (personal ? ['assignedOnly', 'unassigned'] : categories).map(key => '<option value="' + key + '">' + t(key) + '</option>').join('') + '</select>' +
       '<select id="difficulty" aria-label="' + t('difficulty') + '"><option value="">' + t('allGrades') + '</option><optgroup label="' +
       t('bands') + '">' + ranges.map((range, i) => '<option value="range-' + i + '">' + range + '</option>').join('') +
       '</optgroup><optgroup label="' + t('exactGrades') + '">' + Array.from({ length: 100 }, (_, i) =>
@@ -384,28 +485,33 @@
     const filterToggle = document.getElementById('filter-toggle');
     const randomButton = document.getElementById('random');
     click('create-level', openCustomLevel);
-    if (customLevel) click('play-custom', () => start(-1));
+    if (personal) click('switch-map', () => showCustomMap(!customMap));
+    else click('open-my-levels', () => navigate('my-levels'));
 
     function setExpanded() {
-      filterToggle.setAttribute('aria-expanded', libraryState.expanded);
-      document.getElementById('catalog-filters').classList.toggle('expanded', libraryState.expanded);
+      filterToggle.setAttribute('aria-expanded', state.expanded);
+      document.getElementById('catalog-filters').classList.toggle('expanded', state.expanded);
     }
 
     function matches() {
-      const query = libraryState.query.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
+      const query = state.query.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
         .replace(/^0+(?=\d)/, '');
-      const filter = libraryState.difficulty;
-      const entries = levels.flatMap((level, index) => {
+      const filter = state.difficulty;
+      const entries = collection.flatMap((item, index) => {
+        const level = personal ? item.level : item;
         const matchesGrade = !filter || (filter.startsWith('range-')
           ? Math.floor((level.difficulty - 1) / 10) === Number(filter.slice(6))
           : level.difficulty === Number(filter));
-        return (!query || String(index + 1) === query) && matchesGrade &&
-          (!libraryState.category || level.category === libraryState.category) ? [index] : [];
+        const matchesSearch = !query || String(index + 1) === query ||
+          (personal && item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+        const category = personal ? (item.slot === undefined ? 'unassigned' : 'assignedOnly') : level.category;
+        return matchesSearch && matchesGrade && (!state.category || category === state.category) ? [index] : [];
       });
-      if (libraryState.order.startsWith('grade')) {
-        entries.sort((a, b) => levels[a].difficulty - levels[b].difficulty || a - b);
+      if (state.order.startsWith('grade')) {
+        const difficultyOf = index => personal ? collection[index].level.difficulty : levels[index].difficulty;
+        entries.sort((a, b) => difficultyOf(a) - difficultyOf(b) || a - b);
       }
-      if (libraryState.order.endsWith('Down')) entries.reverse();
+      if (state.order.endsWith('Down')) entries.reverse();
       return entries;
     }
 
@@ -413,40 +519,44 @@
       const entries = matches();
       randomButton.disabled = !entries.length;
       const small = innerWidth <= 660;
-      const size = small ? (innerHeight < 740 || libraryState.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
+      const size = small ? (innerHeight < 740 || state.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
       const total = Math.max(1, Math.ceil(entries.length / size));
-      libraryState.page = Math.max(0, Math.min(total - 1, libraryState.page));
-      const offset = libraryState.page * size;
-      html('results-count', entries.length + ' / ' + levels.length + ' ' + t('levels'));
-      html('level-cards', entries.length ? cards(entries.slice(offset, offset + size)) :
-        '<p class="empty-results">' + t('noResults') + '</p>');
+      state.page = Math.max(0, Math.min(total - 1, state.page));
+      const offset = state.page * size;
+      html('results-count', entries.length + ' / ' + collection.length + ' ' + t('levels'));
+      const visible = entries.slice(offset, offset + size);
+      html('level-cards', entries.length ? (personal ? customCards(visible.map(index => collection[index])) : cards(visible)) :
+        '<p class="empty-results">' + t(personal && !collection.length ? 'noCustom' : 'noResults') + '</p>');
       const pageInput = document.getElementById('page-number');
-      pageInput.value = libraryState.page + 1;
+      pageInput.value = state.page + 1;
       pageInput.max = total;
       html('page-total', '/ ' + total);
       document.getElementById('pagination').hidden = total <= 1;
-      document.getElementById('prev-page').disabled = libraryState.page === 0;
-      document.getElementById('next-page').disabled = libraryState.page >= total - 1;
+      document.getElementById('prev-page').disabled = state.page === 0;
+      document.getElementById('next-page').disabled = state.page >= total - 1;
     }
 
     for (const [key, control] of Object.entries(controls)) {
-      control.value = libraryState[key];
+      control.value = state[key];
       control[key === 'query' ? 'oninput' : 'onchange'] = () => {
-        libraryState[key] = control.value;
-        libraryState.page = 0;
+        state[key] = control.value;
+        state.page = 0;
         update();
       };
     }
-    filterToggle.onclick = () => { libraryState.expanded = !libraryState.expanded; setExpanded(); update(); };
-    click('prev-page', () => { libraryState.page--; update(); });
-    click('next-page', () => { libraryState.page++; update(); });
+    filterToggle.onclick = () => { state.expanded = !state.expanded; setExpanded(); update(); };
+    click('prev-page', () => { state.page--; update(); });
+    click('next-page', () => { state.page++; update(); });
     document.getElementById('page-number').onchange = event => {
-      libraryState.page = Math.trunc(Number(event.target.value) || 1) - 1;
+      state.page = Math.trunc(Number(event.target.value) || 1) - 1;
       update();
     };
     click('random', () => {
       const pool = matches();
-      if (pool.length) start(pool[Math.floor(Math.random() * pool.length)]);
+      if (!pool.length) return;
+      const index = pool[Math.floor(Math.random() * pool.length)];
+      if (personal) start(-1, true, collection[index].id);
+      else start(index);
     });
     libraryResize = update;
     setExpanded();
@@ -457,10 +567,11 @@
     showDialog('custom-level', '<div class="dialog-head"><h2>' + t('createLevel') +
       '</h2><button id="close-custom" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
       '</button></div><form class="custom-level-form"><label>' + t('selectImage') +
-      '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' +
+      '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' + t('stageName') +
+      '<input type="text" name="stageName" maxlength="60"></label><label>' +
       t('targetDifficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
       '<small>' + t('difficultyEstimate') + '</small>' +
-      '<p class="custom-level-status" role="status"></p><button class="primary">' + t('createAndPlay') + '</button></form>');
+      '<p class="custom-level-status" role="status"></p><button class="primary">' + t('save') + '</button></form>');
     click('close-custom', closeDialog);
     const form = dialog.querySelector('form');
     const status = form.querySelector('[role=status]');
@@ -474,11 +585,23 @@
       try {
         const created = await window.PixelCustomLevel.create(file, form.elements.difficulty.valueAsNumber);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
-        if (customLevel) URL.revokeObjectURL(customLevel.original);
-        created.original = URL.createObjectURL(file);
-        customLevel = created;
-        customBest = 0;
-        start(-1);
+        const entry = {
+          id: crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
+          createdAt: Date.now(),
+          name: form.elements.stageName.value.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('customLevel'),
+          level: created, original: file, stars: 0,
+        };
+        try {
+          await customStore.add(entry);
+        } catch {
+          status.textContent = t('saveCustomError');
+          submit.disabled = false;
+          return;
+        }
+        customLevels.set(entry.id, entry);
+        if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
+        Object.assign(myLibraryState, { query: '', category: '', difficulty: '', order: 'numberDown', page: 0 });
+        navigate('my-levels');
       } catch {
         status.textContent = t('customImageError');
         submit.disabled = false;
@@ -488,7 +611,7 @@
 
   let libraryResize = null;
   window.addEventListener('resize', () => {
-    if (screen === 'levels') libraryResize?.();
+    if (isLibrary()) libraryResize?.();
   });
 
   function navigate(target) {
@@ -506,8 +629,9 @@
     window.scrollTo(0, 0);
   }
 
-  function start(index, gallery = screen === 'levels' || Boolean(current?.gallery)) {
-    if (index === -1 ? !customLevel || !gallery :
+  function start(index, gallery = isLibrary() || Boolean(current?.gallery), customId = current?.entry?.id) {
+    const entry = index === -1 ? customLevels.get(customId) : null;
+    if (index === -1 ? !entry :
         !Number.isInteger(index) || index < 0 || index >= levels.length || (!gallery && !canPlay(index))) return;
     closeDialog();
     audio.setPlaying(true);
@@ -518,12 +642,23 @@
     document.documentElement.classList.remove('reference-home');
     if (index >= 0 && !gallery) islandPage = Math.floor(index / 10);
     header();
-    current = new Game(index, gallery);
+    current = new Game(index, gallery, entry);
     current.mount();
     window.scrollTo(0, 0);
   }
 
   app.addEventListener('click', event => {
+    const placement = event.target.closest('[data-place-id]');
+    if (placement) {
+      const entry = customLevels.get(placement.dataset.placeId);
+      if (entry) openRoundPlacement(entry);
+      return;
+    }
+    const custom = event.target.closest('[data-custom-id]');
+    if (custom) {
+      start(-1, !custom.hasAttribute('data-map-round'), custom.dataset.customId);
+      return;
+    }
     const button = event.target.closest('[data-level]');
     if (button) start(Number(button.dataset.level));
   });
@@ -586,6 +721,8 @@
     showDialog('settings', '<h2>' + t('settings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
+      '<label class="settings-shape"><span>' + t('shape') + '</span><select data-setting="shape">' +
+      settingOptions('shape', shapes) + '</select></label>' +
       '<div class="home-settings-form">' + toggles.map(([key, label]) =>
         '<label class="home-settings-row"><span>' + t(label) + '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' +
         key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
@@ -604,6 +741,7 @@
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
       saveLocal(themeKey, settings.theme);
+      saveLocal(shapeKey, settings.shape);
       audio.configure(settings);
       header();
       if (current) {
@@ -653,7 +791,6 @@
     showDialog('advanced-settings', '<h2>' + t('advancedSettings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') +
       '"></button><div class="advanced-options">' +
-      options('shape', ['auto', ...shapes]) +
       options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) +
       (screen === 'home' ? '<div class="map-art-inputs">' + [['backdrop', 'mapArtwork'], ['sheet', 'roundArtwork']]
         .map(([key, label]) => '<label>' + t(label) + '<input type="file" accept="image/png,image/jpeg,image/webp" data-map-art="' +
@@ -690,6 +827,7 @@
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
     if (key === 'theme') saveLocal(themeKey, settings.theme);
+    if (key === 'shape') saveLocal(shapeKey, settings.shape);
     if (key === 'vibration') return;
     if (key === 'sound' || key === 'music') {
       audio.configure({ [key]: settings[key] });
@@ -728,7 +866,7 @@
         event.target.matches?.('input, select, textarea')) return;
     if (screen === 'home' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
       event.preventDefault();
-      moveIsland(islandPage + (event.key === 'ArrowRight' ? 1 : -1));
+      moveIsland(mapPage() + (event.key === 'ArrowRight' ? 1 : -1));
     }
     if (!current) return;
     if (event.key === 'Escape' || event.key.toLowerCase() === 'p') {
@@ -742,11 +880,12 @@
   });
 
   class Game {
-    constructor(index, gallery) {
+    constructor(index, gallery, entry) {
       this.index = index;
       this.gallery = gallery;
-      this.custom = index === -1;
-      this.level = this.custom ? customLevel : levels[index];
+      this.entry = entry;
+      this.custom = Boolean(entry);
+      this.level = entry?.level || levels[index];
       this.strict = Boolean(this.level.strict);
       this.board = boardFor(this.level);
       this.total = this.board.left;
@@ -768,7 +907,7 @@
     }
 
     get shape() {
-      return settings.shape === 'auto' ? (this.custom || this.index < 4 ? 'square' : defaultShape[this.index % shapes.length]) : settings.shape;
+      return settings.shape;
     }
 
     get speed() { return settings.speed === 'fast' ? .42 : 1; }
@@ -818,7 +957,7 @@
     }
 
     relabel() {
-      html('stage-title', levelName(this.index));
+      document.getElementById('stage-title').textContent = this.entry?.name || levelName(this.index);
       html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
       html('aid-heading', t(this.strict ? 'strict' : 'helpers'));
       html('move-label', t('moves'));
@@ -874,6 +1013,7 @@
     }
 
     destroy() {
+      if (this.originalURL) URL.revokeObjectURL(this.originalURL);
       cancelAnimationFrame(this.animation);
       this.observer?.disconnect();
       this.renderer?.clear();
@@ -1207,8 +1347,12 @@
       this.finished = true;
       const used = Object.entries(this.aids).reduce((total, [aid, remaining]) => total + aidLimits[aid] - remaining, 0);
       const stars = Math.max(1, 3 - used);
-      if (this.custom) customBest = Math.max(customBest, stars);
-      else if (stars > (ratings.get(this.index) || 0)) {
+      if (this.custom) {
+        if (stars > this.entry.stars) {
+          this.entry.stars = stars;
+          void customStore.rate(this.entry.id, stars).catch(() => {});
+        }
+      } else if (stars > (ratings.get(this.index) || 0)) {
         ratings.set(this.index, stars);
         saveLocal(ratingsKey, JSON.stringify(Object.fromEntries(ratings)));
       }
@@ -1223,22 +1367,31 @@
         Array.from({ length: 26 }, (_, index) => '<i style="left:' + Math.random() * 100 +
           '%;--confetti:' + ['#dafa76', '#ff8bb3', '#b59aff', '#7ce5e5'][index % 4] +
           ';--delay:' + Math.random() * .7 + 's;--drift:' + (Math.random() - .5) * 130 + 'px"></i>').join('') + '</div>' : '';
+      const nextCustom = this.custom && !this.gallery && this.entry.slot !== undefined
+        ? [...assignedRounds().values()].filter(entry => entry.slot > this.entry.slot).sort((a, b) => a.slot - b.slot)[0]
+        : null;
       const hasNext = !this.custom && this.index + 1 < levels.length;
       showDialog('win', '<div class="outcome-dialog outcome-win">' + confetti +
         '<h2 class="visually-hidden">' + t('won') + '</h2>' +
         '<p class="visually-hidden">' + levelName(this.index) + ' · ' + t('moves') + ' ' + this.moves + '</p>' +
         starRating(stars, 'outcome-stars') + hotspot('quit', 'home') +
-        hotspot('next', this.custom ? 'levels' : hasNext ? 'next' : 'home') + '</div>' +
+        hotspot('next', hasNext || nextCustom ? 'next' : this.custom ? 'myLevels' : 'home') + '</div>' +
         '<figure class="win-preview"><a target="_blank" rel="noopener"><img id="win-image" alt="' + t('originalImage') +
         '"></a><figcaption>' + t('originalImage') + '</figcaption></figure>');
       const preview = document.getElementById('win-image');
-      const original = this.custom ? this.level.original : 'assets/' + this.level.source + '/' + this.level.code + '.png';
+      const original = this.custom ? (this.originalURL ??= URL.createObjectURL(this.entry.original)) : 'assets/' + this.level.source + '/' + this.level.code + '.png';
       preview.onerror = () => {
         preview.onerror = null;
         preview.src = preview.parentElement.href = image(this.level);
       };
       preview.src = preview.parentElement.href = original;
-      click('next', () => hasNext ? start(this.index + 1) : navigate(this.custom ? 'levels' : 'home'));
+      click('next', () => {
+        if (nextCustom) {
+          customIslandPage = Math.floor(nextCustom.slot / 10);
+          start(-1, false, nextCustom.id);
+        } else if (hasNext) start(this.index + 1);
+        else navigate(this.custom ? 'my-levels' : 'home');
+      });
       click('quit', () => navigate('home'));
     }
 
@@ -1261,7 +1414,7 @@
     }
   }
 
-  Promise.all(Object.entries(bundledMapArt).map(async ([key, source]) => {
+  const loadMapArt = Promise.all(Object.entries(bundledMapArt).map(async ([key, source]) => {
     const image = new Image();
     image.src = source;
     try {
@@ -1270,7 +1423,11 @@
     } catch {
       // The original artwork is optional when running from the project ZIP.
     }
-  })).then(() => {
-    navigate('home');
-  });
+  }));
+  const loadCustom = customStore.all().then(entries => {
+    for (const entry of entries) customLevels.set(entry.id, entry);
+    const placed = assignedRounds();
+    if (placed.size) customIslandPage = Math.floor(Math.min(...placed.keys()) / 10);
+  }).catch(() => {});
+  Promise.all([loadMapArt, loadCustom]).then(() => navigate('home'));
 })();
