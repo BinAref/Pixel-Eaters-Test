@@ -663,5 +663,3 @@ dialog[data-kind=win][open] {
   border: 1px solid #a7c7ec; border-radius: 7px;
   color: #fff; background: #101c42e8; font: 800 20px/1 system-ui,sans-serif;
 }
-.zoomed #board { touch-action: none; cursor: grab; }
-.zoomed #board:active { cursor: grabbing; }

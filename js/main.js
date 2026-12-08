@@ -70,7 +70,6 @@
     personalMapTab: ['خريطتي', 'My map'],
     zoomIn: ['تكبير اللوحة', 'Zoom in'],
     zoomOut: ['تصغير اللوحة', 'Zoom out'],
-    zoomHint: ['اسحب للتنقل', 'Drag to move'],
     useOriginalMap: ['عرض الخريطة الأصلية', 'Show original map'],
     assignedOnly: ['على خريطتي', 'On my map'],
     unassigned: ['غير معيّنة', 'Unassigned'],
@@ -1013,41 +1012,13 @@
     }
 
     mountZoom() {
-      const canvas = this.renderer.canvas;
-      const board = canvas.parentElement;
-      let drag = null;
-      const pan = (x, y) => {
-        this.renderer.panBoard(x, y);
-        this.dirty = true;
-      };
       const changeZoom = step => {
         this.renderer.changeZoom(step);
-        const zoomed = this.renderer.canPan;
-        board.classList.toggle('zoomed', zoomed);
-        canvas.tabIndex = zoomed ? 0 : -1;
         this.relabelZoom();
         this.dirty = true;
       };
       click('board-zoom-in', () => changeZoom(1));
       click('board-zoom-out', () => changeZoom(-1));
-      canvas.onpointerdown = event => {
-        if (!this.renderer.canPan || !event.isPrimary || event.button !== 0) return;
-        canvas.setPointerCapture(event.pointerId);
-        drag = [event.clientX, event.clientY];
-      };
-      canvas.onpointermove = event => {
-        if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
-        pan(event.clientX - drag[0], event.clientY - drag[1]);
-        drag = [event.clientX, event.clientY];
-      };
-      canvas.onlostpointercapture = () => { drag = null; };
-      canvas.onkeydown = event => {
-        const directions = { ArrowLeft: [28, 0], ArrowRight: [-28, 0], ArrowUp: [0, 28], ArrowDown: [0, -28] };
-        const delta = directions[event.key];
-        if (!delta || !this.renderer.canPan) return;
-        event.preventDefault();
-        pan(...delta);
-      };
     }
 
     relabelZoom() {
@@ -1056,7 +1027,7 @@
       zoomIn.ariaLabel = t('zoomIn');
       zoomOut.ariaLabel = t('zoomOut');
       zoomIn.title = t('zoomIn');
-      zoomOut.title = this.renderer.canPan ? t('zoomOut') + ' · ' + t('zoomHint') : t('zoomOut');
+      zoomOut.title = t('zoomOut');
       zoomIn.disabled = !this.renderer.canZoomIn;
       zoomOut.disabled = !this.renderer.canZoomOut;
     }

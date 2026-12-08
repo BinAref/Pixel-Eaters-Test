@@ -103,38 +103,40 @@
     return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
   }
 
-  function drawBarrier(ctx, board, view, bounds, custom) {
+  function drawBarrier(ctx, board, view, bounds) {
     const { dx, dy, size, frameLeft, frameRight, frameTop: upper, frameBottom: lower, stroke } = view;
     const { left, right, top, bottom, cells } = bounds;
     const frame = stroke;
     const dark = document.documentElement.dataset.theme === 'dark';
-    ctx.fillStyle = dark ? '#11182c' : '#101b33';
+    ctx.fillStyle = dark ? '#3d536bb8' : '#355473a3';
     ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
+
+    const wall = new Path2D();
+    for (let row = top; row <= bottom; row++) {
+      const start = row * board.width;
+      let col = left;
+      while (col <= right) {
+        if (!board.walls[start + col] || cells[start + col]) {
+          col++;
+          continue;
+        }
+        const first = col++;
+        while (col <= right && board.walls[start + col] && !cells[start + col]) col++;
+        wall.rect(dx + first * size, dy + row * size, (col - first) * size + .22, size + .22);
+      }
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.clip();
-    for (let row = top; row <= bottom; row++) {
-      const start = row * board.width;
-      const y = dy + row * size;
-      if (y + size < upper || y > lower) continue;
-      for (let col = left; col <= right; col++) {
-        const index = start + col;
-        const x = dx + col * size;
-        if (cells[index] || x + size < frameLeft || x > frameRight) continue;
-        if (!board.walls[index] && custom && col > left && col < right && row > top && row < bottom) {
-          ctx.fillStyle = dark ? '#172139' : '#172641';
-          ctx.fillRect(x, y, size + .15, size + .15);
-        }
-        if (size >= 8) {
-          ctx.strokeStyle = '#7099de25';
-          ctx.lineWidth = .55;
-          ctx.strokeRect(x, y, size, size);
-        }
-      }
-    }
+    const stone = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
+    stone.addColorStop(0, dark ? '#8a9b91a6' : '#889e95a6');
+    stone.addColorStop(1, dark ? '#566d6bb3' : '#5e7773b3');
+    ctx.fillStyle = stone;
+    ctx.fill(wall);
     ctx.restore();
-    // The bottom row of walls records the original openings even after pixels are eaten.
+
+    // Keep an opening at every original bottom-row artwork cell.
     ctx.beginPath();
     ctx.moveTo(frameLeft + frame, lower);
     ctx.lineTo(frameLeft, lower - frame);
@@ -159,18 +161,19 @@
       ctx.moveTo(segmentStart, lower);
       ctx.lineTo(frameRight - frame, lower);
     }
-    for (const [weight, color] of [[2.5, '#0b1332'], [1.5, '#8497af'], [.58, '#e8f4fc']]) {
+    const trim = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
+    trim.addColorStop(0, '#a0bd59');
+    trim.addColorStop(.24, '#d7a262');
+    trim.addColorStop(1, '#d18b4e');
+    ctx.lineJoin = 'round';
+    for (const [weight, color] of [[2.55, '#372820'], [1.7, '#835539'], [.63, trim]]) {
       ctx.lineWidth = frame * weight;
       ctx.strokeStyle = color;
       ctx.stroke();
     }
   }
 
-  const zoomLevels = [
-    { scale: .82, frame: .82 },
-    { scale: 1, frame: .95 },
-    { scale: 1.75, frame: 1 },
-  ];
+  const zoomLevels = [.76, .9, 1];
 
   class Renderer {
     constructor(stage) {
@@ -180,22 +183,13 @@
       this.particles = [];
       this.travelers = [];
       this.zoomIndex = 1;
-      this.panX = 0;
-      this.panY = 0;
     }
 
-    get canPan() { return this.zoomIndex > 1; }
     get canZoomIn() { return this.zoomIndex < zoomLevels.length - 1; }
     get canZoomOut() { return this.zoomIndex > 0; }
 
     changeZoom(step) {
       this.zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, this.zoomIndex + step));
-      this.panX = this.panY = 0;
-    }
-
-    panBoard(dx, dy) {
-      this.panX += dx;
-      this.panY += dy;
     }
 
     board(level, board, shape) {
@@ -210,26 +204,18 @@
       const zoom = zoomLevels[this.zoomIndex];
       const availableWidth = width - 2 * inset;
       const availableHeight = height - 2 * inset;
-      const frameWidth = availableWidth * zoom.frame;
-      const frameHeight = availableHeight * zoom.frame;
+      const frameWidth = availableWidth * zoom;
+      const frameHeight = availableHeight * zoom;
       const frameLeft = (width - frameWidth) / 2;
       const frameTop = (height - frameHeight) / 2;
       const frameRight = frameLeft + frameWidth;
       const frameBottom = frameTop + frameHeight;
       const columns = right - left + 1;
       const rows = bottom - top + 1;
-      const fit = zoomLevels[1].frame;
-      const base = Math.min((availableWidth * fit - 2) / columns, (availableHeight * fit - 2) / rows);
-      const size = base * zoom.scale;
-      const maxPanX = Math.max(0, (columns * size - frameWidth) / 2);
-      const maxPanY = Math.max(0, (rows * size - frameHeight) / 2);
-      this.panX = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
-      this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
-      const dx = (width - size * (left + right + 1)) / 2 + this.panX;
-      const dy = this.canPan && maxPanY
-        ? (height - size * (top + bottom + 1)) / 2 + this.panY
-        : frameBottom - 1 - (bottom + 1) * size;
-      const stroke = Math.min(4, inset * .73) * zoom.frame;
+      const size = Math.min((frameWidth - 2) / columns, (frameHeight - 2) / rows);
+      const dx = (width - size * (left + right + 1)) / 2;
+      const dy = frameBottom - 1 - (bottom + 1) * size;
+      const stroke = Math.min(4, inset * .73) * zoom;
       const view = { width, height, dx, dy, size, inset, frameLeft, frameRight, frameTop, frameBottom, stroke };
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const spriteKey = [size, shape, ratio].join(':');
@@ -247,7 +233,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, view, this.bounds, custom);
+        drawBarrier(terrainCtx, board, view, this.bounds);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
