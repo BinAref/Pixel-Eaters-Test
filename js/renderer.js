@@ -43,12 +43,14 @@
   }
 
   function pixelColors(color) {
-    if (color.toLowerCase() === '#000000') {
-      return { fill: '#000000', light: '#292b34', shade: '#000000', halo: '#57658166' };
-    }
     const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
     const average = rgb.reduce((sum, channel) => sum + channel, 0) / 3;
-    const base = rgb.map(channel => Math.max(0, Math.min(255, average + (channel - average) * 1.24 + 7)));
+    const neutral = Math.max(...rgb) - Math.min(...rgb) <= 24;
+    const edge = neutral ? (average < 112 ? '#a9bad1' : '#15253c') : null;
+    if (average === 0) {
+      return { fill: color, light: '#343a48', shade: color, halo: '#7387aa66', edge };
+    }
+    const base = neutral ? rgb : rgb.map(channel => Math.max(0, Math.min(255, average + (channel - average) * 1.24 + 7)));
     const light = base.map(channel => channel + (255 - channel) * .39);
     const shade = base.map(channel => channel * .69);
     const glow = base.map(channel => channel + (255 - channel) * .19);
@@ -57,6 +59,7 @@
       light: 'rgb(' + light.join(',') + ')',
       shade: 'rgb(' + shade.join(',') + ')',
       halo: 'rgba(' + glow.join(',') + ',.44)',
+      edge,
     };
   }
 
@@ -79,7 +82,7 @@
     ctx.fillStyle = gradient;
     ctx.fill(path);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255,255,255,.27)';
+    ctx.strokeStyle = color.edge || 'rgba(255,255,255,.27)';
     ctx.lineWidth = Math.min(.75, size * .105);
     ctx.stroke(path);
     return { canvas, extent: canvas.width / ratio };
@@ -103,12 +106,12 @@
     return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
   }
 
-  function drawBarrier(ctx, board, view, bounds) {
+  function drawBarrier(ctx, board, view, bounds, brightness) {
     const { dx, dy, size, frameLeft, frameRight, frameTop: upper, frameBottom: lower, stroke } = view;
     const { left, right, top, bottom, cells } = bounds;
     const frame = stroke;
-    const dark = document.documentElement.dataset.theme === 'dark';
-    ctx.fillStyle = dark ? '#3d536bb8' : '#355473a3';
+    const dim = 1 - brightness / 100;
+    ctx.fillStyle = 'rgba(' + [25 - 8 * dim, 43 - 15 * dim, 64 - 17 * dim, .82 + .065 * dim].join(',') + ')';
     ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
 
     const wall = new Path2D();
@@ -130,8 +133,8 @@
     ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.clip();
     const stone = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    stone.addColorStop(0, dark ? '#8a9b91a6' : '#889e95a6');
-    stone.addColorStop(1, dark ? '#566d6bb3' : '#5e7773b3');
+    stone.addColorStop(0, 'rgba(94,132,132,' + (.64 - .12 * dim) + ')');
+    stone.addColorStop(1, 'rgba(55,93,104,' + (.68 - .12 * dim) + ')');
     ctx.fillStyle = stone;
     ctx.fill(wall);
     ctx.restore();
@@ -173,6 +176,33 @@
     }
   }
 
+  // Keep the fill color of a grayscale image and add contrast only on exposed edges.
+  function outlineNeutral(ctx, board, index, left, top, right, bottom, size, edge) {
+    const { width, cells } = board;
+    const col = index % width;
+    const half = Math.min(.95, size * .2) / 2;
+    ctx.beginPath();
+    if (!cells[index - width]) {
+      ctx.moveTo(left, top + half);
+      ctx.lineTo(right, top + half);
+    }
+    if (col === width - 1 || !cells[index + 1]) {
+      ctx.moveTo(right - half, top);
+      ctx.lineTo(right - half, bottom);
+    }
+    if (!cells[index + width]) {
+      ctx.moveTo(left, bottom - half);
+      ctx.lineTo(right, bottom - half);
+    }
+    if (!col || !cells[index - 1]) {
+      ctx.moveTo(left + half, top);
+      ctx.lineTo(left + half, bottom);
+    }
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = half * 2;
+    ctx.stroke();
+  }
+
   const zoomLevels = [.76, .9, 1];
 
   class Renderer {
@@ -192,7 +222,7 @@
       this.zoomIndex = Math.max(0, Math.min(zoomLevels.length - 1, this.zoomIndex + step));
     }
 
-    board(level, board, shape) {
+    board(level, board, shape, brightness) {
       const { ctx, width, height } = align(this.canvas);
       if (this.boundsLevel !== level) {
         this.boundsLevel = level;
@@ -226,19 +256,19 @@
         this.sprites = level.colors.map(color => pixelSprite(size, shape, this.swatches.get(color), ratio));
       }
       if (this.terrainLevel !== level || this.terrainSize !== size ||
-          this.terrainTheme !== document.documentElement.dataset.theme || this.terrainX !== dx || this.terrainY !== dy ||
+          this.terrainBrightness !== brightness || this.terrainX !== dx || this.terrainY !== dy ||
           this.terrain.width !== this.canvas.width || this.terrain.height !== this.canvas.height) {
         this.terrain ??= document.createElement('canvas');
         this.terrain.width = this.canvas.width;
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, view, this.bounds);
+        drawBarrier(terrainCtx, board, view, this.bounds, brightness);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
         this.terrainY = dy;
-        this.terrainTheme = document.documentElement.dataset.theme;
+        this.terrainBrightness = brightness;
       }
       ctx.save();
       ctx.resetTransform();
@@ -261,12 +291,15 @@
           const top = Math.round((y - size / 2) * ratio) / ratio;
           const right = Math.round((x + size / 2) * ratio) / ratio;
           const bottom = Math.round((y + size / 2) * ratio) / ratio;
-          ctx.fillStyle = level.colors[color - 1];
+          const ink = level.colors[color - 1];
+          const { edge } = this.swatches.get(ink);
+          ctx.fillStyle = ink;
           if (shape === 'round' && size >= 4) {
             ctx.beginPath();
             ctx.roundRect(left, top, right - left, bottom - top, Math.min(1, size * .11));
             ctx.fill();
           } else ctx.fillRect(left, top, right - left, bottom - top);
+          if (edge) outlineNeutral(ctx, board, index, left, top, right, bottom, size, edge);
         } else {
           const { canvas, extent } = this.sprites[color - 1];
           ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);
@@ -281,19 +314,40 @@
       return [box.left - area.left + box.width * x, box.top - area.top + box.height * y];
     }
 
-    bite(index, width, color, mouth, shape, duration, onImpact) {
+    bite(path, width, color, mouth, shape, speed, minDuration, onImpact) {
+      if (!path.length) {
+        onImpact();
+        return 0;
+      }
       const { size, dx, dy, frameLeft, frameRight, frameTop, frameBottom } = this.layout;
-      const [x, y] = this.point(this.canvas, 0, 0);
-      const tileX = dx + (index % width + .5) * size;
-      const tileY = dy + (Math.floor(index / width) + .5) * size;
-      const from = [x + Math.max(frameLeft, Math.min(frameRight, tileX)),
-        y + Math.max(frameTop, Math.min(frameBottom, tileY))];
+      const [boardX, boardY] = this.point(this.canvas, 0, 0);
+      const track = [];
+      let distance = 0;
+      const append = (x, y) => {
+        const last = track.at(-1);
+        const step = last ? Math.hypot(x - last.x, y - last.y) : 0;
+        if (last && !step) return;
+        distance += step;
+        track.push({ x, y, distance });
+      };
+      for (const index of path) {
+        const tileX = dx + (index % width + .5) * size;
+        const tileY = dy + (Math.floor(index / width) + .5) * size;
+        append(boardX + Math.max(frameLeft, Math.min(frameRight, tileX)),
+          boardY + Math.max(frameTop, Math.min(frameBottom, tileY)));
+        if (tileY >= frameBottom) break;
+      }
+      const to = this.point(mouth);
+      append(...to);
+      const from = [track[0].x, track[0].y];
+      const duration = Math.max(minDuration, Math.max(285, Math.min(640, 165 + distance * .95)) * speed);
       const start = performance.now();
       const light = this.swatches.get(color);
-      this.particles.push({ from, to: this.point(mouth), size, shape, color: light.fill, light,
+      this.particles.push({ from, to, track, distance, size, shape, color: light.fill, light,
         start, duration, kind: 'bite', onImpact });
       this.particles.push({ from, kind: 'ring', color: light.light, start, duration: duration * .65,
         size: Math.max(4, size * .48) });
+      return duration;
     }
 
     burst(element, color, count = 16) {
@@ -360,7 +414,7 @@
         const dx = to[0] - from[0];
         const dy = to[1] - from[1];
         if (kind === 'bite') {
-          this.flight(ctx, particle, t, dx, dy);
+          this.flight(ctx, particle, t);
         } else {
           const travel = 1 - (1 - t) ** 3;
           const x = from[0] + dx * travel;
@@ -422,27 +476,36 @@
       ctx.globalAlpha = 1;
     }
 
-    flight(ctx, particle, t, dx, dy) {
-      const { from, size, shape, light } = particle;
-      const travel = t * t * (.54 + .46 * t);
-      const arc = Math.min(33, Math.hypot(dx, dy) * .20);
-      const point = u => [from[0] + dx * u, from[1] + dy * u - Math.sin(Math.PI * u) * arc];
+    flight(ctx, particle, t) {
+      const { track, distance, size, shape, light } = particle;
+      const travel = distance * t;
+      const tailStart = Math.max(0, travel - Math.max(18, size * 4));
+      const point = length => {
+        const end = track.findIndex(item => item.distance >= length);
+        const next = track[Math.max(0, end)];
+        if (end <= 0) return [next.x, next.y];
+        const last = track[end - 1];
+        const portion = (length - last.distance) / (next.distance - last.distance);
+        return [last.x + (next.x - last.x) * portion, last.y + (next.y - last.y) * portion];
+      };
       const [x, y] = point(travel);
       ctx.save();
-      const tailStart = Math.max(0, travel - .23);
       const [tailX, tailY] = point(tailStart);
-      if (travel > .02) {
+      if (travel > 1) {
         const glow = ctx.createLinearGradient(tailX, tailY, x, y);
         glow.addColorStop(0, 'transparent');
-        glow.addColorStop(1, light.fill);
+        glow.addColorStop(1, light.light);
         ctx.beginPath();
         ctx.moveTo(tailX, tailY);
-        for (let step = 1; step <= 7; step++) {
-          ctx.lineTo(...point(tailStart + (travel - tailStart) * step / 7));
+        for (const corner of track) {
+          if (corner.distance >= travel) break;
+          if (corner.distance > tailStart) ctx.lineTo(corner.x, corner.y);
         }
+        ctx.lineTo(x, y);
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.strokeStyle = glow;
-        ctx.shadowColor = light.fill;
+        ctx.shadowColor = light.halo;
         ctx.shadowBlur = Math.min(13, Math.max(5, size));
         ctx.lineWidth = Math.max(3, size * .5);
         ctx.globalAlpha = .52;

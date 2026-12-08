@@ -61,6 +61,27 @@
       return index;
     }
 
+    pathToBottom(index) {
+      if (!this.open[index] || this.walls[index] || this.cells[index]) return [];
+      const bottom = this.cells.length - this.width;
+      const previous = new Int32Array(this.cells.length).fill(-1);
+      previous[index] = index;
+      const pending = [index];
+      for (const cell of pending) {
+        if (cell >= bottom) {
+          const path = [cell];
+          while (path.at(-1) !== index) path.push(previous[path.at(-1)]);
+          return path.reverse();
+        }
+        for (const next of this.neighbors(cell)) {
+          if (previous[next] !== -1 || !this.open[next] || this.walls[next] || this.cells[next]) continue;
+          previous[next] = cell;
+          pending.push(next);
+        }
+      }
+      return [];
+    }
+
     clone() {
       const copy = Object.create(Board.prototype);
       Object.assign(copy, this, {

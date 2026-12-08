@@ -427,7 +427,8 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   position: relative; container-type: inline-size;
   width: min(100%, 100dvh * 941 / 1672); min-height: 0; aspect-ratio: 941 / 1672;
   margin: 0; padding: 0;
-  background: #104daa url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
+  background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))) center / 100% 100% no-repeat,
+    #104daa url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
 }
 .sky-play .play-head {
   direction: ltr; position: absolute; z-index: 5; inset: 1.35% 2.3% auto; display: grid; align-items: center;
@@ -570,15 +571,15 @@ dialog[data-kind=win], dialog[data-kind=loss] {
 .sky-play .aid-panel .aid-count { color: #fff3c7; text-shadow: 0 1px 2px #220844; }
 
 .home-settings-selects {
-  --select-bg: #fff3da; --select-ink: #412019; --select-border: #b68758;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3%;
+  --select-bg: var(--cream); --select-ink: var(--text); --select-border: var(--border);
+  display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1.15fr) minmax(0,1fr); gap: 3%;
   padding: 0 18% 0 3%; align-items: center;
 }
 .home-settings-selects label {
   position: relative; display: grid; gap: .45cqw; min-width: 0;
   color: #381d13; font-size: 2.85cqw;
 }
-.home-settings-selects label::after {
+.home-settings-selects label:has(select)::after {
   content: ''; pointer-events: none; position: absolute;
   inset-inline-end: 1cqw; bottom: 2.35cqw;
   width: .9cqw; height: .9cqw; border: solid var(--select-ink);
@@ -591,17 +592,26 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   color: var(--select-ink); font: inherit; text-overflow: ellipsis;
 }
 .home-settings-selects select:focus-visible { outline: 2px solid #977af2; outline-offset: 1px; }
-[data-theme=dark] .home-settings-selects {
-  --select-bg: #25203b; --select-ink: #fff3de; --select-border: #7866a5; color-scheme: dark;
+.brightness-setting input {
+  appearance: none; width: 100%; min-width: 0; height: 5.2cqw; margin: 0;
+  padding: 0; border-radius: 2cqw; border: .35cqw solid #765742;
+  background: linear-gradient(90deg,#2c254c,#ffd363);
 }
-[data-theme=dark] .reference-backdrop { filter: brightness(.58) saturate(.88); }
-[data-theme=dark] .play-screen.sky-play {
-  background-image: linear-gradient(#0b102b70, #080c24a3), url('../assets/interface/playfield-original.png');
+.brightness-setting input::-webkit-slider-thumb {
+  appearance: none; width: 3.8cqw; height: 3.8cqw; border-radius: 50%;
+  background: #fff3d4; border: .45cqw solid #4f3443;
 }
-[data-theme=dark] .sky-play .game { background: none; }
-[data-theme=dark] .sky-play .play-side .mission { background: #191c3b; color: #fff3da; border-color: #676697; }
-[data-theme=dark] .sky-play #back, [data-theme=dark] .sky-play #stage-title { background: linear-gradient(#393360,#1b1b38); }
-[data-theme=dark] .advanced-options { background: #262041; color: #fff1de; }
+.brightness-setting input::-moz-range-thumb {
+  width: 3cqw; height: 3cqw; border-radius: 50%;
+  background: #fff3d4; border: .45cqw solid #4f3443;
+}
+.sky-play .play-side .mission, .advanced-options {
+  background: color-mix(in srgb,#ffcb79 var(--brightness),#151021); color: var(--text);
+}
+.sky-play #back, .sky-play #stage-title {
+  background: linear-gradient(color-mix(in srgb,#995a34 var(--brightness),#26213f),
+    color-mix(in srgb,#49251c var(--brightness),#121020));
+}
 
 .sky-play .aid-panel .aid:disabled { opacity: 1; }
 .sky-play .aid-panel .aid:disabled .game-component { opacity: .46; }

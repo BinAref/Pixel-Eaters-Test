@@ -6,17 +6,21 @@
   const dialog = document.querySelector('#dialog');
   const shapes = ['round', 'square', 'circle', 'star', 'jewel', 'hex'];
   const defaultSettings = {
-    language: 'ar', theme: 'light', sound: true, music: false, volume: 65, vibration: false,
+    language: 'ar', brightness: 100, sound: true, music: false, volume: 65, vibration: false,
     shape: 'round', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const settings = { ...defaultSettings };
-  const themeKey = 'pixel-eaters-theme';
+  const brightnessKey = 'pixel-eaters-brightness';
   const shapeKey = 'pixel-eaters-shape';
   const mapKey = 'pixel-eaters-map';
+  const ratingsKey = 'pixel-eaters-ratings';
   let customMap = false;
   const ratings = new Map();
   try {
-    if (localStorage.getItem(themeKey) === 'dark') settings.theme = 'dark';
+    const savedBrightness = localStorage.getItem(brightnessKey);
+    if (savedBrightness !== null && /^\d{1,3}$/.test(savedBrightness)) {
+      settings.brightness = Math.min(100, Number(savedBrightness));
+    } else if (localStorage.getItem('pixel-eaters-theme') === 'dark') settings.brightness = 0;
     const savedShape = localStorage.getItem(shapeKey);
     if (shapes.includes(savedShape)) settings.shape = savedShape;
     customMap = localStorage.getItem(mapKey) === 'custom';
@@ -65,7 +69,9 @@
     stageName: ['اسم المرحلة', 'Stage name'],
     useCustomMap: ['عرض خريطتي في الرئيسية', 'Show my map on home'],
     returnToMainMap: ['رجوع', 'Back'],
-    myGallery: ['معرض مراحلي', 'My stage gallery'],
+    islandTab: ['الجزيرة', 'Island'],
+    galleryTab: ['المعرض', 'Gallery'],
+    createRound: ['إنشاء جولة', 'Create round'],
     pixelShapeShort: ['الشكل', 'Shape'],
     personalMapTab: ['خريطتي', 'My map'],
     zoomIn: ['تكبير اللوحة', 'Zoom in'],
@@ -82,7 +88,6 @@
     saveCustomError: ['تعذّر الحفظ على هذا الجهاز.', 'Could not save on this device.'],
     searchCustom: ['ابحث بالاسم أو الرقم', 'Search by name or number'],
     noCustom: ['أنشئ مرحلة من صورة لتظهر هنا.', 'Create a stage from an image to see it here.'],
-    noMapRounds: ['عيّن جولة من «مراحلي» لتظهر على الخريطة.', 'Assign a round in My levels to place it on your map.'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
     originalImage: ['الصورة الأصلية', 'Original image'],
@@ -138,7 +143,7 @@
     won: ['أكلت كل البكسلات!', 'Every pixel eaten!'], lost: ['علقت الوحوش!', 'The monsters are stuck!'],
     retry: ['أعد المحاولة', 'Try again'], replay: ['أعد اللعب', 'Play again'],
     next: ['المرحلة التالية', 'Next level'],
-    theme: ['المظهر', 'Theme'], dark: ['داكن', 'Dark'], light: ['فاتح', 'Light'], lang: ['اللغة', 'Language'],
+    brightness: ['الإضاءة', 'Brightness'], lang: ['اللغة', 'Language'],
     ar: ['العربية', 'العربية'], en: ['English', 'English'], sound: ['الأصوات', 'Sounds'],
     shape: ['شكل البكسلات', 'Pixel shape'], square: ['مربع', 'Square'],
     circle: ['دائرة', 'Circle'], round: ['مربع مستدير', 'Rounded square'], star: ['نجمة', 'Star'],
@@ -156,6 +161,7 @@
     restart: '<path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/>',
     play: '<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    add: '<path d="M12 5v14M5 12h14"/>',
     back: '<path d="m12 5-7 7 7 7M5 12h14"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
     slot: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8m-4-4v8"/>',
@@ -183,6 +189,7 @@
   let screen = 'home';
   const customLevels = new Map();
   let customIslandPage = 0;
+  let myTab = 'island';
   const myLibraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
   let current = null;
   let modal = '';
@@ -194,10 +201,14 @@
     sheet: 'assets/interface/home-components.png',
   };
   const islandCount = Math.ceil(levels.length / 10);
+  const lastPersonalPage = Math.floor(Number.MAX_SAFE_INTEGER / 10) - 1;
   const assignedRounds = () => new Map([...customLevels.values()].filter(entry => entry.slot !== undefined)
     .map(entry => [entry.slot, entry]));
-  const mapPageCount = () => customMap ? Math.ceil((Math.max(0, ...assignedRounds().keys()) + 1) / 10) : islandCount;
-  const mapPage = () => customMap ? customIslandPage : islandPage;
+  const editingIsland = () => screen === 'my-levels' && myTab === 'island';
+  const personalIsland = () => editingIsland() || customMap;
+  const mapPage = () => personalIsland() ? customIslandPage : islandPage;
+  const mapPageCount = () => personalIsland() ?
+    Math.max(customIslandPage + 1, Math.floor(Math.max(0, ...assignedRounds().keys()) / 10) + 1) : islandCount;
   const isLibrary = () => screen === 'levels' || screen === 'my-levels';
   const escapeHTML = value => String(value).replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -238,11 +249,21 @@
       '<b class="monster-number">' + count + '</b></span>';
   }
 
+  function applyBrightness() {
+    const root = document.documentElement;
+    const dim = 1 - settings.brightness / 100;
+    root.style.setProperty('--brightness', settings.brightness + '%');
+    root.style.setProperty('--scene-shade', dim * .69);
+    root.style.setProperty('--art-brightness', 1 - dim * .65);
+    root.classList.toggle('dim-controls', settings.brightness < 44);
+    if (current) current.dirty = true;
+  }
+
   function header() {
     document.documentElement.dataset.screen = screen;
     document.documentElement.lang = settings.language;
     document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
-    document.documentElement.dataset.theme = settings.theme;
+    applyBrightness();
     document.documentElement.classList.toggle('motion-off', !settings.effects);
     html('brand-mark', brand);
     html('nav-links', (screen === 'levels' ? ['home', 'levels', 'my-levels'] : ['home', 'my-levels']).map(key => '<button data-screen="' + key + '" class="' +
@@ -287,30 +308,48 @@
   const roundSprite = { locked: [767,204,166,147], open: [390,204,174,147], cleared: [201,204,180,147] };
 
   function roundButton(level, index, position, state, entry = null) {
-    const number = customMap ? index % 10 + 1 : index + 1;
-    const name = customMap ? slotLabel(index) + (entry ? ' · ' + entry.name : '') : levelName(index);
+    const personal = personalIsland();
+    const empty = state === 'empty';
+    const number = personal ? index % 10 + 1 : index + 1;
+    const name = personal ? slotLabel(index) + (entry ? ' · ' + entry.name : '') : levelName(index);
     const difficulty = level ? ' · ' + t('difficulty') + ' ' + level.difficulty : '';
-    const label = t(state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
+    const label = t(empty ? 'createRound' : state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
     let sprite = '';
     if (mapArt.sheet) {
-      const [x, y, width, height] = roundSprite[state];
+      const [x, y, width, height] = roundSprite[empty ? 'open' : state];
       sprite = '<i class="round-sprite" style="--sprite-url:url(' + mapArt.sheet + ');--sprite-size:' +
         (1536 / width * 100) + '% ' + (1024 / height * 100) + '%;--sprite-position:' +
         (x / (1536 - width) * 100) + '% ' + (y / (1024 - height) * 100) + '%"></i>';
     }
     return '<button class="map-node ' + state + (state === 'open' ? ' current' : '') + (sprite ? ' uses-sprite' : '') +
-      '"' + (entry ? ' data-custom-id="' + entry.id + '" data-map-round' : customMap ? '' : ' data-level="' + index + '"') +
+      '"' + (entry ? ' data-custom-id="' + entry.id + '" data-map-round' :
+        empty ? ' data-create-round="' + index + '"' : personal ? '' : ' data-level="' + index + '"') +
       ' aria-label="' + escapeHTML(name + difficulty + ' · ' + label) + '"' + (state === 'locked' ? ' disabled' : '') +
       ' style="--x:' + position[0] + '%;--y:' + position[1] + '%">' + sprite + '<span dir="ltr">' + number +
-      '</span>' + (state === 'cleared' ? starRating(entry?.stars || bestStars(index), 'round-symbol') :
+      (empty ? icon('add') : '') + '</span>' + (state === 'cleared' ? starRating(entry?.stars || bestStars(index), 'round-symbol') :
       state === 'locked' && !sprite ? '<i class="round-symbol">' + icon('lock') + '</i>' : '') + '</button>';
+  }
+
+  function mapControl(id, label, symbol) {
+    return '<button id="' + id + '" type="button"' + (symbol === 'back' ? ' class="map-back"' : '') +
+      ' aria-label="' + t(label) + '" title="' + t(label) + '">' +
+      icon(symbol) + '</button>';
+  }
+
+  function myLevelTabs() {
+    return '<nav class="my-level-tabs" aria-label="' + t('myLevels') + '">' +
+      ['island', 'gallery'].map(tab => '<button type="button" data-my-tab="' + tab + '"' +
+        (myTab === tab ? ' aria-current="page"' : '') + '>' +
+        icon(tab === 'island' ? 'island' : 'grid') + t(tab + 'Tab') + '</button>').join('') + '</nav>';
   }
 
   function home(direction = 0) {
     const page = mapPage();
     const pageCount = mapPageCount();
+    const editing = editingIsland();
+    const atEnd = page === (editing ? lastPersonalPage : pageCount - 1);
     const first = page * 10;
-    const personal = customMap ? assignedRounds() : null;
+    const personal = personalIsland() ? assignedRounds() : null;
     const rounds = personal ? Array.from({ length: 10 }, (_, offset) => personal.get(first + offset)) : levels.slice(first, first + 10);
     const placed = personal ? rounds.filter(Boolean) : rounds;
     const cleared = rounds.reduce((sum, stage, offset) =>
@@ -318,22 +357,24 @@
     const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
     const buttons = rounds.map((stage, offset) => {
       const index = first + offset;
-      const state = personal ? (stage?.stars ? 'cleared' : stage ? 'open' : 'locked') :
+      const state = personal ? (stage?.stars ? 'cleared' : stage ? 'open' : editing ? 'empty' : 'locked') :
         solved.has(index) ? 'cleared' : index === nextLevel ? 'open' : 'locked';
       return roundButton(personal ? stage?.level : stage, index, (mapArt.backdrop ? portraitRoute : route)[offset], state,
         personal ? stage : null);
     }).join('');
-    const dotCount = Math.min(4, pageCount);
-    const dotStart = Math.min(Math.max(0, page - 1), pageCount - dotCount);
+    const displayedPages = editing ? Math.min(lastPersonalPage + 1, Math.max(page + 3, 4)) : pageCount;
+    const dotCount = Math.min(4, displayedPages);
+    const dotStart = Math.min(Math.max(0, page - 1), displayedPages - dotCount);
     const dots = Array.from({ length: dotCount }, (_, offset) => {
       const target = dotStart + offset;
       return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
         (target + 1) + '"' + (target === page ? ' aria-current="page"' : '') + '></button>';
     }).join('');
-    const switcher = '<div class="home-map-switch"><button id="home-map-toggle" type="button" class="map-switch-primary" aria-label="' +
-      t(customMap ? 'useOriginalMap' : 'useCustomMap') + '">' +
-      (customMap ? icon('back') + t('returnToMainMap') : t('personalMapTab')) +
-      '</button><button id="home-my-levels" type="button">' + t(customMap ? 'myGallery' : 'myLevels') + '</button></div>';
+    const switcher = '<div class="home-map-switch">' + (editing ?
+      mapControl('leave-my-levels', 'returnToMainMap', 'back') + myLevelTabs() +
+        mapControl('preview-my-map', 'useCustomMap', 'island') :
+      mapControl('home-map-toggle', customMap ? 'returnToMainMap' : 'personalMapTab', customMap ? 'back' : 'island') +
+        mapControl('home-my-levels', 'myLevels', 'grid')) + '</div>';
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
@@ -341,12 +382,11 @@
       '<button class="reference-hotspot reference-logo" id="home-logo" aria-label="Pixel Eaters"></button>' +
       '<span class="reference-progress" aria-label="' + t('completed') + '"><b dir="ltr">' +
       cleared + '/' + placed.length + '</b></span><h1 class="reference-title">' +
-      (personal ? t('myLevels') + ' · ' + (page + 1) : page === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (page + 1)) + '</h1>' +
+      (personal ? t('islandTab') + ' ' + (page + 1) : page === 0 && settings.language === 'ar' ? 'جزيرة الجبال' : t('island') + ' ' + (page + 1)) + '</h1>' +
       buttons + '<button class="reference-hotspot reference-prev" id="island-prev" aria-label="' + t('previousIsland') + '"' +
       (page === 0 ? ' disabled' : '') + '></button><button class="reference-hotspot reference-next" id="island-next" aria-label="' +
-      t('nextIsland') + '"' + (page === pageCount - 1 ? ' disabled' : '') + '></button>' +
+      t('nextIsland') + '"' + (atEnd ? ' disabled' : '') + '></button>' +
       '<div class="reference-dots" dir="ltr">' + dots + '</div>' +
-      (personal && !personal.size ? '<p class="reference-map-note">' + t('noMapRounds') + '</p>' : '') +
       switcher + '</section>';
     else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
       '<div class="island-title"><h1>' + t('island') + ' <b>' + (page + 1) + '</b></h1><span dir="ltr">' +
@@ -355,13 +395,13 @@
       'px"><img src="assets/interface/home-island.png" alt="" draggable="false">' + buttons + '</div>' +
       '<div class="island-arrows" dir="ltr"><button id="island-prev" class="icon-button" aria-label="' + t('previousIsland') + '"' +
       (page === 0 ? ' disabled' : '') + '>' + icon('back') + '</button><button id="island-next" class="icon-button" aria-label="' +
-      t('nextIsland') + '"' + (page >= pageCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
+      t('nextIsland') + '"' + (atEnd ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
       '<aside class="island-summary"><div class="island-progress">' + icon('star') + '<span>' + t('completed') + '</span><strong dir="ltr">' +
       cleared + ' / ' + placed.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
       t('play') + '</button></aside></div>' +
       '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
-      '</label><input id="island-number" type="number" min="1" max="' + pageCount + '" value="' + (page + 1) +
-      '"><span dir="ltr">/ ' + pageCount + '</span></div>' + switcher + '</section>';
+      '</label><input id="island-number" type="number" min="1" max="' + (editing ? lastPersonalPage + 1 : pageCount) +
+      '" value="' + (page + 1) + '">' + (editing ? '' : '<span dir="ltr">/ ' + pageCount + '</span>') + '</div>' + switcher + '</section>';
 
     if (mapArt.backdrop) {
       click('home-art-settings', openSettings);
@@ -370,7 +410,7 @@
         button.onclick = () => {
           const target = Number(button.dataset.island);
           moveIsland(target);
-          app.querySelector('[aria-current="page"]').focus({ preventScroll: true });
+          app.querySelector('.reference-dot[aria-current="page"]').focus({ preventScroll: true });
         };
       });
     }
@@ -378,11 +418,19 @@
       document.getElementById('play-now').disabled = personal ? !placed.length : nextLevel === levels.length;
       click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(nextLevel));
     }
-    click('home-my-levels', () => navigate('my-levels'));
-    click('home-map-toggle', () => {
-      showCustomMap(!customMap);
-      document.getElementById('home-map-toggle').focus({ preventScroll: true });
-    });
+    if (editing) {
+      click('leave-my-levels', () => navigate('home'));
+      click('preview-my-map', () => showCustomMap(true));
+    } else {
+      click('home-my-levels', () => {
+        myTab = 'island';
+        navigate('my-levels');
+      });
+      click('home-map-toggle', () => {
+        showCustomMap(!customMap);
+        document.getElementById('home-map-toggle').focus({ preventScroll: true });
+      });
+    }
     click('island-prev', () => moveIsland(page - 1, 'island-prev'));
     click('island-next', () => moveIsland(page + 1, 'island-next'));
     const pageNumber = document.getElementById('island-number');
@@ -399,10 +447,11 @@
   }
 
   function moveIsland(offset, focus) {
-    const target = Math.max(0, Math.min(mapPageCount() - 1, Math.trunc(offset) || 0));
+    const lastPage = editingIsland() ? lastPersonalPage : mapPageCount() - 1;
+    const target = Math.max(0, Math.min(lastPage, Math.trunc(offset) || 0));
     const direction = Math.sign(target - mapPage());
     if (direction) audio.play('navigate');
-    if (customMap) customIslandPage = target;
+    if (personalIsland()) customIslandPage = target;
     else islandPage = target;
     home(direction);
     if (focus) {
@@ -427,12 +476,6 @@
 
   function showCustomMap(enabled) {
     customMap = enabled;
-    if (enabled) {
-      const slots = [...assignedRounds().keys()];
-      if (!slots.some(slot => Math.floor(slot / 10) === customIslandPage)) {
-        customIslandPage = slots.length ? Math.floor(Math.min(...slots) / 10) : 0;
-      }
-    }
     saveLocal(mapKey, enabled ? 'custom' : 'original');
     navigate('home');
   }
@@ -442,7 +485,7 @@
     showDialog('placement', '<div class="dialog-head"><h2>' + t('placeLevel') +
       '</h2><button id="close-placement" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
       '</button></div><form class="custom-level-form"><strong>' + escapeHTML(entry.name) + '</strong><label>' + t('mapLevel') +
-      '<input type="number" dir="ltr" name="mapLevel" min="1" max="100" step="1" value="' +
+      '<input type="number" dir="ltr" name="mapLevel" min="1" max="' + (lastPersonalPage + 1) + '" step="1" value="' +
       (assigned ? Math.floor(entry.slot / 10) + 1 : 1) + '" required></label><label>' + t('mapRound') +
       '<input type="number" dir="ltr" name="mapRound" min="1" max="10" step="1" value="' +
       (assigned ? entry.slot % 10 + 1 : 1) + '" required></label><p class="custom-level-status" role="status"></p>' +
@@ -458,7 +501,7 @@
       try {
         const updated = await customStore.place(entry.id, slot);
         customLevels.set(entry.id, updated);
-        customIslandPage = Math.min(customIslandPage, mapPageCount() - 1);
+        if (slot !== undefined) customIslandPage = Math.floor(slot / 10);
         if (!form.isConnected || modal !== 'placement') return;
         closeDialog();
         library();
@@ -487,7 +530,7 @@
         t(customMap ? 'useOriginalMap' : 'useCustomMap') + '</button>' :
         '<button id="open-my-levels" class="secondary">' + t('myLevels') + '</button>') +
       '<button id="random" class="secondary">' + icon('shuffle') + t('random') +
-      '</button></div></div><div class="filter-shell"><div class="search-row">' + icon('pick') +
+      '</button></div></div>' + (personal ? myLevelTabs() : '') + '<div class="filter-shell"><div class="search-row">' + icon('pick') +
       '<input id="level-search" type="search" ' + (personal ? '' : 'inputmode="numeric" ') + 'placeholder="' + t(personal ? 'searchCustom' : 'search') + '" aria-label="' + t(personal ? 'searchCustom' : 'search') +
       '"><button id="filter-toggle" class="secondary" aria-controls="catalog-filters">' + icon('filter') + t('filters') +
       '</button></div><div class="filters" id="catalog-filters">' +
@@ -507,7 +550,7 @@
       difficulty: document.getElementById('difficulty'), order: document.getElementById('order') };
     const filterToggle = document.getElementById('filter-toggle');
     const randomButton = document.getElementById('random');
-    click('create-level', openCustomLevel);
+    click('create-level', () => openCustomLevel());
     if (personal) click('switch-map', () => showCustomMap(!customMap));
     else click('open-my-levels', () => navigate('my-levels'));
 
@@ -588,10 +631,11 @@
     update();
   }
 
-  function openCustomLevel() {
-    showDialog('custom-level', '<div class="dialog-head"><h2>' + t('createLevel') +
+  function openCustomLevel(slot) {
+    showDialog('custom-level', '<div class="dialog-head"><h2>' + t(slot === undefined ? 'createLevel' : 'createRound') +
       '</h2><button id="close-custom" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
-      '</button></div><form class="custom-level-form"><label>' + t('selectImage') +
+      '</button></div><form class="custom-level-form">' +
+      (slot === undefined ? '' : '<strong>' + slotLabel(slot) + '</strong>') + '<label>' + t('selectImage') +
       '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' + t('stageName') +
       '<input type="text" name="stageName" maxlength="60"></label><label>' +
       t('targetDifficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
@@ -614,18 +658,21 @@
           id: crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2),
           createdAt: Date.now(),
           name: form.elements.stageName.value.trim() || file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('customLevel'),
-          level: created, original: file, stars: 0,
+          level: created, original: file, stars: 0, ...(slot === undefined ? {} : { slot }),
         };
         try {
           await customStore.add(entry);
-        } catch {
-          status.textContent = t('saveCustomError');
+        } catch (error) {
+          status.textContent = t(error?.name === 'ConstraintError' ? 'slotTaken' : 'saveCustomError');
           submit.disabled = false;
           return;
         }
         customLevels.set(entry.id, entry);
         if (!form.isConnected || !dialog.open || modal !== 'custom-level') return;
-        Object.assign(myLibraryState, { query: '', category: '', difficulty: '', order: 'numberDown', page: 0 });
+        if (slot === undefined) {
+          Object.assign(myLibraryState, { query: '', category: '', difficulty: '', order: 'numberDown', page: 0 });
+          myTab = 'gallery';
+        }
         navigate('my-levels');
       } catch {
         status.textContent = t('customImageError');
@@ -639,6 +686,12 @@
     if (isLibrary()) libraryResize?.();
   });
 
+  function renderScreen() {
+    libraryResize = null;
+    if (screen === 'home' || editingIsland()) home();
+    else library();
+  }
+
   function navigate(target) {
     closeDialog();
     audio.setPlaying(false);
@@ -649,8 +702,7 @@
     screen = target;
     document.documentElement.classList.remove('reference-home');
     header();
-    if (target === 'home') home();
-    else library();
+    renderScreen();
     window.scrollTo(0, 0);
   }
 
@@ -690,6 +742,19 @@
   }
 
   app.addEventListener('click', event => {
+    const tab = event.target.closest('[data-my-tab]');
+    if (tab) {
+      if (myTab === tab.dataset.myTab) return;
+      myTab = tab.dataset.myTab;
+      navigate('my-levels');
+      app.querySelector('[data-my-tab][aria-current]').focus({ preventScroll: true });
+      return;
+    }
+    const emptyRound = event.target.closest('[data-create-round]');
+    if (emptyRound) {
+      openCustomLevel(Number(emptyRound.dataset.createRound));
+      return;
+    }
     const refresh = event.target.closest('[data-refresh-id]');
     if (refresh) {
       void refreshPalette(refresh);
@@ -773,10 +838,10 @@
         key + '"' + (settings[key] ? ' checked' : '') + '></label>').join('') +
       '<div class="home-settings-row home-settings-selects"><label><span>' + t('lang') +
       '</span><select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select></label>' +
-      '<label><span>' + t('theme') + '</span><select data-setting="theme">' +
-      settingOptions('theme', ['light', 'dark']) + '</select></label>' +
       '<label><span>' + t('pixelShapeShort') + '</span><select data-setting="shape" aria-label="' + t('shape') + '">' +
-      settingOptions('shape', shapes) + '</select></label></div>' +
+      settingOptions('shape', shapes) + '</select></label>' +
+      '<label class="brightness-setting"><span>' + t('brightness') + '</span><input id="brightness" type="range" dir="ltr" min="0" max="100" value="' +
+      settings.brightness + '"></label></div>' +
       '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
       settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
       '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
@@ -787,18 +852,23 @@
     click('advanced-settings', () => openAdvancedSettings());
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
-      saveLocal(themeKey, settings.theme);
+      saveLocal(brightnessKey, settings.brightness);
       saveLocal(shapeKey, settings.shape);
       audio.configure(settings);
       header();
       if (current) {
         current.relabel();
         current.dirty = true;
-      } else if (screen === 'home') home();
-      else library();
+      } else renderScreen();
       openArtworkSettings();
       document.getElementById('settings-reset').focus();
     });
+    const brightness = document.getElementById('brightness');
+    brightness.oninput = () => {
+      settings.brightness = brightness.valueAsNumber;
+      applyBrightness();
+      saveLocal(brightnessKey, settings.brightness);
+    };
     const volume = document.getElementById('volume');
     volume.oninput = () => {
       settings.volume = Number(volume.value);
@@ -861,7 +931,7 @@
         const key = control.dataset.mapArt;
         if (mapArt[key]?.startsWith('blob:')) URL.revokeObjectURL(mapArt[key]);
         mapArt[key] = url;
-        if (screen === 'home') home();
+        if (screen === 'home' || editingIsland()) home();
       };
     });
     for (const id of ['close-settings', 'settings-done', 'settings-back']) click(id, openArtworkSettings);
@@ -873,7 +943,6 @@
 
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
-    if (key === 'theme') saveLocal(themeKey, settings.theme);
     if (key === 'shape') saveLocal(shapeKey, settings.shape);
     if (key === 'vibration') return;
     if (key === 'sound' || key === 'music') {
@@ -886,10 +955,9 @@
     header();
     if (current) {
       if (key === 'language') current.relabel();
-      if (key === 'shape' || key === 'theme') current.dirty = true;
+      if (key === 'shape') current.dirty = true;
       if (key === 'effects' && !settings.effects) current.renderer.clear();
-    } else if (screen === 'home') home();
-    else library();
+    } else renderScreen();
   }
 
   let logoTaps = [];
@@ -1078,6 +1146,7 @@
         if (eater.next) eater.next += elapsed;
         if (eater.exit) eater.exit += elapsed;
         if (eater.exitStart) eater.exitStart += elapsed;
+        if (eater.impactAt) eater.impactAt += elapsed;
         if (eater.biteAt) eater.biteAt += elapsed;
         if (eater.napAt) eater.napAt += elapsed;
       }
@@ -1327,7 +1396,7 @@
     frame(now) {
       if (!dialog.open && !this.finished) this.advance(now);
       if (this.dirty) {
-        this.renderer.board(this.level, this.board, this.shape);
+        this.renderer.board(this.level, this.board, this.shape, settings.brightness);
         this.dirty = false;
       }
       if (this.pausedAt == null && (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length)) {
@@ -1381,20 +1450,24 @@
         const pixel = this.board.bite(eater.c);
         element.classList.toggle('chomp', pixel >= 0);
         if (pixel < 0) continue;
-        const flight = 285 * this.speed;
+        let impactAt = now;
         const onImpact = () => audio.play('bite', eater.c);
         if (settings.effects) {
           const mouth = element.querySelector('.mouth');
           if (biteProgress >= 1) eater.biteAt = now;
-          if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape);
-          this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight, onImpact);
+          if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape, settings.brightness);
+          const path = this.board.pathToBottom(pixel);
+          const minDuration = eater.impactAt ? eater.impactAt - now + 35 * this.speed : 0;
+          const duration = this.renderer.bite(path, this.level.w, this.level.colors[eater.c - 1], mouth,
+            this.shape, this.speed, minDuration, onImpact);
+          eater.impactAt = impactAt = now + duration;
         } else {
           onImpact();
         }
         eater.n--;
         element.querySelector('.monster-number').textContent = eater.n;
         if (!eater.n) {
-          eater.exitStart = now + (settings.effects ? flight : 0);
+          eater.exitStart = impactAt;
           eater.exit = eater.exitStart + (settings.effects ? 310 * this.speed : 1);
           element.classList.add('exiting');
         }
