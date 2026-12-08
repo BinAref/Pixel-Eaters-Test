@@ -53,7 +53,7 @@ dialog[data-kind=pause] .dialog-head, dialog[data-kind=settings] .dialog-head {
   #play-pause, #game-sound { top: .95%; width: 4.75%; height: 8.2%; }
   #play-pause { left: 30.8%; }
   #game-sound { left: 36.55%; }
-  .play-head #play-settings { display: none; }
+  .play-head #play-settings { position: absolute; display: grid; left: 75.4%; top: 1.3%; width: 3.8%; height: 7%; }
   #stage-title { left: 82%; top: 2.5%; width: 10.5%; text-align: center; font-size: 2.1cqw; color: #fff7e8; }
   #stage-grade { left: 85%; top: 6.2%; width: 7%; justify-content: center; font-size: .62cqw; }
   #stage-grade .grade { min-width: 0; font-size: .75cqw; padding-block: 2px; }
@@ -200,21 +200,43 @@ dialog[data-kind=pause] .dialog-head, dialog[data-kind=settings] .dialog-head {
 .play-screen { -webkit-user-select: none; user-select: none; caret-color: transparent; cursor: default; }
 .play-screen button:not(:disabled) { cursor: pointer; }
 
-dialog[data-kind=home-settings] {
+dialog[data-kind=settings], dialog[data-kind=advanced-settings], dialog[data-kind=pause] {
   box-sizing: border-box; border: 0; border-radius: 0; padding: 0; overflow: hidden;
-  width: min(100%,calc(100dvh * 941 / 1672)); max-width: 100vw; max-height: 100dvh;
-  aspect-ratio: 941 / 1672; container-type: inline-size;
-  background: #1288e5 url('../assets/interface/home-settings.png') center / 100% 100% no-repeat;
-  box-shadow: 0 16px 55px #1027619c;
+  max-width: 96vw; max-height: 96dvh; container-type: inline-size;
+  background: transparent center / 100% 100% no-repeat;
+  box-shadow: none;
 }
+dialog[data-kind=settings], dialog[data-kind=advanced-settings] {
+  width: min(94vw, 480px, calc(94dvh * 705 / 967)); aspect-ratio: 705 / 967;
+  background-image: url('../assets/interface/reference-settings.webp');
+}
+dialog[data-kind=pause] {
+  width: min(92vw, 530px, calc(94dvh * 722 / 700)); aspect-ratio: 722 / 700;
+  background-image: url('../assets/interface/reference-pause.webp');
+}
+dialog[data-kind=settings] h2, dialog[data-kind=advanced-settings] h2, dialog[data-kind=pause] h2 {
+  position: absolute; margin: 0; text-align: center; color: #fff6e1;
+  font-size: 6cqw; font-weight: 1000; line-height: 1;
+  paint-order: stroke fill; -webkit-text-stroke: .65cqw #35130e;
+  white-space: nowrap;
+}
+dialog[data-kind=settings] h2, dialog[data-kind=advanced-settings] h2 { inset: 18.3% 26% auto; font-size: 5.1cqw; }
+dialog[data-kind=pause] h2 { inset: 33.7% 30% auto; font-size: 5.45cqw; }
+#close-pause { inset: 18% 3% auto auto; width: 18%; height: 18%; }
+#pause-map, #pause-restart, #resume { top: 49%; width: 27%; height: 28%; border-radius: 18%; }
+#pause-map { left: 8.5%; }
+#pause-restart { left: 36.5%; }
+#resume { left: 63.5%; }
+.settings-hotspot:hover { background: #fff2; }
+.settings-hotspot:focus-visible { outline: 3px solid #fff; }
 .home-settings-form {
-  position: absolute; inset: 37.55% 14.9% 29.35%;
-  display: grid; grid-template-rows: repeat(4,minmax(0,1fr)) minmax(0,1.53fr); gap: 2.75%;
+  position: absolute; inset: 31.6% 9% 19.6%; display: grid;
+  grid-template-rows: repeat(5,minmax(0,1fr)); gap: 1.9%;
   direction: rtl; color: #351b17; font-size: 4.05cqw; font-weight: 1000;
 }
 .home-settings-row {
   display: flex; align-items: center; justify-content: space-between; gap: 5%;
-  padding: 0 15% 0 4%;
+  padding: 0 23% 0 4%;
 }
 .home-settings-row span, .home-settings-volume span { white-space: nowrap; line-height: 1; }
 .home-settings-row .option-toggle {
@@ -234,7 +256,7 @@ dialog[data-kind=home-settings] {
 }
 .home-settings-volume {
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: 40% 45%; align-items: center;
-  padding: 0 14% 0 4%; gap: 0 3%;
+  padding: 0 23% 0 4%; gap: 0 3%;
 }
 .home-settings-volume output { font: 800 4cqw 'Space Grotesk',sans-serif; }
 .home-settings-volume input {
@@ -248,14 +270,18 @@ dialog[data-kind=home-settings] {
 }
 .home-settings-volume input::-moz-range-thumb { width: 4.6cqw; height: 4.6cqw; border-radius: 27%; background: #ffce28; border: .45cqw solid #9e4c1b; }
 .settings-hotspot { position: absolute; border: 0; padding: 0; background: transparent; }
-.home-settings-close { top: 25.7%; right: 9.8%; width: 10%; height: 5.6%; }
-.home-settings-advanced { left: 8.5%; top: 12.3%; width: 8%; height: 4.2%; }
-.home-settings-save, .home-settings-reset { display: grid; place-items: center; top: 73%; height: 5.65%; font-weight: 1000; }
-.home-settings-save {
-  left: 49.8%; width: 33%; color: #fffad9; font-size: 7cqw; line-height: 1;
-  paint-order: stroke fill; -webkit-text-stroke: .72cqw #233416; text-shadow: 0 .4cqw #214209;
+.home-settings-close { top: 12.3%; right: 3.5%; width: 16%; height: 11%; border-radius: 26%; }
+.home-settings-advanced { left: 39%; top: 21.5%; width: 22%; height: 10%; border-radius: 30%; }
+.home-settings-save, .home-settings-reset { top: 82.5%; height: 12.5%; border-radius: 18%; }
+.home-settings-save { left: 48%; width: 43%; }
+.home-settings-reset { left: 8.5%; width: 37.5%; }
+.advanced-options {
+  position: absolute; inset: 31.5% 8.5% 19.5%; overflow: auto;
+  background: #ffd9b2; border-radius: 8px; padding: 2cqw;
+  display: grid; align-content: start; gap: 1cqw; color: #351b17;
 }
-.home-settings-reset { left: 16.8%; width: 30%; color: #341b21; font-size: 4.5cqw; }
+.advanced-options .option, .advanced-options .map-art-inputs label { padding: 1cqw 2cqw; font-size: 3.4cqw; }
+.advanced-options select, .advanced-options input[type=file] { max-width: 52%; min-height: 0; font-size: 3.2cqw; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 789px), (max-aspect-ratio: 1199/1000) {
@@ -332,28 +358,35 @@ dialog[data-kind=home-settings] {
   .play-screen .lanes { height: 110px; }
 }
 
-/* A neutral, low-light stage for luminous pixels, inside the illustrated island. */
+/* Stonework sits directly on the illustrated board. */
 .play-screen .board {
-  --barrier-edge: #8e87b6;
-  --barrier-base: #524b72;
-  --barrier-shadow: #302842;
-  isolation: isolate;
-  border: 1px solid #7c91c6;
-  border-radius: 13px;
-  background: radial-gradient(ellipse at 50% 35%,#2b3655,#111b30 76%);
-  box-shadow: inset 0 0 11px #070d22, 0 2px 0 #202b45;
-}
-.play-screen .board::before {
-  position: absolute; z-index: -1; inset: 0; border-radius: inherit; content: '';
-  background: radial-gradient(circle,#b5c5ff51 .65px,transparent 1.15px) center / 13px 13px;
-  mask-image: radial-gradient(ellipse,#000,transparent 93%); opacity: .52; pointer-events: none;
+  --barrier-edge: #aaa1bc;
+  --barrier-base: #756883;
+  --barrier-shadow: #514450;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 @media (min-width: 790px) and (min-aspect-ratio: 6/5) {
-  .play-screen .board { height: 44%; width: 83%; margin: 0 auto; }
+  .play-screen .board { height: 44%; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 789px), (max-aspect-ratio: 1199/1000) {
   .play-screen .board { height: clamp(147px,35dvh,346px); }
 }
 @media (max-width: 789px) and (max-height: 635px) {
   .play-screen .board { height: clamp(123px,29dvh,174px); }
+}
+
+@media (max-width: 789px), (max-aspect-ratio: 1199/1000) {
+  .play-screen {
+    min-height: min(100dvh,178cqw);
+    background: url('../assets/interface/reference-mobile-board.webp') center / 100% 100% no-repeat;
+  }
+  .play-screen .play-head { background: #103270ca; }
+  .play-screen .play-layout { padding: clamp(26px,12cqw,75px) 0 6px; }
+  .play-screen .game { background: transparent; border: 0; box-shadow: none; padding: 0; }
+}
+@media (max-width: 789px) and (max-height: 635px) {
+  .play-screen .play-layout { padding-top: 24px; }
 }

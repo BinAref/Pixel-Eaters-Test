@@ -82,18 +82,25 @@
     return { canvas, extent: canvas.width / ratio };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, palette, ratio) {
+  function drawBarrier(ctx, board, dx, dy, size, width, palette, ratio) {
     const stone = pixelSprite(size, 'square', {
       fill: palette.getPropertyValue('--barrier-base').trim(),
       light: palette.getPropertyValue('--barrier-edge').trim(),
       shade: palette.getPropertyValue('--barrier-shadow').trim(),
       halo: 'transparent',
     }, ratio);
-    for (let index = 0; index < board.walls.length; index++) {
-      if (!board.walls[index]) continue;
-      const x = dx + (index % board.width + .5) * size;
-      const y = dy + (Math.floor(index / board.width) + .5) * size;
-      ctx.drawImage(stone.canvas, x - stone.extent / 2, y - stone.extent / 2, stone.extent, stone.extent);
+    const first = Math.floor(-dx / size);
+    const last = Math.ceil((width - dx) / size);
+    for (let row = 0; row < board.height; row++) {
+      const start = row * board.width;
+      const walls = board.walls.subarray(start, start + board.width);
+      if (!walls.includes(1)) continue;
+      const y = dy + (row + .5) * size;
+      for (let col = first; col < last; col++) {
+        if (col > 0 && col < board.width - 1 && !walls[col]) continue;
+        const x = dx + (col + .5) * size;
+        ctx.drawImage(stone.canvas, x - stone.extent / 2, y - stone.extent / 2, stone.extent, stone.extent);
+      }
     }
   }
 
@@ -128,7 +135,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, dx, dy, size, getComputedStyle(this.canvas), ratio);
+        drawBarrier(terrainCtx, board, dx, dy, size, width, getComputedStyle(this.canvas), ratio);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;

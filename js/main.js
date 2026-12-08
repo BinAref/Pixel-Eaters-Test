@@ -46,7 +46,7 @@
     music: ['موسيقى اللعب', 'Game music'], volume: ['مستوى الصوت', 'Volume'],
     muted: ['تشغيل المؤثرات الصوتية', 'Turn sound effects on'], unmuted: ['كتم المؤثرات الصوتية', 'Mute sound effects'],
     level: ['المرحلة', 'Level'], moves: ['الحركات', 'Moves'], close: ['إغلاق', 'Close'],
-    guidance: ['أفرغ أدنى صف قبل الانتقال إلى الصف الذي فوقه.', 'Clear the lowest row to unlock the row above.'],
+    guidance: ['يبدأ الافتراس من الأسفل ويتبع الخلايا المفتوحة حتى يصل إلى بكسل مطابق.', 'Eaters reach matching pixels through open cells connected to the bottom.'],
     strict: ['مسار حاسم', 'Sudden-death route'],
     strictRules: ['منصة واحدة بلا مساعدات. عند كل اختيار، لون واحد فقط يستطيع وحشه إكمال سعته.', 'One platform and no helpers. At each decision, only one color can finish its capacity.'],
     strictBlocked: ['توقّف الوحش قبل أن يكمل سعته. في المسار الحاسم، الاختيار الخاطئ ينهي المحاولة.', 'The monster stalled before it could finish. One wrong choice ends the sudden-death run.'],
@@ -422,7 +422,7 @@
   function showDialog(kind, content) {
     modal = kind;
     dialog.dataset.kind = kind;
-    if (kind === 'pause' || kind === 'settings') current?.pause();
+    if (kind === 'pause' || kind === 'settings' || kind === 'advanced-settings') current?.pause();
     dialog.innerHTML = content;
     dialog.querySelector('h2').id = 'dialog-title';
     dialog.setAttribute('aria-labelledby', 'dialog-title');
@@ -434,7 +434,7 @@
   }
 
   function closeDialog() {
-    const wasPaused = modal === 'pause' || modal === 'settings';
+    const wasPaused = modal === 'pause' || modal === 'settings' || modal === 'advanced-settings';
     modal = '';
     if (dialog.open) dialog.close();
     if (wasPaused) {
@@ -448,32 +448,27 @@
     event.preventDefault();
     if (modal === 'win') navigate('home');
     else if (modal === 'loss') return;
-    else if (modal === 'settings' && settingsFromPause) openPause();
+    else if (modal === 'advanced-settings') openArtworkSettings();
     else closeDialog();
   });
 
-  let settingsFromPause = false;
   const islandMascot = '<div class="dialog-mascot">' + panel('mascot') + '</div>';
 
   function openPause() {
     if (!current || current.finished || current.failed) return;
-    const action = (id, symbol, label, primary = false) => '<button id="' + id + '" class="' +
-      (primary ? 'primary' : 'secondary') + '">' + panel(symbol) + '<span>' + t(label) + '</span></button>';
-    showDialog('pause', islandMascot + '<div class="dialog-head"><h2>' + t('pause') +
-      '</h2><button id="close-pause" class="icon-button" aria-label="' + t('close') + '">' + panel('close') +
-      '</button></div><div class="pause-actions">' + action('resume', 'play', 'resume', true) +
-      action('pause-settings', 'gear', 'settings') + action('pause-restart', 'restart', 'restart') +
-      action('pause-map', 'island', 'exitMap') + '</div>');
+    const hotspot = (id, label) => '<button id="' + id + '" class="settings-hotspot" aria-label="' + t(label) + '"></button>';
+    showDialog('pause', '<h2>' + t('pause') + '</h2>' +
+      hotspot('close-pause', 'close') + hotspot('pause-map', 'exitMap') +
+      hotspot('pause-restart', 'restart') + hotspot('resume', 'resume'));
     click('resume', closeDialog);
     click('close-pause', closeDialog);
-    click('pause-settings', () => openSettings(true));
     click('pause-restart', () => start(current.index));
     click('pause-map', () => navigate('home'));
   }
 
-  function openHomeSettings() {
+  function openArtworkSettings() {
     const toggles = [['sound', 'soundEffects'], ['music', 'music'], ['vibration', 'vibration']];
-    showDialog('home-settings', '<h2 class="visually-hidden">' + t('settings') + '</h2>' +
+    showDialog('settings', '<h2>' + t('settings') + '</h2>' +
       '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') + '"></button>' +
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
       '<div class="home-settings-form">' + toggles.map(([key, label]) =>
@@ -485,17 +480,21 @@
       '<label class="home-settings-volume"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
       settings.volume + '%</output><input id="volume" type="range" min="0" max="100" value="' + settings.volume +
       '" style="--volume:' + settings.volume + '%" dir="ltr"></label></div>' +
-      '<button id="settings-done" class="settings-hotspot home-settings-save">' + t('save') +
-      '</button><button id="settings-reset" class="settings-hotspot home-settings-reset">' + t('reset') + '</button>');
+      '<button id="settings-done" class="settings-hotspot home-settings-save" aria-label="' + t('save') +
+      '"></button><button id="settings-reset" class="settings-hotspot home-settings-reset" aria-label="' + t('reset') + '"></button>');
     click('close-settings', closeDialog);
     click('settings-done', closeDialog);
-    click('advanced-settings', () => openSettings(false, true));
+    click('advanced-settings', () => openAdvancedSettings());
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
       audio.configure(settings);
       header();
-      home();
-      openHomeSettings();
+      if (current) {
+        current.relabel();
+        current.dirty = true;
+      } else if (screen === 'home') home();
+      else library();
+      openArtworkSettings();
       document.getElementById('settings-reset').focus();
     });
     const volume = document.getElementById('volume');
@@ -513,19 +512,18 @@
         updateSetting(key, value);
         if (key === 'vibration' && settings.vibration) navigator.vibrate?.(24);
         if (key === 'language') {
-          openHomeSettings();
+          openArtworkSettings();
           dialog.querySelector('[data-setting=language]').focus();
         }
       };
     });
   }
 
-  function openSettings(fromPause = false, extra = false) {
-    if (screen === 'home' && !extra) {
-      openHomeSettings();
-      return;
-    }
-    settingsFromPause = fromPause === true;
+  function openSettings() {
+    openArtworkSettings();
+  }
+
+  function openAdvancedSettings() {
     const options = (key, keys, label = key) => {
       const selected = settings[key];
       if (typeof selected === 'boolean') return '<label class="option"><span>' + t(label) +
@@ -535,19 +533,16 @@
         keys.map(value => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + t(value) + '</option>').join('') +
         '</select></label>';
     };
-    showDialog('settings', islandMascot + '<div class="dialog-head"><h2>' + t('settings') + '</h2><button id="close-settings" class="icon-button" aria-label="' +
-      t('close') + '">' + panel('close') + '</button></div><div class="settings-panels"><fieldset><legend>' + icon('speaker') +
-      t('audio') + '</legend>' + options('sound', ['on', 'off']) + options('music', ['on', 'off']) +
-      '<label class="option volume-row"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
-      settings.volume + '%</output><input type="range" id="volume" min="0" max="100" value="' + settings.volume + '"></label></fieldset>' +
-      '<fieldset><legend>' + icon('pixel') + t('visuals') + '</legend>' +
-      options('theme', ['dark', 'light']) + options('language', ['ar', 'en'], 'lang') + options('shape', ['auto', ...shapes]) +
-      options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) + '</fieldset></div>' +
+    showDialog('advanced-settings', '<h2>' + t('advancedSettings') + '</h2>' +
+      '<button id="close-settings" class="settings-hotspot home-settings-close" aria-label="' + t('close') +
+      '"></button><div class="advanced-options">' +
+      options('theme', ['dark', 'light']) + options('shape', ['auto', ...shapes]) +
+      options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) +
       (screen === 'home' ? '<div class="map-art-inputs">' + [['backdrop', 'mapArtwork'], ['sheet', 'roundArtwork']]
         .map(([key, label]) => '<label>' + t(label) + '<input type="file" accept="image/png,image/jpeg,image/webp" data-map-art="' +
-          key + '"></label>').join('') + '</div>' : '') +
-      '<div class="actions"><button class="primary" id="settings-done">' + t('done') + '</button>' +
-      (current ? '<button class="secondary" id="restart">' + t('restart') + '</button>' : '') + '</div>');
+          key + '"></label>').join('') + '</div>' : '') + '</div>' +
+      '<button id="settings-done" class="settings-hotspot home-settings-save" aria-label="' + t('done') +
+      '"></button><button id="settings-back" class="settings-hotspot home-settings-reset" aria-label="' + t('close') + '"></button>');
     dialog.querySelectorAll('[data-map-art]').forEach(control => {
       control.onchange = async () => {
         const file = control.files[0];
@@ -568,25 +563,10 @@
         if (screen === 'home') home();
       };
     });
-    const volume = document.getElementById('volume');
-    volume.oninput = () => {
-      settings.volume = Number(volume.value);
-      audio.configure({ volume: settings.volume });
-      html('volume-value', settings.volume + '%');
-    };
-    volume.onchange = () => { void audio.unlock().then(ready => { if (ready) audio.play('tap'); }); };
-    const done = () => settingsFromPause ? openPause() : (screen === 'home' ? openHomeSettings() : closeDialog());
-    click('close-settings', done);
-    click('settings-done', done);
-    if (current) click('restart', () => start(current.index));
+    for (const id of ['close-settings', 'settings-done', 'settings-back']) click(id, openArtworkSettings);
     dialog.querySelectorAll('[data-setting]').forEach(control => {
-      control.onchange = () => {
-        updateSetting(control.dataset.setting, control.type === 'checkbox' ? (control.checked ? 'on' : 'off') : control.value);
-        if (control.dataset.setting === 'language') {
-          openSettings(settingsFromPause, extra);
-          dialog.querySelector('[data-setting=language]').focus();
-        }
-      };
+      control.onchange = () => updateSetting(control.dataset.setting,
+        control.type === 'checkbox' ? (control.checked ? 'on' : 'off') : control.value);
     });
   }
 

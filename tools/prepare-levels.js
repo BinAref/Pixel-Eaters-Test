@@ -1,7 +1,48 @@
 const fs = require('node:fs');
-const { decode, boardFor, laneCount } = require('../js/engine.js');
+const { Board, decode, boardFor, laneCount } = require('../js/engine.js');
 
 const artwork = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+
+// Join islands in the source artwork with the shortest missing pixel paths.
+function connectArtwork(grid, width, height) {
+  const board = new Board(width, height, grid);
+  const first = grid.findLastIndex(Boolean);
+  const connected = new Set([first]);
+  function flood(start) {
+    const pending = [start];
+    for (const index of pending) {
+      for (const next of board.neighbors(index)) {
+        if (!grid[next] || connected.has(next)) continue;
+        connected.add(next);
+        pending.push(next);
+      }
+    }
+  }
+  flood(first);
+  let count = board.left;
+  while (connected.size < count) {
+    const pending = [...connected];
+    const previous = new Map(pending.map(index => [index, -1]));
+    for (const index of pending) {
+      if (grid[index] && !connected.has(index)) {
+        for (let cell = previous.get(index); cell !== -1 && !connected.has(cell); cell = previous.get(cell)) {
+          grid[cell] = grid[index];
+          count++;
+        }
+        connected.add(index);
+        flood(index);
+        break;
+      }
+      for (const next of board.neighbors(index)) {
+        const x = next % width;
+        const y = Math.floor(next / width);
+        if (x < 2 || x >= width - 2 || y < 2 || y >= height - 2 || previous.has(next)) continue;
+        previous.set(next, index);
+        pending.push(next);
+      }
+    }
+  }
+}
 
 function addBarrier(source) {
   const w = source.w + 4;
@@ -12,6 +53,8 @@ function addBarrier(source) {
     const start = y * source.w;
     grid.set(original.subarray(start, start + source.w), (y + 2) * w + 2);
   }
+
+  connectArtwork(grid, w, h);
 
   // The artwork and the masonry occupy the same rectangle, with no floor.
   const walls = new Uint8Array(w * h);

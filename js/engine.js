@@ -8,22 +8,33 @@
       this.cells = Uint8Array.from(cells);
       this.walls = walls;
       this.left = this.cells.reduce((total, color) => total + Number(color !== 0), 0);
-      this.row = height;
+      this.open = new Uint8Array(this.cells.length);
       this.frontier = new Map();
-      this.advanceRow();
+      this.expand(Array.from({ length: width }, (_, x) => (height - 1) * width + x));
     }
 
-    advanceRow() {
-      this.frontier.clear();
-      while (--this.row >= 0) {
-        const start = this.row * this.width;
-        for (let index = start; index < start + this.width; index++) {
-          const color = this.cells[index];
-          if (!color) continue;
+    neighbors(index) {
+      const x = index % this.width;
+      const result = [];
+      if (index >= this.width) result.push(index - this.width);
+      if (x > 0) result.push(index - 1);
+      if (x + 1 < this.width) result.push(index + 1);
+      if (index + this.width < this.cells.length) result.push(index + this.width);
+      return result;
+    }
+
+    expand(stack) {
+      while (stack.length) {
+        const index = stack.pop();
+        if (this.open[index] || this.walls[index]) continue;
+        this.open[index] = 1;
+        const color = this.cells[index];
+        if (color) {
           if (!this.frontier.has(color)) this.frontier.set(color, new Set());
           this.frontier.get(color).add(index);
+        } else {
+          stack.push(...this.neighbors(index));
         }
-        if (this.frontier.size) return;
       }
     }
 
@@ -32,18 +43,10 @@
     }
 
     reachableCount(color) {
-      let total = this.frontier.get(color)?.size ?? 0;
-      if (!total || this.frontier.size > 1) return total;
-      for (let row = this.row - 1; row >= 0; row--) {
-        let containsOtherColor = false;
-        for (let i = row * this.width; i < (row + 1) * this.width; i++) {
-          const cell = this.cells[i];
-          if (cell === color) total++;
-          else if (cell) containsOtherColor = true;
-        }
-        if (containsOtherColor) break;
-      }
-      return total;
+      const trial = this.clone();
+      let count = 0;
+      while (trial.bite(color) >= 0) count++;
+      return count;
     }
 
     bite(color) {
@@ -54,7 +57,7 @@
       if (!available.size) this.frontier.delete(color);
       this.cells[index] = 0;
       this.left--;
-      if (!this.frontier.size) this.advanceRow();
+      this.expand(this.neighbors(index));
       return index;
     }
 
@@ -62,6 +65,7 @@
       const copy = Object.create(Board.prototype);
       Object.assign(copy, this, {
         cells: this.cells.slice(),
+        open: this.open.slice(),
         frontier: new Map(Array.from(this.frontier, ([color, cells]) => [color, new Set(cells)])),
       });
       return copy;
