@@ -58,6 +58,8 @@
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
     createLevel: ['أنشئ مرحلة من صورة', 'Create a level from an image'],
     selectImage: ['اختر صورة', 'Choose image'],
+    targetDifficulty: ['الصعوبة المطلوبة', 'Target difficulty'],
+    difficultyEstimate: ['تُقدّر صعوبة المرحلة من الألوان والشكل وترتيب المفترسين.', 'The stage rating is estimated from its colors, shape and eater queues.'],
     createAndPlay: ['أنشئ والعب', 'Create and play'],
     creating: ['جارٍ تحويل الصورة…', 'Converting image…'],
     customImageError: ['تعذّر تحويل الصورة. اختر صورة مرئية بصيغة PNG أو JPG أو WebP.', 'Could not convert the image. Choose a visible PNG, JPG, or WebP.'],
@@ -455,7 +457,8 @@
       '</h2><button id="close-custom" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
       '</button></div><form class="custom-level-form"><label>' + t('selectImage') +
       '<input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required></label><label>' +
-      t('difficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
+      t('targetDifficulty') + ' <input type="number" dir="ltr" name="difficulty" min="1" max="100" step="1" value="25" required></label>' +
+      '<small>' + t('difficultyEstimate') + '</small>' +
       '<p class="custom-level-status" role="status"></p><button class="primary">' + t('createAndPlay') + '</button></form>');
     click('close-custom', closeDialog);
     const form = dialog.querySelector('form');

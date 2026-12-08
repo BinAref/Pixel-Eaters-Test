@@ -109,15 +109,18 @@
       }
     }
     const upper = dy + top * size;
-    const lower = dy + (bottom + 1) * size;
-    // Three-sided channel with an open lower edge.
+    const lower = dy + (bottom + 1) * size + frame * 1.25;
+    // The frame is decorative. The board remains accessible from below.
     ctx.beginPath();
-    ctx.moveTo(edge, lower);
+    ctx.moveTo(edge + frame, lower);
+    ctx.lineTo(edge, lower - frame);
     ctx.lineTo(edge, upper + frame);
     ctx.lineTo(edge + frame, upper);
     ctx.lineTo(width - edge - frame, upper);
     ctx.lineTo(width - edge, upper + frame);
-    ctx.lineTo(width - edge, lower);
+    ctx.lineTo(width - edge, lower - frame);
+    ctx.lineTo(width - edge - frame, lower);
+    ctx.closePath();
     for (const [weight, color] of [[2.5, '#0b1332'], [1.5, '#8497af'], [.58, '#e8f4fc']]) {
       ctx.lineWidth = frame * weight;
       ctx.strokeStyle = color;

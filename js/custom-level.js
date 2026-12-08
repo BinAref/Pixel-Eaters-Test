@@ -1,92 +1,136 @@
 (() => {
   const { Board, connectArtwork, laneCount } = window.PixelEngine;
 
-  function paletteFor(samples, limit) {
-    const groups = [{ colors: [...samples.values()] }];
-    for (let index = 0; index < groups.length; index++) describe(groups[index]);
+  const paletteLimit = 20;
+  const mergeDistance = .055;
 
-    function describe(group) {
-      const axes = [0, 1, 2].map(axis => {
-        const values = group.colors.map(color => color.rgb[axis]);
-        return { axis, span: Math.max(...values) - Math.min(...values) };
-      });
-      const { axis, span } = axes.sort((a, b) => b.span - a.span)[0];
-      group.axis = axis;
-      group.span = span;
-    }
-
-    while (groups.length < limit) {
-      groups.sort((a, b) => b.span - a.span);
-      const group = groups[0];
-      if (!group.span) break;
-      const ordered = group.colors.sort((a, b) => a.rgb[group.axis] - b.rgb[group.axis]);
-      const half = ordered.reduce((total, color) => total + color.count, 0) / 2;
-      let sum = 0;
-      let split = 0;
-      while (sum < half && split < ordered.length - 1) sum += ordered[split++].count;
-      const left = { colors: ordered.slice(0, split) };
-      const right = { colors: ordered.slice(split) };
-      describe(left);
-      describe(right);
-      groups.splice(0, 1, left, right);
-    }
-
-    return groups.map(({ colors }, index) => {
-      const count = colors.reduce((total, color) => total + color.count, 0);
-      colors.forEach(color => { color.index = index + 1; });
-      return [0, 1, 2].map(channel =>
-        Math.round(colors.reduce((total, color) => total + color.rgb[channel] * color.count, 0) / count));
+  // OKLab keeps the threshold consistent across hues and brightness levels.
+  function perceptual(rgb) {
+    const [r, g, b] = rgb.map(value => {
+      const srgb = value / 255;
+      return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
     });
+    const l = Math.cbrt(.41222 * r + .53633 * g + .05145 * b);
+    const m = Math.cbrt(.21190 * r + .68070 * g + .10740 * b);
+    const s = Math.cbrt(.08830 * r + .28172 * g + .62998 * b);
+    return [.21045 * l + .79362 * m - .00407 * s,
+      1.9780 * l - 2.42859 * m + .45059 * s,
+      .02590 * l + .78277 * m - .80867 * s];
   }
 
-  function queuesFor(board, difficulty) {
-    const pressure = (difficulty - 1) / 99;
+  function paletteFor(samples) {
+    const groups = [];
+    const ordered = [...samples.values()].sort((a, b) => b.count - a.count);
+    for (const sample of ordered) {
+      const lab = perceptual(sample.rgb);
+      let nearest = null;
+      let distance = Infinity;
+      for (const group of groups) {
+        const error = lab.reduce((sum, channel, axis) => sum + (channel - group.lab[axis]) ** 2, 0);
+        if (error < distance) {
+          distance = error;
+          nearest = group;
+        }
+      }
+      if (!nearest || (distance > mergeDistance ** 2 && groups.length < paletteLimit)) {
+        nearest = { lab, rgb: sample.rgb, count: 0, index: groups.length + 1 };
+        groups.push(nearest);
+      }
+      const weight = sample.count / (nearest.count + sample.count);
+      nearest.lab = nearest.lab.map((channel, axis) => channel + (lab[axis] - channel) * weight);
+      nearest.rgb = nearest.rgb.map((channel, axis) => channel + (sample.rgb[axis] - channel) * weight);
+      nearest.count += sample.count;
+      sample.index = nearest.index;
+    }
+    return groups.map(group => group.rgb.map(Math.round));
+  }
+
+  function biteSequence(board) {
     const sequence = [];
     while (board.left) {
       const options = [...board.frontier].sort((a, b) => b[1].size - a[1].size);
       if (!options.length) throw Error('Unreachable pixels');
       const [color] = options[0];
       const available = new Set(options.map(([candidate]) => candidate));
-      const cap = Math.round(30 - 22 * pressure);
       let count = 0;
-      while (count < cap && board.bite(color) !== -1) count++;
+      while (count < 28 && board.bite(color) !== -1) count++;
       sequence.push({ color, count, available });
     }
-
-    // Add each eater to a lane from the end of the solution. That keeps the recorded order playable.
-    const queues = Array.from({ length: laneCount }, () => []);
-    const solution = [];
-    for (let step = sequence.length - 1; step >= 0; step--) {
-      const { color, count, available } = sequence[step];
-      let lane = 0;
-      let best = -Infinity;
-      for (let candidate = 0; candidate < laneCount; candidate++) {
-        const blocked = queues.reduce((sum, queue, index) =>
-          sum + Number(candidate !== index && queue.length > 0 && !available.has(queue[0][0])), 0);
-        const score = (pressure * 2 - 1) * blocked * 3 - queues[candidate].length * .5;
-        if (score > best) {
-          best = score;
-          lane = candidate;
-        }
-      }
-      queues[lane].unshift([color, count]);
-      solution.unshift(lane);
-    }
-    return { queues, solution };
+    return sequence;
   }
 
-  async function create(file, difficulty) {
+  function queueLayout(sequence, preference, phase) {
+    const queues = Array.from({ length: laneCount }, () => []);
+    const solution = [];
+    let traps = 0;
+    for (let step = sequence.length - 1; step >= 0; step--) {
+      const { color, count, available } = sequence[step];
+      let best = -Infinity;
+      let selected;
+      let selectedTraps;
+      for (let offset = 0; offset < laneCount; offset++) {
+        const lane = (step + phase + offset) % laneCount;
+        const blocked = queues.reduce((sum, queue, index) =>
+          sum + Number(lane !== index && queue.length > 0 && !available.has(queue[0][0])), 0);
+        const score = preference * blocked - queues[lane].length * .5;
+        if (score > best) {
+          best = score;
+          selected = lane;
+          selectedTraps = blocked;
+        }
+      }
+      queues[selected].unshift([color, count]);
+      solution.unshift(selected);
+      traps += selectedTraps;
+    }
+    return { queues, solution, pressure: traps / (sequence.length * (laneCount - 1)) };
+  }
+
+  function queuesFor(board, colorCount, target) {
+    const { width, cells, left: occupied } = board;
+    let edges = 0;
+    let internal = 0;
+    for (const [index, cell] of cells.entries()) {
+      if (!cell) continue;
+      for (const next of [index - 1, index + 1, index - width, index + width]) {
+        if (cells[next] === cell) continue;
+        edges++;
+        if (cells[next]) internal++;
+      }
+    }
+    const sequence = biteSequence(board);
+    const switches = sequence.slice(1).filter((move, index) => move.color !== sequence[index].color).length;
+    const paletteComplexity = Math.log2(colorCount) / Math.log2(paletteLimit);
+    const outline = Math.min(1, (edges - internal) / (12 * Math.sqrt(occupied)));
+    const layers = switches / Math.max(1, sequence.length - 1);
+    const complexity = 20 * paletteComplexity + 12 * outline + 13 * layers + 5 * internal / Math.max(1, edges);
+    let best;
+    for (const preference of [-12, -6, -3, -1, 0, 1, 3, 6, 12]) {
+      for (let phase = 0; phase < laneCount; phase++) {
+        const layout = queueLayout(sequence, preference, phase);
+        const difficulty = Math.max(1, Math.min(100, Math.round(1 + complexity + 49 * layout.pressure)));
+        if (!best || Math.abs(difficulty - target) < Math.abs(best.difficulty - target)) {
+          best = { queues: layout.queues, solution: layout.solution, difficulty };
+        }
+      }
+    }
+    return best;
+  }
+
+  async function create(file, targetDifficulty) {
     const url = URL.createObjectURL(file);
     const picture = new Image();
     const canvas = document.createElement('canvas');
     try {
       picture.src = url;
       await picture.decode();
-      const longEdge = Math.round(20 + 20 * (difficulty - 1) / 99);
+      const longEdge = 56;
       const scale = longEdge / Math.max(picture.naturalWidth, picture.naturalHeight);
       canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
-      canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const context = canvas.getContext('2d');
+      context.imageSmoothingEnabled = false;
+      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -107,7 +151,7 @@
       indexed[index] = sample;
     }
     if (!samples.size) throw Error('Empty image');
-    const palette = paletteFor(samples, Math.round(3 + 11 * (difficulty - 1) / 99));
+    const palette = paletteFor(samples);
     const colors = palette.map(rgb => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join(''));
     const w = canvas.width + 4;
     const h = canvas.height + 4;
@@ -137,9 +181,9 @@
       if (last > 0 && runs[last - 1] === cell && runs[last] < 255) runs[last]++;
       else runs.push(cell, 1);
     }
-    return { w, h, colors, thumb, difficulty, category: 'customLevel',
+    return { w, h, colors, thumb, category: 'customLevel',
       pixels: btoa(String.fromCharCode(...runs)), wall: btoa(String.fromCharCode(...bits)),
-      ...queuesFor(new Board(w, h, cells, walls), difficulty) };
+      ...queuesFor(new Board(w, h, cells, walls), colors.length, targetDifficulty) };
   }
 
   window.PixelCustomLevel = { create };
