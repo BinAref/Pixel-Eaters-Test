@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v2';
+const cacheName = cachePrefix + 'v3';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
