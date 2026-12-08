@@ -4,7 +4,7 @@
   const app = document.querySelector('#app');
   const dialog = document.querySelector('#dialog');
   const settings = {
-    language: 'ar', theme: 'dark', sound: true, music: false, volume: 65,
+    language: 'ar', theme: 'light', sound: true, music: false, volume: 65,
     shape: 'auto', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const audio = new window.PixelAudio();
@@ -13,10 +13,13 @@
   const shapes = ['square', 'circle', 'round', 'star', 'jewel', 'hex'];
   const defaultShape = ['square', 'round', 'circle', 'hex', 'jewel', 'star'];
   const words = {
-    home: ['الرئيسية', 'Home'], levels: ['المراحل', 'Levels'], play: ['العب الآن', 'Play now'],
+    home: ['خريطة الجزر', 'Island map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
     choose: ['اختيار المرحلة', 'Choose a level'], settings: ['الإعدادات', 'Settings'],
-    intro: ['أطلق الوحوش الصغيرة بالترتيب المناسب ودعها تلتهم الصورة بكسلًا تلو الآخر.', 'Send out your little monsters in the right order and watch them eat the picture, pixel by pixel.'],
-    starter: ['ابدأ من هنا', 'Start here'], all: ['كل المراحل', 'All levels'],
+    island: ['المستوى', 'Level'], completed: ['المراحل المكتملة', 'Stages cleared'],
+    previousIsland: ['الجزيرة السابقة', 'Previous island'], nextIsland: ['الجزيرة التالية', 'Next island'],
+    islandNumber: ['رقم الجزيرة', 'Island number'], stages: ['المراحل', 'Stages'],
+    pause: ['توقف مؤقت', 'Paused'], resume: ['استمرار', 'Resume'], exitMap: ['خريطة الجزر', 'Island map'],
+    done: ['تم', 'Done'],
     random: ['مرحلة عشوائية', 'Random level'], search: ['ابحث برقم المرحلة', 'Search by level number'],
     category: ['كل الأنواع', 'All types'], noResults: ['لا توجد مراحل مطابقة.', 'No matching levels.'],
     nature: ['الحيوانات والنباتات', 'Animals & plants'], food: ['الأطعمة والمشروبات', 'Food & drinks'],
@@ -65,6 +68,10 @@
   const t = key => words[key][settings.language === 'ar' ? 0 : 1];
   const icons = {
     gear: '<path d="M10 3h4l.6 2.3 1.8 1 2.2-.6 2 3.5-1.6 1.7v2.2l1.6 1.7-2 3.5-2.2-.6-1.8 1L14 21h-4l-.6-2.3-1.8-1-2.2.6-2-3.5L5 13.1v-2.2L3.4 9.2l2-3.5 2.2.6 1.8-1z"/><circle cx="12" cy="12" r="3"/>',
+    pause: '<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+    island: '<path d="M2 12h20l-5 7H7zm5 0 3-7 3 7m-2-5 5-3 4 8"/>',
+    star: '<path d="m12 2 2.8 6.6 7.2.6-5.5 4.7 1.7 7.1-6.2-3.8-6.2 3.8 1.7-7.1L2 9.2l7.2-.6z" fill="currentColor"/>',
+    restart: '<path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/>',
     play: '<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     back: '<path d="m12 5-7 7 7 7M5 12h14"/>',
@@ -96,6 +103,8 @@
   let current = null;
   let modal = '';
   let toastTimer;
+  let islandPage = 0;
+  const islandCount = Math.ceil(levels.length / 10);
   let libraryState = { query: '', category: '', difficulty: '', order: 'numberUp', page: 0, expanded: false };
 
   function unlockAudio() {
@@ -127,7 +136,7 @@
   }
 
   function monster(color, count, decorated = '') {
-    return '<span class="monster ' + decorated + '" style="--coat:' + color + '"><i class="fins"></i>' +
+    return '<span class="monster ' + decorated + '" style="--coat:' + color + '"><i class="fins"><i></i><i></i></i>' +
       '<span class="monster-face"><i class="eye"></i><i class="eye"></i></span><i class="mouth"></i>' +
       '<b class="monster-number">' + count + '</b></span>';
   }
@@ -161,18 +170,62 @@
     }).join('');
   }
 
-  function home() {
-    app.innerHTML = '<div class="screen home-screen"><section class="hero"><div class="hero-copy">' +
-      '<h1 dir="ltr" lang="en">PIXEL<span>EATERS</span></h1><p>' + t('intro') + '</p>' +
-      '<div class="actions"><button class="primary" id="play-now">' + icon('play') + t('play') +
-      '</button><button class="secondary" id="choose">' + icon('grid') + t('choose') + '</button></div></div>' +
-      '<div class="hero-art" aria-hidden="true"><img src="assets/interface/key-art.webp" width="1536" height="1024" alt=""></div></section>' +
-      '<section class="starter"><div class="section-head"><div><h2>' + t('starter') + '</h2></div><button id="all" class="link">' +
-      t('all') + ' <span dir="ltr">' + levels.length + '</span></button></div>' +
-      '<div class="cards">' + cards([0, 1, 2, 3]) + '</div></section></div>';
-    click('play-now', () => start(Math.min(levels.length - 1, levels.findIndex((_, index) => !solved.has(index)) >>> 0)));
+  function home(direction = 0) {
+    const first = islandPage * 10;
+    const rounds = levels.slice(first, first + 10);
+    const cleared = rounds.reduce((sum, _, offset) => sum + Number(solved.has(first + offset)), 0);
+    const next = rounds.findIndex((_, offset) => !solved.has(first + offset));
+    const route = [[47,72],[50,63],[34,57],[42,51],[61,49],[72,44],[58,41],[40,36],[53,31],[62,25]];
+    const buttons = rounds.map((level, offset) => {
+      const index = first + offset;
+      const complete = solved.has(index);
+      const name = levelName(index) + ' · ' + t('difficulty') + ' ' + level.difficulty;
+      return '<button class="map-node' + (complete ? ' cleared' : offset === next ? ' current' : '') + '" data-level="' +
+        index + '" aria-label="' + name + (complete ? ' · ' + t('completed') : '') + '" style="--x:' + route[offset][0] +
+        '%;--y:' + route[offset][1] + '%"><span dir="ltr">' + (index + 1) + '</span>' +
+        (complete ? '<i>' + icon('star') + '</i>' : '') + '</button>';
+    }).join('');
+    app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
+      '<div class="island-title"><h1>' + t('island') + ' <b>' + (islandPage + 1) + '</b></h1><span dir="ltr">' +
+      (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
+      '<div class="island-content"><div class="island-stage" id="island-stage"><div class="island-art" style="--enter:' + (direction * 32) +
+      'px"><img src="assets/interface/island-map.webp" alt="" draggable="false">' + buttons + '</div>' +
+      '<div class="island-arrows" dir="ltr"><button id="island-prev" class="icon-button" aria-label="' + t('previousIsland') + '"' +
+      (islandPage === 0 ? ' disabled' : '') + '>' + icon('back') + '</button><button id="island-next" class="icon-button" aria-label="' +
+      t('nextIsland') + '"' + (islandPage >= islandCount - 1 ? ' disabled' : '') + '>' + icon('back') + '</button></div></div>' +
+      '<aside class="island-summary"><div class="island-progress">' + icon('star') + '<span>' + t('completed') + '</span><strong dir="ltr">' +
+      cleared + ' / ' + rounds.length + '</strong></div><button class="primary" id="play-now">' + icon('play') +
+      t('play') + '</button><button class="secondary" id="choose">' + icon('grid') + t('levels') + '</button></aside></div>' +
+      '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
+      '</label><input id="island-number" type="number" min="1" max="' + islandCount + '" value="' + (islandPage + 1) +
+      '"><span dir="ltr">/ ' + islandCount + '</span></div></section>';
+
+    click('play-now', () => start(first + Math.max(0, next)));
     click('choose', () => navigate('levels'));
-    click('all', () => navigate('levels'));
+    click('island-prev', () => moveIsland(islandPage - 1, 'island-prev'));
+    click('island-next', () => moveIsland(islandPage + 1, 'island-next'));
+    document.getElementById('island-number').onchange = event => moveIsland(Number(event.target.value) - 1, 'island-number');
+    const map = document.getElementById('island-stage');
+    let touch;
+    map.addEventListener('touchstart', event => { touch = event.changedTouches[0]; }, { passive: true });
+    map.addEventListener('touchend', event => {
+      const end = event.changedTouches[0];
+      if (touch && Math.abs(end.clientX - touch.clientX) > 48 &&
+          Math.abs(end.clientY - touch.clientY) < 42) moveIsland(islandPage + Math.sign(touch.clientX - end.clientX));
+      touch = null;
+    }, { passive: true });
+  }
+
+  function moveIsland(offset, focus) {
+    const target = Math.max(0, Math.min(islandCount - 1, Math.trunc(offset) || 0));
+    const direction = Math.sign(target - islandPage);
+    if (direction) audio.play('navigate');
+    islandPage = target;
+    home(direction);
+    if (focus) {
+      const control = document.getElementById(focus);
+      (control.disabled ? document.getElementById('island-number') : control).focus({ preventScroll: true });
+    }
   }
 
   function library() {
@@ -293,6 +346,7 @@
     document.getElementById('toast').textContent = '';
     current?.destroy();
     screen = 'play';
+    islandPage = Math.floor(index / 10);
     header();
     current = new Game(index);
     current.mount();
@@ -306,39 +360,68 @@
 
   function showDialog(kind, content) {
     modal = kind;
+    dialog.dataset.kind = kind;
+    if (kind === 'pause' || kind === 'settings') current?.pause();
     dialog.innerHTML = content;
     dialog.querySelector('h2').id = 'dialog-title';
     dialog.setAttribute('aria-labelledby', 'dialog-title');
     if (!dialog.open) {
       dialog.showModal();
-      if (kind === 'settings') audio.play('open');
+      if (kind === 'settings' || kind === 'pause') audio.play('open');
     }
     audio.setPlaying(false);
   }
 
   function closeDialog() {
-    const wasSettings = modal === 'settings';
+    const wasPaused = modal === 'pause' || modal === 'settings';
     modal = '';
     if (dialog.open) dialog.close();
-    if (wasSettings) audio.play('close');
+    if (wasPaused) {
+      current?.resume();
+      audio.play('close');
+    }
     if (current && !current.finished && !current.failed) audio.setPlaying(true);
   }
 
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (modal === 'win') navigate('levels');
+    if (modal === 'win') navigate('home');
     else if (modal === 'loss') return;
+    else if (modal === 'settings' && settingsFromPause) openPause();
     else closeDialog();
   });
 
-  function openSettings() {
+  let settingsFromPause = false;
+  const islandMascot = '<img class="dialog-mascot" src="assets/interface/island-mascot.webp" alt="">';
+
+  function openPause() {
+    if (!current || current.finished || current.failed) return;
+    const action = (id, symbol, label, primary = false) => '<button id="' + id + '" class="' +
+      (primary ? 'primary' : 'secondary') + '">' + icon(symbol) + '<span>' + t(label) + '</span></button>';
+    showDialog('pause', islandMascot + '<div class="dialog-head"><h2>' + t('pause') +
+      '</h2><button id="close-pause" class="icon-button" aria-label="' + t('close') + '">' + icon('close') +
+      '</button></div><div class="pause-actions">' + action('resume', 'play', 'resume', true) +
+      action('pause-settings', 'gear', 'settings') + action('pause-restart', 'restart', 'restart') +
+      action('pause-map', 'island', 'exitMap') + '</div>');
+    click('resume', closeDialog);
+    click('close-pause', closeDialog);
+    click('pause-settings', () => openSettings(true));
+    click('pause-restart', () => start(current.index));
+    click('pause-map', () => navigate('home'));
+  }
+
+  function openSettings(fromPause = false) {
+    settingsFromPause = fromPause === true;
     const options = (key, keys, label = key) => {
-      const selected = typeof settings[key] === 'boolean' ? (settings[key] ? 'on' : 'off') : settings[key];
+      const selected = settings[key];
+      if (typeof selected === 'boolean') return '<label class="option"><span>' + t(label) +
+        '</span><input class="option-toggle" type="checkbox" role="switch" data-setting="' + key + '"' +
+        (selected ? ' checked' : '') + '></label>';
       return '<label class="option"><span>' + t(label) + '</span><select data-setting="' + key + '">' +
         keys.map(value => '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + t(value) + '</option>').join('') +
         '</select></label>';
     };
-    showDialog('settings', '<div class="dialog-head"><h2>' + t('settings') + '</h2><button id="close-settings" class="icon-button" aria-label="' +
+    showDialog('settings', islandMascot + '<div class="dialog-head"><h2>' + t('settings') + '</h2><button id="close-settings" class="icon-button" aria-label="' +
       t('close') + '">' + icon('close') + '</button></div><div class="settings-panels"><fieldset><legend>' + icon('speaker') +
       t('audio') + '</legend>' + options('sound', ['on', 'off']) + options('music', ['on', 'off']) +
       '<label class="option volume-row"><span>' + t('volume') + '</span><output id="volume-value" for="volume" dir="ltr">' +
@@ -346,7 +429,8 @@
       '<fieldset><legend>' + icon('pixel') + t('visuals') + '</legend>' +
       options('theme', ['dark', 'light']) + options('language', ['ar', 'en'], 'lang') + options('shape', ['auto', ...shapes]) +
       options('speed', ['normal', 'fast']) + options('effects', ['on', 'off']) + '</fieldset></div>' +
-      (current ? '<div class="actions"><button class="secondary" id="restart">' + t('restart') + '</button></div>' : ''));
+      '<div class="actions"><button class="primary" id="settings-done">' + t('done') + '</button>' +
+      (current ? '<button class="secondary" id="restart">' + t('restart') + '</button>' : '') + '</div>');
     const volume = document.getElementById('volume');
     volume.oninput = () => {
       settings.volume = Number(volume.value);
@@ -354,13 +438,15 @@
       html('volume-value', settings.volume + '%');
     };
     volume.onchange = () => { void audio.unlock().then(ready => { if (ready) audio.play('tap'); }); };
-    click('close-settings', closeDialog);
+    const done = () => settingsFromPause ? openPause() : closeDialog();
+    click('close-settings', done);
+    click('settings-done', done);
     if (current) click('restart', () => start(current.index));
     dialog.querySelectorAll('[data-setting]').forEach(control => {
       control.onchange = () => {
-        updateSetting(control.dataset.setting, control.value);
+        updateSetting(control.dataset.setting, control.type === 'checkbox' ? (control.checked ? 'on' : 'off') : control.value);
         if (control.dataset.setting === 'language') {
-          openSettings();
+          openSettings(settingsFromPause);
           dialog.querySelector('[data-setting=language]').focus();
         }
       };
@@ -389,9 +475,17 @@
   click('settings', openSettings);
   click('language', () => updateSetting('language', settings.language === 'ar' ? 'en' : 'ar'));
   document.addEventListener('keydown', event => {
-    if (!current || dialog.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+    if (dialog.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         event.target.matches?.('input, select, textarea')) return;
-    if (/^[1-5]$/.test(event.key)) {
+    if (screen === 'home' && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      moveIsland(islandPage + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+    if (!current) return;
+    if (event.key === 'Escape' || event.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      openPause();
+    } else if (/^[1-5]$/.test(event.key)) {
       const lane = Number(event.key) - 1;
       const eater = current.queues[lane][0];
       if (eater) current.launch(lane, eater.id);
@@ -435,7 +529,7 @@
         '<h1 id="stage-title"></h1><span id="stage-grade">' + grade(this.level) + '</span>' +
         '<div class="progress-box"><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
         '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
-        '<button id="game-sound" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
+        '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
         '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
@@ -457,7 +551,8 @@
       this.relabel();
       this.refreshSlots();
       this.progress();
-      click('back', () => navigate('levels'));
+      click('back', () => navigate('home'));
+      click('play-pause', openPause);
       click('play-settings', openSettings);
       click('game-sound', () => updateSetting('sound', settings.sound ? 'off' : 'on'));
       this.stage.querySelector('.lanes').onclick = event => {
@@ -483,8 +578,10 @@
       this.stage.querySelector('#board').ariaLabel = levelName(this.index) + ' · ' + t(this.level.category) + ' · ' + t('guidance');
       const back = document.getElementById('back');
       back.innerHTML = icon('back');
-      back.ariaLabel = t('levels');
+      back.ariaLabel = t('home');
       back.firstElementChild.style.transform = settings.language === 'ar' ? 'scaleX(-1)' : '';
+      html('play-pause', icon('pause'));
+      document.getElementById('play-pause').ariaLabel = t('pause');
       html('play-settings', icon('gear'));
       document.getElementById('play-settings').ariaLabel = t('settings');
       this.refreshQueues();
@@ -496,6 +593,30 @@
       button.innerHTML = icon(settings.sound ? 'speaker' : 'mute');
       button.ariaLabel = t(settings.sound ? 'unmuted' : 'muted');
       button.setAttribute('aria-pressed', String(!settings.sound));
+    }
+
+    pause() {
+      if (this.pausedAt != null) return;
+      this.pausedAt = performance.now();
+      this.pausedAnimations = this.stage.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running');
+      for (const animation of this.pausedAnimations) animation.pause();
+    }
+
+    resume() {
+      if (this.pausedAt == null) return;
+      const elapsed = performance.now() - this.pausedAt;
+      this.pausedAt = null;
+      for (const eater of this.active) {
+        if (eater.arrival) eater.arrival += elapsed;
+        if (eater.next) eater.next += elapsed;
+        if (eater.exit) eater.exit += elapsed;
+      }
+      if (this.stalledAt != null) this.stalledAt += elapsed;
+      this.renderer.delay(elapsed);
+      for (const animation of this.pausedAnimations) {
+        if (animation.playState === 'paused') animation.play();
+      }
+      this.pausedAnimations = [];
     }
 
     destroy() {
@@ -627,7 +748,7 @@
       this.highlighted = null;
       this.moves++;
       this.witness = this.witness?.filter(item => item !== id);
-      const duration = settings.effects ? 520 * this.speed : 1;
+      const duration = settings.effects ? 720 * this.speed : 1;
       eater.arrival = performance.now() + duration;
       eater.next = eater.arrival;
       this.slots[slot] = eater;
@@ -638,7 +759,7 @@
       if (settings.effects) {
         const template = document.createElement('template');
         template.innerHTML = monster(this.level.colors[eater.c - 1], eater.n, eater.special ? 'special' : '');
-        this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('.gate'), this.platforms[slot], duration);
+        this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('[data-eater="' + id + '"]'), this.platforms[slot], duration);
       }
       audio.play('launch');
       this.refreshQueues();
@@ -726,7 +847,7 @@
         this.renderer.board(this.level, this.board, this.shape);
         this.dirty = false;
       }
-      if (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length) {
+      if (this.pausedAt == null && (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length)) {
         this.renderer.frame(now);
         this.fxActive = Boolean(this.renderer.particles.length || this.renderer.travelers.length);
       }
@@ -746,6 +867,14 @@
           audio.play('land');
           this.refreshSlots();
           this.refreshAids();
+          if (settings.effects) {
+            const landed = this.platforms[index].querySelector('.monster');
+            landed.animate([
+              { translate: '0 5px', scale: '1.14 .85' }, { translate: '0 -4px', scale: '.96 1.06', offset: .55 },
+              { translate: '0 -2px', scale: '1' },
+            ], { duration: 155 * this.speed, easing: 'ease-out' });
+            eater.next = now + 135 * this.speed;
+          }
         }
         const element = this.platforms[index].querySelector('.monster');
         if (!eater.n) {
@@ -757,13 +886,20 @@
           continue;
         }
         if (now < eater.next) continue;
-        eater.next = now + 57 * this.speed;
+        eater.next = now + (settings.effects ? 82 : 57) * this.speed;
         const pixel = this.board.bite(eater.c, eater.special);
         element.classList.toggle('chomp', pixel >= 0);
         if (pixel < 0) continue;
         const flight = 218 * this.speed;
         const onImpact = () => audio.play('bite', eater.c);
         if (settings.effects) {
+          const mouth = element.querySelector('.mouth');
+          if (!eater.chomp || ['finished', 'idle'].includes(eater.chomp.playState)) {
+            eater.chomp = mouth.animate([
+              { transform: 'scaleY(.63)' }, { transform: 'scale(1.24,2.15)', offset: .58 },
+              { transform: 'scaleY(.68)' },
+            ], { duration: 260 * this.speed, easing: 'ease-in-out' });
+          }
           if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape);
           this.renderer.bite(pixel, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'), this.shape, flight, onImpact);
         } else {
@@ -809,10 +945,10 @@
         '<h2>' + t('won') + '</h2><div class="result-summary"><div class="result-display"><img class="result-art" src="' + image(this.level) +
         '" alt=""></div><div><strong>' + levelName(this.index) + '</strong><span>' + t('moves') + ' · ' + this.moves + '</span></div>' +
         grade(this.level) + '</div><div class="actions">' + (this.index + 1 < levels.length ? '<button class="primary" id="next">' + t('next') + '</button>' : '') +
-        '<button class="secondary" id="replay">' + t('replay') + '</button><button class="secondary" id="quit">' + t('levels') + '</button></div></div>');
+        '<button class="secondary" id="replay">' + t('replay') + '</button><button class="secondary" id="quit">' + t('home') + '</button></div></div>');
       if (this.index + 1 < levels.length) click('next', () => start(this.index + 1));
       click('replay', () => start(this.index));
-      click('quit', () => navigate('levels'));
+      click('quit', () => navigate('home'));
     }
 
     loss() {
@@ -823,14 +959,14 @@
         t('lost') + '</h2><p>' + t(this.strict ? 'strictBlocked' : 'blocked') + '</p><div class="actions">' +
         '<button class="primary" id="retry">' + t('retry') + '</button>' +
         (recover ? '<button class="secondary" id="recover">' + icon('slot') + t('slot') + '</button>' : '') +
-        '<button class="secondary" id="quit">' + t('levels') + '</button></div></div>');
+        '<button class="secondary" id="quit">' + t('home') + '</button></div></div>');
       click('retry', () => start(this.index));
       if (recover) click('recover', () => {
         closeDialog();
         this.use('slot');
         audio.setPlaying(true);
       });
-      click('quit', () => navigate('levels'));
+      click('quit', () => navigate('home'));
     }
   }
 

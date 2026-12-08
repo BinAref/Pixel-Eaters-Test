@@ -154,14 +154,16 @@
       }
     }
 
-    launch(element, gate, slot, duration) {
-      const from = this.point(gate, .5, 1);
+    launch(element, source, slot, duration) {
+      const from = this.point(source);
       const to = this.point(slot, .5, .45);
       const via = this.point(this.stage.querySelector('.road'));
       element.classList.add('traveler');
+      element.dataset.pose = 'back';
       this.stage.append(element);
       const bounds = element.getBoundingClientRect();
       const coat = element.style.getPropertyValue('--coat');
+      element.style.transform = 'translate(' + (from[0] - bounds.width / 2) + 'px,' + (from[1] - bounds.height / 2) + 'px)';
       this.travelers.push({
         element, from, to, y: via[1], start: performance.now(), duration, coat,
         halfWidth: bounds.width / 2, halfHeight: bounds.height / 2,
@@ -225,12 +227,15 @@
         let height = y;
         let tilt = 0;
         let stretch = 1;
-        if (t < .21) {
-          const rise = t / .21;
+        let pose;
+        if (t < .27) {
+          pose = 'back';
+          const rise = t / .27;
           height = from[1] + (y - from[1]) * Math.sin(rise * Math.PI / 2);
           stretch = 1 + Math.sin(rise * Math.PI) * .16;
-        } else if (t < .63) {
-          const roll = (t - .21) / .42;
+        } else if (t < .66) {
+          pose = to[0] < from[0] ? 'left' : 'right';
+          const roll = (t - .27) / .39;
           const ease = roll * roll * (3 - 2 * roll);
           x += (to[0] - x) * ease;
           height -= Math.sin(roll * Math.PI * 3) ** 2 * 4;
@@ -241,15 +246,22 @@
           }
         } else {
           x = to[0];
-          const jump = (t - .63) / .37;
+          const jump = (t - .66) / .34;
+          pose = jump > .83 ? 'front' : 'jump';
           height += (to[1] - y) * jump - Math.sin(Math.PI * jump) * 27;
           stretch = 1 + Math.sin(jump * Math.PI * 2) * .12;
         }
+        if (element.dataset.pose !== pose) element.dataset.pose = pose;
         element.style.transform = 'translate(' + (x - halfWidth) + 'px,' + (height - halfHeight) +
           'px) rotate(' + tilt + 'deg) scale(' + (2 - stretch) + ',' + stretch + ')';
         return true;
       });
       ctx.globalAlpha = 1;
+    }
+
+    delay(elapsed) {
+      for (const particle of this.particles) particle.start += elapsed;
+      for (const traveler of this.travelers) traveler.start += elapsed;
     }
 
     clear() {
