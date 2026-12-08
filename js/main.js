@@ -64,6 +64,11 @@
     myLevels: ['مراحلي', 'My levels'],
     stageName: ['اسم المرحلة', 'Stage name'],
     useCustomMap: ['عرض خريطتي في الرئيسية', 'Show my map on home'],
+    originalMapTab: ['المراحل الأساسية', 'Main stages'],
+    personalMapTab: ['خريطتي', 'My map'],
+    zoomIn: ['تكبير اللوحة', 'Zoom in'],
+    zoomOut: ['عرض اللوحة كاملة', 'Fit board'],
+    zoomHint: ['اسحب للتنقل', 'Drag to move'],
     useOriginalMap: ['عرض الخريطة الأصلية', 'Show original map'],
     assignedOnly: ['على خريطتي', 'On my map'],
     unassigned: ['غير معيّنة', 'Unassigned'],
@@ -324,6 +329,10 @@
       return '<button class="reference-dot" data-island="' + target + '" aria-label="' + t('island') + ' ' +
         (target + 1) + '"' + (target === page ? ' aria-current="page"' : '') + '></button>';
     }).join('');
+    const switcher = '<div class="home-map-switch"><button id="home-map-original" type="button" aria-pressed="' +
+      !customMap + '">' + t('originalMapTab') + '</button><button id="home-map-custom" type="button" aria-pressed="' +
+      customMap + '">' + t('personalMapTab') + '</button><button id="home-my-levels" type="button">' +
+      t('myLevels') + '</button></div>';
     document.documentElement.classList.toggle('reference-home', Boolean(mapArt.backdrop));
     if (mapArt.backdrop) app.innerHTML = '<section class="reference-map" id="island-stage" aria-label="' + t('home') + '">' +
       '<img class="reference-backdrop" src="' + mapArt.backdrop + '" alt="" draggable="false">' +
@@ -337,7 +346,7 @@
       t('nextIsland') + '"' + (page === pageCount - 1 ? ' disabled' : '') + '></button>' +
       '<div class="reference-dots" dir="ltr">' + dots + '</div>' +
       (personal && !personal.size ? '<p class="reference-map-note">' + t('noMapRounds') + '</p>' : '') +
-      '<button class="reference-my-levels" id="home-my-levels">' + t('myLevels') + '</button></section>';
+      switcher + '</section>';
     else app.innerHTML = '<section class="screen island-screen"><div class="island-heading"><img src="assets/interface/island-mascot.webp" alt="">' +
       '<div class="island-title"><h1>' + t('island') + ' <b>' + (page + 1) + '</b></h1><span dir="ltr">' +
       (first + 1) + '–' + (first + rounds.length) + '</span></div></div>' +
@@ -351,12 +360,11 @@
       t('play') + '</button></aside></div>' +
       '<div class="island-pagination"><label for="island-number">' + t('islandNumber') +
       '</label><input id="island-number" type="number" min="1" max="' + pageCount + '" value="' + (page + 1) +
-      '"><span dir="ltr">/ ' + pageCount + '</span></div></section>';
+      '"><span dir="ltr">/ ' + pageCount + '</span></div>' + switcher + '</section>';
 
     if (mapArt.backdrop) {
       click('home-art-settings', openSettings);
       click('home-logo', tapHomeLogo);
-      click('home-my-levels', () => navigate('my-levels'));
       app.querySelectorAll('[data-island]').forEach(button => {
         button.onclick = () => {
           const target = Number(button.dataset.island);
@@ -369,6 +377,15 @@
       document.getElementById('play-now').disabled = personal ? !placed.length : nextLevel === levels.length;
       click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(nextLevel));
     }
+    click('home-my-levels', () => navigate('my-levels'));
+    click('home-map-original', () => {
+      if (customMap) showCustomMap(false);
+      document.getElementById('home-map-original').focus({ preventScroll: true });
+    });
+    click('home-map-custom', () => {
+      if (!customMap) showCustomMap(true);
+      document.getElementById('home-map-custom').focus({ preventScroll: true });
+    });
     click('island-prev', () => moveIsland(page - 1, 'island-prev'));
     click('island-next', () => moveIsland(page + 1, 'island-next'));
     const pageNumber = document.getElementById('island-number');
@@ -413,7 +430,12 @@
 
   function showCustomMap(enabled) {
     customMap = enabled;
-    if (enabled) customIslandPage = Math.floor(Math.min(...assignedRounds().keys(), 999) / 10);
+    if (enabled) {
+      const slots = [...assignedRounds().keys()];
+      if (!slots.some(slot => Math.floor(slot / 10) === customIslandPage)) {
+        customIslandPage = slots.length ? Math.floor(Math.min(...slots) / 10) : 0;
+      }
+    }
     saveLocal(mapKey, enabled ? 'custom' : 'original');
     navigate('home');
   }
@@ -949,7 +971,8 @@
         '<div class="progress-fill"></div><span class="progress-ticks" aria-hidden="true"><i></i><i></i><i></i></span></div><span class="percent"></span></div>' +
         '<button id="game-sound" class="icon-button"></button><button id="play-pause" class="icon-button"></button><button id="play-settings" class="icon-button"></button></div>' +
         '<div class="play-layout"><div class="game" style="--scene-accent:' + this.level.colors[0] + '"><div class="game-stage">' +
-        '<div class="board"><div class="board-grid"></div><canvas id="board" role="img"></canvas></div>' +
+        '<div class="board"><canvas id="board" role="img"></canvas>' +
+        '<button id="board-zoom" type="button" aria-pressed="false"></button></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') + '><div class="platform"></div><i class="dock-anchor" aria-hidden="true"></i><span class="sleep" aria-hidden="true">z<i>z</i></span></div>').join('') + '</div>' +
         '<div class="road" aria-hidden="true"></div><div class="lanes">' +
         this.queues.map((_, index) => '<div class="lane">' +
@@ -964,8 +987,14 @@
       this.platforms = [...this.stage.querySelectorAll('.platform-space')];
       this.lanes = [...this.stage.querySelectorAll('.lane')];
       this.renderer = new PixelRenderer(this.stage);
-      this.observer = new ResizeObserver(() => { this.dirty = true; });
+      const head = app.querySelector('.play-head');
+      this.observer = new ResizeObserver(() => {
+        this.stage.style.setProperty('--board-top', (head.offsetTop + head.offsetHeight + 5) + 'px');
+        this.dirty = true;
+      });
       this.observer.observe(this.stage);
+      this.observer.observe(head);
+      this.mountZoom();
       this.relabel();
       this.refreshSlots();
       this.progress();
@@ -984,7 +1013,53 @@
       this.animation = requestAnimationFrame(now => this.frame(now));
     }
 
+    mountZoom() {
+      const canvas = this.renderer.canvas;
+      const board = canvas.parentElement;
+      const button = document.getElementById('board-zoom');
+      let drag = null;
+      const pan = (x, y) => {
+        this.renderer.panBoard(x, y);
+        this.dirty = true;
+      };
+      button.onclick = () => {
+        const zoomed = this.renderer.toggleZoom();
+        board.classList.toggle('zoomed', zoomed);
+        canvas.tabIndex = zoomed ? 0 : -1;
+        this.relabelZoom();
+        this.dirty = true;
+      };
+      canvas.onpointerdown = event => {
+        if (this.renderer.zoom === 1 || !event.isPrimary || event.button !== 0) return;
+        canvas.setPointerCapture(event.pointerId);
+        drag = [event.clientX, event.clientY];
+      };
+      canvas.onpointermove = event => {
+        if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
+        pan(event.clientX - drag[0], event.clientY - drag[1]);
+        drag = [event.clientX, event.clientY];
+      };
+      canvas.onlostpointercapture = () => { drag = null; };
+      canvas.onkeydown = event => {
+        const directions = { ArrowLeft: [28, 0], ArrowRight: [-28, 0], ArrowUp: [0, 28], ArrowDown: [0, -28] };
+        const delta = directions[event.key];
+        if (!delta || this.renderer.zoom === 1) return;
+        event.preventDefault();
+        pan(...delta);
+      };
+    }
+
+    relabelZoom() {
+      const button = document.getElementById('board-zoom');
+      const zoomed = this.renderer.zoom > 1;
+      button.textContent = zoomed ? '−' : '+';
+      button.ariaLabel = t(zoomed ? 'zoomOut' : 'zoomIn');
+      button.title = zoomed ? t('zoomOut') + ' · ' + t('zoomHint') : t('zoomIn');
+      button.setAttribute('aria-pressed', String(zoomed));
+    }
+
     relabel() {
+      this.relabelZoom();
       document.getElementById('stage-title').textContent = this.entry?.name || levelName(this.index);
       html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
       html('aid-heading', t(this.strict ? 'strict' : 'helpers'));

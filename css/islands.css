@@ -577,10 +577,19 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 }
 .custom-rating .icon { width: 12px; height: 12px; }
 
-.reference-my-levels {
-  position: absolute; z-index: 4; inset: auto auto 2% 5%;
-  min-height: 32px; padding: 0 2cqw; border: 2px solid #ffc763; border-radius: 9px;
-  color: #fff0d0; background: #562f36; font: 900 clamp(11px,3.8cqw,18px)/1 Cairo,sans-serif;
+.home-map-switch {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 4px;
+  margin: 8px auto 0;
+}
+.reference-map .home-map-switch {
+  position: absolute; z-index: 4; left: 3%; right: 3%; bottom: 1.3%; margin: 0;
+}
+.home-map-switch button {
+  min-height: 32px; padding: 2px .65em; border: 1px solid #ffc763; border-radius: 9px;
+  color: #fff0d0; background: #301f36; font: 900 clamp(11px,3.8cqw,17px)/1.2 Cairo,sans-serif;
+}
+.home-map-switch button[aria-pressed=true] {
+  color: #2f1e0e; background: #ffd273; box-shadow: inset 0 0 0 1px #fff3cc;
 }
 .custom-card { display: grid; gap: 5px; min-width: 0; align-content: start; }
 .custom-card .level-card { width: 100%; min-width: 0; }

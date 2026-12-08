@@ -473,13 +473,14 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none;
   margin: 0; border: 0; padding: 0; background: none; box-shadow: none;
 }
-.sky-play .game-stage .board { position: absolute; inset: 12.5% 1.4% auto; width: 97.2%; height: 43.6%; margin: 0; }
+.sky-play .game-stage .board { position: absolute; inset: var(--board-top, 12%) .4% calc(43.6% + 4px); width: auto; height: auto; margin: 0;
+  background: none; }
 .sky-play .game-stage .platforms {
-  position: absolute; inset: 56.4% 0 auto; display: block; width: 100%; height: 5.6%;
+  position: absolute; z-index: 2; inset: 56.4% 0 auto; display: block; width: 100%; height: 5.6%;
   margin: 0; background: none; border: 0; box-shadow: none;
 }
 .sky-play .platform-space {
-  --dock-center: 22%;
+  --dock-center: 12%;
   position: absolute; inset: 0 auto 0 var(--route-x); width: 14.8%; translate: -50%;
 }
 .sky-play .platform-space:nth-child(1) { --route-x: 10.63%; }
@@ -648,3 +649,13 @@ dialog[data-kind=win][open] {
 .sky-play #stage-title {
   display: block; align-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+
+#board-zoom {
+  position: absolute; z-index: 2; top: 10px; right: 10px;
+  min-width: 29px; min-height: 29px; padding: 0;
+  border: 1px solid #a7c7ec; border-radius: 7px;
+  color: #fff; background: #101c42e8; font: 800 20px/1 system-ui,sans-serif;
+}
+.zoomed #board { touch-action: none; cursor: grab; }
+.zoomed #board:active { cursor: grabbing; }

@@ -100,21 +100,32 @@
     return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, bounds, custom) {
+  function drawBarrier(ctx, board, view, bounds, custom) {
+    const { width, height, dx, dy, size, inset } = view;
     const { left, right, top, bottom, cells } = bounds;
-    const frame = Math.max(1.05, Math.min(5, size * .4));
-    const frameLeft = dx + left * size;
-    const frameRight = dx + (right + 1) * size;
+    const frame = Math.min(4, inset * .73);
+    const frameLeft = inset;
+    const frameRight = width - inset;
+    const upper = inset;
+    const lower = height - inset;
+    ctx.fillStyle = '#102d64';
+    ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
+    ctx.clip();
     for (let row = top; row <= bottom; row++) {
       const start = row * board.width;
       const y = dy + row * size;
+      if (y + size < upper || y > lower) continue;
       for (let col = left; col <= right; col++) {
         const index = start + col;
-        if (cells[index]) continue;
-        const passage = !board.walls[index] && custom && col > left && col < right && row > top && row < bottom;
         const x = dx + col * size;
-        ctx.fillStyle = passage ? '#152b52' : '#102d64';
-        ctx.fillRect(x, y, size + .15, size + .15);
+        if (cells[index] || x + size < frameLeft || x > frameRight) continue;
+        if (!board.walls[index] && custom && col > left && col < right && row > top && row < bottom) {
+          ctx.fillStyle = '#152b52';
+          ctx.fillRect(x, y, size + .15, size + .15);
+        }
         if (size >= 8) {
           ctx.strokeStyle = '#7099de25';
           ctx.lineWidth = .55;
@@ -122,8 +133,7 @@
         }
       }
     }
-    const upper = dy + top * size;
-    const lower = dy + (bottom + 1) * size + frame * 1.25;
+    ctx.restore();
     // The bottom row of walls records the original openings even after pixels are eaten.
     ctx.beginPath();
     ctx.moveTo(frameLeft + frame, lower);
@@ -163,6 +173,20 @@
       this.effects = stage.querySelector('#effects');
       this.particles = [];
       this.travelers = [];
+      this.zoom = 1;
+      this.panX = 0;
+      this.panY = 0;
+    }
+
+    toggleZoom() {
+      this.zoom = this.zoom > 1 ? 1 : 1.75;
+      this.panX = this.panY = 0;
+      return this.zoom > 1;
+    }
+
+    panBoard(dx, dy) {
+      this.panX += dx;
+      this.panY += dy;
     }
 
     board(level, board, shape) {
@@ -173,9 +197,20 @@
       }
       const { left, right, top, bottom } = this.bounds;
       const custom = level.category === 'customLevel';
-      const size = Math.min((width - 14) / (right - left + 1), (height - 24) / (bottom - top + 1), 36);
-      const dx = (width - size * (left + right + 1)) / 2;
-      const dy = (height - size * (top + bottom + 1)) / 2 - 3;
+      const inset = Math.min(5, width * .02);
+      const columns = right - left + 1;
+      const rows = bottom - top + 1;
+      const base = Math.min((width - 2 * inset - 2) / columns, (height - 2 * inset - 2) / rows);
+      const size = base * this.zoom;
+      const maxPanX = Math.max(0, (columns * size - width + 2 * inset) / 2);
+      const maxPanY = Math.max(0, (rows * size - height + 2 * inset) / 2);
+      this.panX = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
+      this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
+      const dx = (width - size * (left + right + 1)) / 2 + this.panX;
+      const dy = this.zoom > 1 && maxPanY
+        ? (height - size * (top + bottom + 1)) / 2 + this.panY
+        : height - inset - 1 - (bottom + 1) * size;
+      const view = { width, height, dx, dy, size, inset };
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const spriteKey = [size, shape, ratio].join(':');
       if (this.spriteLevel !== level || this.spriteKey !== spriteKey) {
@@ -192,7 +227,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, dx, dy, size, this.bounds, custom);
+        drawBarrier(terrainCtx, board, view, this.bounds, custom);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
@@ -203,12 +238,18 @@
       ctx.resetTransform();
       ctx.drawImage(this.terrain, 0, 0);
       ctx.restore();
-      this.layout = { size, dx, dy };
+      this.layout = view;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(inset, inset, width - 2 * inset, height - 2 * inset);
+      ctx.clip();
       for (let index = 0; index < board.cells.length; index++) {
         const color = board.cells[index];
         if (!color) continue;
         const x = dx + (index % level.w + .5) * size;
         const y = dy + (Math.floor(index / level.w) + .5) * size;
+        if (x + size / 2 < inset || x - size / 2 > width - inset ||
+            y + size / 2 < inset || y - size / 2 > height - inset) continue;
         if (custom && (shape === 'square' || shape === 'round')) {
           const left = Math.round((x - size / 2) * ratio) / ratio;
           const top = Math.round((y - size / 2) * ratio) / ratio;
@@ -225,6 +266,7 @@
           ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);
         }
       }
+      ctx.restore();
     }
 
     point(element, x = .5, y = .5) {
@@ -234,9 +276,12 @@
     }
 
     bite(index, width, color, mouth, shape, duration, onImpact) {
-      const { size, dx, dy } = this.layout;
+      const { size, dx, dy, inset, width: canvasWidth, height: canvasHeight } = this.layout;
       const [x, y] = this.point(this.canvas, 0, 0);
-      const from = [x + dx + (index % width + .5) * size, y + dy + (Math.floor(index / width) + .5) * size];
+      const tileX = dx + (index % width + .5) * size;
+      const tileY = dy + (Math.floor(index / width) + .5) * size;
+      const from = [x + Math.max(inset, Math.min(canvasWidth - inset, tileX)),
+        y + Math.max(inset, Math.min(canvasHeight - inset, tileY))];
       const start = performance.now();
       const light = this.swatches.get(color);
       this.particles.push({ from, to: this.point(mouth), size, shape, color: light.fill, light,
