@@ -82,60 +82,72 @@
     return { canvas, extent: canvas.width / ratio };
   }
 
-  function drawBarrier(ctx, board, dx, dy, size, width, original) {
-    const first = Math.floor(-dx / size);
-    const last = Math.ceil((width - dx) / size);
-    const firstWall = board.walls.findIndex(Boolean);
-    if (firstWall === -1) return;
-    const top = Math.floor(firstWall / board.width);
-    const bottom = Math.floor(board.walls.findLastIndex(Boolean) / board.width);
-    const frame = Math.min(6, size * .42);
-    const edge = frame + 1;
+  function artworkBounds(level) {
+    const cells = window.PixelEngine.decode(level);
+    let left = level.w;
+    let right = 0;
+    let top = level.h;
+    let bottom = 0;
+    for (const [index, cell] of cells.entries()) {
+      if (!cell) continue;
+      const col = index % level.w;
+      const row = Math.floor(index / level.w);
+      left = Math.min(left, col);
+      right = Math.max(right, col);
+      top = Math.min(top, row);
+      bottom = Math.max(bottom, row);
+    }
+    return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
+  }
+
+  function drawBarrier(ctx, board, dx, dy, size, bounds, custom) {
+    const { left, right, top, bottom, cells } = bounds;
+    const frame = Math.max(1.05, Math.min(5, size * .4));
+    const frameLeft = dx + left * size;
+    const frameRight = dx + (right + 1) * size;
     for (let row = top; row <= bottom; row++) {
       const start = row * board.width;
-      const walls = board.walls.subarray(start, start + board.width);
       const y = dy + row * size;
-      for (let col = first; col < last; col++) {
-        const inside = col > 0 && col < board.width - 1;
-        const passage = inside && !walls[col];
-        if (passage && (!original || original[start + col])) continue;
+      for (let col = left; col <= right; col++) {
+        const index = start + col;
+        if (cells[index]) continue;
+        const passage = !board.walls[index] && custom && col > left && col < right && row > top && row < bottom;
         const x = dx + col * size;
-        const left = Math.max(edge, x);
-        const right = Math.min(width - edge, x + size);
-        if (right <= left) continue;
-        ctx.fillStyle = passage ? '#152b52' : (row + col) % 2 ? '#0d2866' : '#102e70';
-        ctx.fillRect(left, y, right - left + .15, size + .15);
-        ctx.strokeStyle = '#7099de44';
-        ctx.lineWidth = .65;
-        if (size >= 4 && x >= edge && x + size <= width - edge) ctx.strokeRect(x, y, size, size);
+        ctx.fillStyle = passage ? '#152b52' : '#102d64';
+        ctx.fillRect(x, y, size + .15, size + .15);
+        if (size >= 8) {
+          ctx.strokeStyle = '#7099de25';
+          ctx.lineWidth = .55;
+          ctx.strokeRect(x, y, size, size);
+        }
       }
     }
     const upper = dy + top * size;
     const lower = dy + (bottom + 1) * size + frame * 1.25;
     // The bottom row of walls records the original openings even after pixels are eaten.
     ctx.beginPath();
-    ctx.moveTo(edge + frame, lower);
-    ctx.lineTo(edge, lower - frame);
-    ctx.lineTo(edge, upper + frame);
-    ctx.lineTo(edge + frame, upper);
-    ctx.lineTo(width - edge - frame, upper);
-    ctx.lineTo(width - edge, upper + frame);
-    ctx.lineTo(width - edge, lower - frame);
-    ctx.lineTo(width - edge - frame, lower);
+    ctx.moveTo(frameLeft + frame, lower);
+    ctx.lineTo(frameLeft, lower - frame);
+    ctx.lineTo(frameLeft, upper + frame);
+    ctx.lineTo(frameLeft + frame, upper);
+    ctx.lineTo(frameRight - frame, upper);
+    ctx.lineTo(frameRight, upper + frame);
+    ctx.lineTo(frameRight, lower - frame);
+    ctx.lineTo(frameRight - frame, lower);
     const bottomStart = bottom * board.width;
-    let segmentStart = edge + frame;
-    for (let col = 1; col < board.width - 1; col++) {
-      if (board.walls[bottomStart + col]) continue;
-      const openingLeft = Math.min(width - edge - frame, Math.max(segmentStart, dx + col * size));
+    let segmentStart = frameLeft + frame;
+    for (let col = left + 1; col < right; col++) {
+      if (!cells[bottomStart + col]) continue;
+      const openingLeft = Math.min(frameRight - frame, Math.max(segmentStart, dx + col * size));
       if (openingLeft > segmentStart) {
         ctx.moveTo(segmentStart, lower);
         ctx.lineTo(openingLeft, lower);
       }
-      segmentStart = Math.min(width - edge - frame, Math.max(segmentStart, dx + (col + 1) * size));
+      segmentStart = Math.min(frameRight - frame, Math.max(segmentStart, dx + (col + 1) * size));
     }
-    if (segmentStart < width - edge - frame) {
+    if (segmentStart < frameRight - frame) {
       ctx.moveTo(segmentStart, lower);
-      ctx.lineTo(width - edge - frame, lower);
+      ctx.lineTo(frameRight - frame, lower);
     }
     for (const [weight, color] of [[2.5, '#0b1332'], [1.5, '#8497af'], [.58, '#e8f4fc']]) {
       ctx.lineWidth = frame * weight;
@@ -155,10 +167,15 @@
 
     board(level, board, shape) {
       const { ctx, width, height } = align(this.canvas);
-      const size = Math.min((width - 10) / Math.max(1, level.w - 2),
-        (height - 12) / Math.max(1, level.h - 2), 36);
-      const dx = (width - size * level.w) / 2;
-      const dy = (height - size * level.h) / 2;
+      if (this.boundsLevel !== level) {
+        this.boundsLevel = level;
+        this.bounds = artworkBounds(level);
+      }
+      const { left, right, top, bottom } = this.bounds;
+      const custom = level.category === 'customLevel';
+      const size = Math.min((width - 14) / (right - left + 1), (height - 24) / (bottom - top + 1), 36);
+      const dx = (width - size * (left + right + 1)) / 2;
+      const dy = (height - size * (top + bottom + 1)) / 2 - 3;
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const spriteKey = [size, shape, ratio].join(':');
       if (this.spriteLevel !== level || this.spriteKey !== spriteKey) {
@@ -175,8 +192,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        const original = level.category === 'customLevel' ? window.PixelEngine.decode(level) : null;
-        drawBarrier(terrainCtx, board, dx, dy, size, width, original);
+        drawBarrier(terrainCtx, board, dx, dy, size, this.bounds, custom);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
@@ -193,13 +209,17 @@
         if (!color) continue;
         const x = dx + (index % level.w + .5) * size;
         const y = dy + (Math.floor(index / level.w) + .5) * size;
-        if (level.category === 'customLevel' && (shape === 'square' || (shape === 'round' && size < 3))) {
+        if (custom && (shape === 'square' || shape === 'round')) {
           const left = Math.round((x - size / 2) * ratio) / ratio;
           const top = Math.round((y - size / 2) * ratio) / ratio;
           const right = Math.round((x + size / 2) * ratio) / ratio;
           const bottom = Math.round((y + size / 2) * ratio) / ratio;
           ctx.fillStyle = level.colors[color - 1];
-          ctx.fillRect(left, top, right - left, bottom - top);
+          if (shape === 'round' && size >= 4) {
+            ctx.beginPath();
+            ctx.roundRect(left, top, right - left, bottom - top, Math.min(1, size * .11));
+            ctx.fill();
+          } else ctx.fillRect(left, top, right - left, bottom - top);
         } else {
           const { canvas, extent } = this.sprites[color - 1];
           ctx.drawImage(canvas, x - extent / 2, y - extent / 2, extent, extent);

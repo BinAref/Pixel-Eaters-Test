@@ -473,7 +473,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none;
   margin: 0; border: 0; padding: 0; background: none; box-shadow: none;
 }
-.sky-play .game-stage .board { position: absolute; inset: 19% 3% auto; width: 94%; height: 35%; margin: 0; }
+.sky-play .game-stage .board { position: absolute; inset: 12.5% 1.4% auto; width: 97.2%; height: 43.6%; margin: 0; }
 .sky-play .game-stage .platforms {
   position: absolute; inset: 56.4% 0 auto; display: block; width: 100%; height: 5.6%;
   margin: 0; background: none; border: 0; box-shadow: none;

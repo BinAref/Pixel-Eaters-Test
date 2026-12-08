@@ -1,8 +1,9 @@
 (() => {
   const { Board, laneCount } = window.PixelEngine;
 
-  const paletteLimit = 20;
-  const mergeDistance = .055;
+  const extractionVersion = 2;
+  const paletteLimit = 24;
+  const mergeDistance = .044;
 
   // OKLab keeps the threshold consistent across hues and brightness levels.
   function perceptual(rgb) {
@@ -18,31 +19,88 @@
       .02590 * l + .78277 * m - .80867 * s];
   }
 
+  function colorDistance(a, b) {
+    return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  }
+
   function paletteFor(samples) {
-    const groups = [];
     const ordered = [...samples.values()].sort((a, b) => b.count - a.count);
     for (const sample of ordered) {
-      const lab = perceptual(sample.rgb);
-      let nearest = null;
-      let distance = Infinity;
-      for (const group of groups) {
-        const error = lab.reduce((sum, channel, axis) => sum + (channel - group.lab[axis]) ** 2, 0);
-        if (error < distance) {
-          distance = error;
-          nearest = group;
+      sample.rgb = sample.rgb.map(channel => channel / sample.count);
+      sample.lab = perceptual(sample.rgb);
+      sample.distance = Infinity;
+    }
+    const groups = [];
+    let seed = ordered[0];
+    while (seed && groups.length < paletteLimit) {
+      groups.push({ rgb: seed.rgb, lab: seed.lab });
+      const center = seed.lab;
+      seed = null;
+      let best = 0;
+      for (const sample of ordered) {
+        sample.distance = Math.min(sample.distance, colorDistance(sample.lab, center));
+        const score = sample.distance * Math.log2(1 + sample.count);
+        if (sample.distance > mergeDistance ** 2 && score > best) {
+          best = score;
+          seed = sample;
         }
       }
-      if (!nearest || (distance > mergeDistance ** 2 && groups.length < paletteLimit)) {
-        nearest = { lab, rgb: sample.rgb, count: 0, index: groups.length + 1 };
-        groups.push(nearest);
+    }
+
+    // Reassign every color after selecting the palette to reduce order-dependent shifts.
+    for (let pass = 0; pass <= 2; pass++) {
+      const sums = groups.map(() => [0, 0, 0, 0]);
+      for (const sample of ordered) {
+        let nearest = 0;
+        let best = Infinity;
+        for (const [index, group] of groups.entries()) {
+          const distance = colorDistance(sample.lab, group.lab);
+          if (distance < best) {
+            nearest = index;
+            best = distance;
+          }
+        }
+        sample.index = nearest + 1;
+        const sum = sums[nearest];
+        for (let channel = 0; channel < 3; channel++) sum[channel] += sample.rgb[channel] * sample.count;
+        sum[3] += sample.count;
       }
-      const weight = sample.count / (nearest.count + sample.count);
-      nearest.lab = nearest.lab.map((channel, axis) => channel + (lab[axis] - channel) * weight);
-      nearest.rgb = nearest.rgb.map((channel, axis) => channel + (sample.rgb[axis] - channel) * weight);
-      nearest.count += sample.count;
-      sample.index = nearest.index;
+      if (pass === 2) break;
+      for (const [index, group] of groups.entries()) {
+        const [r, g, b, count] = sums[index];
+        if (!count) continue;
+        group.rgb = [r / count, g / count, b / count];
+        group.lab = perceptual(group.rgb);
+      }
     }
     return groups.map(group => group.rgb.map(Math.round));
+  }
+
+  function visibleSource(picture) {
+    const scan = document.createElement('canvas');
+    const scale = Math.min(1, 768 / Math.max(picture.naturalWidth, picture.naturalHeight));
+    scan.width = Math.max(1, Math.round(picture.naturalWidth * scale));
+    scan.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+    const context = scan.getContext('2d');
+    context.drawImage(picture, 0, 0, scan.width, scan.height);
+    const { data } = context.getImageData(0, 0, scan.width, scan.height);
+    let left = scan.width;
+    let top = scan.height;
+    let right = -1;
+    let bottom = -1;
+    for (let y = 0; y < scan.height; y++) {
+      for (let x = 0; x < scan.width; x++) {
+        if (data[(y * scan.width + x) * 4 + 3] < 96) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    if (right < left) throw Error('Empty image');
+    const xScale = picture.naturalWidth / scan.width;
+    const yScale = picture.naturalHeight / scan.height;
+    return [left * xScale, top * yScale, (right + 1 - left) * xScale, (bottom + 1 - top) * yScale];
   }
 
   function biteSequence(board) {
@@ -125,13 +183,14 @@
     try {
       picture.src = url;
       await picture.decode();
-      const maxEdge = 160;
-      const scale = Math.min(1, maxEdge / Math.max(picture.naturalWidth, picture.naturalHeight));
-      canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));
+      const source = visibleSource(picture);
+      const [, , sourceWidth, sourceHeight] = source;
+      const scale = Math.min(1, 160 / Math.max(sourceWidth, sourceHeight));
+      canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+      canvas.height = Math.max(1, Math.round(sourceHeight * scale));
       const context = canvas.getContext('2d');
       context.imageSmoothingEnabled = false;
-      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      context.drawImage(picture, ...source, 0, 0, canvas.width, canvas.height);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -146,21 +205,26 @@
       if (data.data[offset + 3] < 96) continue;
       const rgb = Array.from(data.data.subarray(offset, offset + 3));
       const key = rgb.map(value => value >> 3).join(',');
-      if (!samples.has(key)) samples.set(key, { rgb, count: 0 });
+      if (!samples.has(key)) samples.set(key, { rgb: [0, 0, 0], count: 0 });
       const sample = samples.get(key);
       sample.count++;
+      for (let channel = 0; channel < 3; channel++) sample.rgb[channel] += rgb[channel];
       indexed[index] = sample;
     }
     if (!samples.size) throw Error('Empty image');
-    const palette = paletteFor(samples);
+    const extracted = paletteFor(samples);
+    const used = [...new Set([...samples.values()].map(sample => sample.index))];
+    const compact = new Map(used.map((index, offset) => [index, offset + 1]));
+    const palette = used.map(index => extracted[index - 1]);
     const colors = palette.map(rgb => '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join(''));
     const w = canvas.width + 4;
     const h = canvas.height + 4;
     const cells = new Uint8Array(w * h);
     data.data.fill(0);
     indexed.forEach((sample, index) => {
-      cells[(Math.floor(index / canvas.width) + 2) * w + index % canvas.width + 2] = sample.index;
-      data.data.set([...palette[sample.index - 1], 255], index * 4);
+      const color = compact.get(sample.index);
+      cells[(Math.floor(index / canvas.width) + 2) * w + index % canvas.width + 2] = color;
+      data.data.set([...palette[color - 1], 255], index * 4);
     });
     ctx.putImageData(data, 0, 0);
     const thumb = canvas.toDataURL('image/png').split(',')[1];
@@ -181,10 +245,10 @@
       if (last > 0 && runs[last - 1] === cell && runs[last] < 255) runs[last]++;
       else runs.push(cell, 1);
     }
-    return { w, h, colors, thumb, category: 'customLevel',
+    return { w, h, colors, thumb, category: 'customLevel', extractionVersion, targetDifficulty,
       pixels: btoa(String.fromCharCode(...runs)), wall: btoa(String.fromCharCode(...bits)),
       ...queuesFor(new Board(w, h, cells, walls), colors.length, targetDifficulty) };
   }
 
-  window.PixelCustomLevel = { create };
+  window.PixelCustomLevel = { create, extractionVersion };
 })();

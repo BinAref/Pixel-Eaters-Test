@@ -72,6 +72,7 @@
     mapRound: ['الجولة', 'Round'],
     unplaceLevel: ['إزالة من الخريطة', 'Remove from map'],
     slotTaken: ['هذه الجولة فيها مرحلة أخرى. اختر جولة مختلفة.', 'Another stage occupies this round. Choose a different round.'],
+    refreshPalette: ['تحسين الألوان', 'Improve colors'],
     saveCustomError: ['تعذّر الحفظ على هذا الجهاز.', 'Could not save on this device.'],
     searchCustom: ['ابحث بالاسم أو الرقم', 'Search by name or number'],
     noCustom: ['أنشئ مرحلة من صورة لتظهر هنا.', 'Create a stage from an image to see it here.'],
@@ -403,8 +404,11 @@
       '<img src="' + image(entry.level) + '" loading="lazy" alt="">' +
       (entry.stars ? starRating(entry.stars, 'card-stars') : '') + '</span><span class="card-meta"><span><strong>' +
       escapeHTML(entry.name) + '</strong><small>' + (entry.slot === undefined ? t('unassigned') : slotLabel(entry.slot)) +
-      '</small></span>' + grade(entry.level) + '</span></button><button class="secondary" data-place-id="' + entry.id +
-      '">' + t('placeLevel') + '</button></article>').join('');
+      '</small></span>' + grade(entry.level) + '</span></button><div class="custom-card-actions"><button class="secondary" data-place-id="' +
+      entry.id + '">' + t('placeLevel') + '</button>' +
+      (entry.level.extractionVersion !== window.PixelCustomLevel.extractionVersion && entry.original ?
+        '<button class="secondary" data-refresh-id="' + entry.id + '">' + t('refreshPalette') + '</button>' : '') +
+      '</div></article>').join('');
   }
 
   function showCustomMap(enabled) {
@@ -454,7 +458,7 @@
   function library() {
     const personal = screen === 'my-levels';
     const state = personal ? myLibraryState : libraryState;
-    const collection = personal ? [...customLevels.values()].sort((a, b) => a.createdAt - b.createdAt) : levels;
+    const collection = () => personal ? [...customLevels.values()].sort((a, b) => a.createdAt - b.createdAt) : levels;
     const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
     const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
     app.innerHTML = '<section class="screen library"><div class="library-top"><div><h1>' + t(personal ? 'myLevels' : 'choose') +
@@ -493,11 +497,11 @@
       document.getElementById('catalog-filters').classList.toggle('expanded', state.expanded);
     }
 
-    function matches() {
+    function matches(items) {
       const query = state.query.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
         .replace(/^0+(?=\d)/, '');
       const filter = state.difficulty;
-      const entries = collection.flatMap((item, index) => {
+      const entries = items.flatMap((item, index) => {
         const level = personal ? item.level : item;
         const matchesGrade = !filter || (filter.startsWith('range-')
           ? Math.floor((level.difficulty - 1) / 10) === Number(filter.slice(6))
@@ -508,7 +512,7 @@
         return matchesSearch && matchesGrade && (!state.category || category === state.category) ? [index] : [];
       });
       if (state.order.startsWith('grade')) {
-        const difficultyOf = index => personal ? collection[index].level.difficulty : levels[index].difficulty;
+        const difficultyOf = index => personal ? items[index].level.difficulty : levels[index].difficulty;
         entries.sort((a, b) => difficultyOf(a) - difficultyOf(b) || a - b);
       }
       if (state.order.endsWith('Down')) entries.reverse();
@@ -516,17 +520,18 @@
     }
 
     function update() {
-      const entries = matches();
+      const items = collection();
+      const entries = matches(items);
       randomButton.disabled = !entries.length;
       const small = innerWidth <= 660;
       const size = small ? (innerHeight < 740 || state.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
       const total = Math.max(1, Math.ceil(entries.length / size));
       state.page = Math.max(0, Math.min(total - 1, state.page));
       const offset = state.page * size;
-      html('results-count', entries.length + ' / ' + collection.length + ' ' + t('levels'));
+      html('results-count', entries.length + ' / ' + items.length + ' ' + t('levels'));
       const visible = entries.slice(offset, offset + size);
-      html('level-cards', entries.length ? (personal ? customCards(visible.map(index => collection[index])) : cards(visible)) :
-        '<p class="empty-results">' + t(personal && !collection.length ? 'noCustom' : 'noResults') + '</p>');
+      html('level-cards', entries.length ? (personal ? customCards(visible.map(index => items[index])) : cards(visible)) :
+        '<p class="empty-results">' + t(personal && !items.length ? 'noCustom' : 'noResults') + '</p>');
       const pageInput = document.getElementById('page-number');
       pageInput.value = state.page + 1;
       pageInput.max = total;
@@ -552,10 +557,11 @@
       update();
     };
     click('random', () => {
-      const pool = matches();
+      const items = collection();
+      const pool = matches(items);
       if (!pool.length) return;
       const index = pool[Math.floor(Math.random() * pool.length)];
-      if (personal) start(-1, true, collection[index].id);
+      if (personal) start(-1, true, items[index].id);
       else start(index);
     });
     libraryResize = update;
@@ -647,7 +653,29 @@
     window.scrollTo(0, 0);
   }
 
+  async function refreshPalette(button) {
+    const entry = customLevels.get(button.dataset.refreshId);
+    if (!entry?.original || button.disabled) return;
+    button.disabled = true;
+    button.textContent = t('creating');
+    try {
+      const level = await window.PixelCustomLevel.create(entry.original, entry.level.targetDifficulty ?? entry.level.difficulty);
+      const updated = await customStore.replacePuzzle(entry.id, level);
+      customLevels.set(entry.id, updated);
+      if (screen === 'my-levels') libraryResize?.();
+    } catch {
+      announce('saveCustomError');
+      button.disabled = false;
+      button.textContent = t('refreshPalette');
+    }
+  }
+
   app.addEventListener('click', event => {
+    const refresh = event.target.closest('[data-refresh-id]');
+    if (refresh) {
+      void refreshPalette(refresh);
+      return;
+    }
     const placement = event.target.closest('[data-place-id]');
     if (placement) {
       const entry = customLevels.get(placement.dataset.placeId);

@@ -51,6 +51,7 @@
       if (slot === undefined) delete entry.slot;
       else entry.slot = slot;
     }),
+    replacePuzzle: (id, level) => update(id, entry => { entry.level = level; }),
     rate: (id, stars) => update(id, entry => { entry.stars = Math.max(entry.stars || 0, stars); }),
   };
 })();

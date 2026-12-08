@@ -594,3 +594,5 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
   margin: 0; padding: 3px 8px; border-radius: 8px;
   color: #fff3da; background: #422638; text-align: center; font-size: 3.2cqw;
 }
+.custom-card-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.custom-card-actions .secondary { flex: 1 1 auto; min-height: 30px; padding: 3px 6px; }
