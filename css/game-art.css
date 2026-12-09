@@ -689,3 +689,11 @@ dialog[data-kind=win][open] {
 .sky-play #stage-title {
   display: block; align-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* The reserved dock picks up the approaching monster's color until landing. */
+.sky-play .platform-space.reserved::after {
+  content: ''; position: absolute; z-index: 2; left: 19%; right: 19%; top: 18%; height: 25%;
+  border-radius: 50%; pointer-events: none; border: 2px dashed var(--dock-color);
+  box-shadow: 0 0 3px #202133, inset 0 0 2px #202133;
+}
+.sky-play .eater-button.front:disabled { cursor: default; }

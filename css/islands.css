@@ -620,7 +620,7 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 .campaign-map .reference-hotspot:is(.reference-next,.reference-prev):disabled { background: #1118318a; border-radius: 14%; }
 .campaign-map .reference-title { left: 26%; right: 26%; width: auto; font-size: 4.8cqw; white-space: nowrap; }
 :root[lang=en] .campaign-map .reference-title { font-size: 4.2cqw; }
-.campaign-map.single-island .reference-dots {
+.campaign-map .reference-dots {
   top: 90.95%; left: 40.55%; width: 18.4cqw; height: 4.65cqw;
   justify-content: center; border: 1px solid #cc9dfa; border-radius: 14px; background: #292248;
 }

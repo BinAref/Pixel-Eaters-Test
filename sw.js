@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v23';
+const cacheName = cachePrefix + 'v24';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
@@ -16,17 +16,19 @@ const shell = [
     'character-frames.png', 'grass-dock.webp', 'stone-dock.webp', 'reference-settings.webp',
     'reference-pause.webp', 'outcome-win.webp', 'outcome-rescue.webp', 'outcome-loss.webp', 'challenge-island.webp', 'challenge-trophy.png',
   ].map(name => 'assets/interface/' + name),
-  ...[
-    '01-ice-chick', '02-sea-lighthouse', '03-garden-snail', '04-valley-train', '05-orchard-cat',
-    '06-moon-sailboat', '07-desert-robot', '08-emerald-waterfall', '09-lantern-festival', '10-star-whale',
-  ].map(name => 'assets/campaign/' + name + '.png'),
+  'assets/campaign/catalog.json',
 ];
 const shellURLs = new Set(shell.map(path => new URL(path, scope).href));
 const index = new URL('index.html', scope).href;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache =>
-    cache.addAll(shell.map(path => new Request(new URL(path, scope), { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    const reload = path => new Request(new URL(path, scope), { cache: 'reload' });
+    await cache.addAll(shell.map(reload));
+    const catalog = await (await cache.match(new URL('assets/campaign/catalog.json', scope))).json();
+    await cache.addAll(catalog.map(stage => reload('assets/campaign/' + stage.code + '.png')));
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -43,7 +45,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== scope.origin) return;
   url.search = '';
   const isEntry = event.request.mode === 'navigate' && (url.href === scope.href || url.href === index);
-  if (!isEntry && !shellURLs.has(url.href)) return;
+  const campaignArt = url.href.startsWith(new URL('assets/campaign/', scope).href) && url.pathname.endsWith('.png');
+  if (!isEntry && !campaignArt && !shellURLs.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const key = isEntry ? index : url.href;

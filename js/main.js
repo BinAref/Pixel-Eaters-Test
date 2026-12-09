@@ -85,6 +85,7 @@
     originalGallery: ['معرض المراحل الأساسية', 'Main stage gallery'],
     challengeGallery: ['معرض التحديات', 'Challenge gallery'],
     campaignIsland: ['الجزيرة البلّورية', 'Crystal Island'],
+    auroraIsland: ['جزيرة الشفق', 'Aurora Island'],
     challenges: ['التحديات', 'Challenges'],
     challengeIsland: ['جزيرة التحديات', 'Challenge Island'],
     availableStages: ['مراحل متاحة', 'stages available'],
@@ -158,6 +159,7 @@
     hintUnavailable: ['تعذّر العثور على حركة مؤكدة. جرّب مساعدة أخرى.', 'A safe move could not be confirmed. Try another helper.'],
     hinted: ['اختر الوحش المضيء.', 'Choose the highlighted monster.'],
     wait: ['الوحوش تأكل الآن. انتظر قليلًا.', 'The monsters are eating. Give them a moment.'],
+    reserved: ['منصة محجوزة لمفترس في الطريق', 'Platform reserved for an approaching monster'],
     full: ['لا يوجد مكان الآن. انتظر حتى تفرغ منصة.', 'No space right now. Wait for a platform to free up.'],
     blocked: ['المنصات ممتلئة، وكل الوحوش تنتظر لونًا يمكنها أكله.', 'The platforms are full and every monster is waiting for a color it can eat.'],
     won: ['أكلت كل البكسلات!', 'Every pixel eaten!'], lost: ['علقت الوحوش!', 'The monsters are stuck!'],
@@ -210,6 +212,7 @@
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
   const levelName = index => index === -1 ? t('customLevel') : t('level') + ' ' + (index + 1);
+  const campaignIslandTitle = page => page < 2 ? t(page ? 'auroraIsland' : 'campaignIsland') : t('islandTab') + ' ' + (page + 1);
   const islandPlaces = [
     ['وادي','Valley'], ['مرسى','Harbor'], ['روضة','Grove'], ['كهف','Cavern'], ['برج','Tower'],
     ['خليج','Bay'], ['قمّة','Peak'], ['سهل','Meadow'], ['واحة','Oasis'], ['بوّابة','Gate'],
@@ -413,10 +416,10 @@
       mapControl('home-map-toggle', personal ? 'originalIslands' : 'myIslands', 'island', Boolean(personal)) +
       mapControl('home-gallery', personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery', 'grid') +
       mapControl('home-challenges', 'challenges', 'trophy', !campaign && !personal, true) + '</nav>';
-    const title = personal ? t('islandTab') + ' ' + (page + 1) : campaign ? t('campaignIsland') + (page ? ' · ' + (page + 1) : '') : challengeIslandTitle(page);
+    const title = personal ? t('islandTab') + ' ' + (page + 1) : campaign ? campaignIslandTitle(page) : challengeIslandTitle(page);
     document.documentElement.classList.toggle('reference-home', Boolean(backdrop));
-    if (backdrop) app.innerHTML = '<section class="reference-map' + (campaign ? ' campaign-map' + (pageCount === 1 ? ' single-island' : '') : '') +
-      '" id="island-stage" aria-label="' + t(campaign ? 'campaignIsland' : personal ? 'myIslands' : 'challengeIsland') + '">' +
+    if (backdrop) app.innerHTML = '<section class="reference-map' + (campaign ? ' campaign-map' : '') +
+      '" id="island-stage" aria-label="' + (campaign ? campaignIslandTitle(page) : t(personal ? 'myIslands' : 'challengeIsland')) + '">' +
       '<img class="reference-backdrop" src="' + backdrop + '" alt="" draggable="false">' +
       (backdrop.startsWith('blob:') ? '' :
         '<img class="reference-foreground" src="' + backdrop + '" alt="" draggable="false">') +
@@ -639,7 +642,7 @@
       const spreadTitle = document.getElementById('spread-title');
       const island = Math.floor(visible[0] / 10);
       spreadTitle.hidden = personal || !visible.length || !visible.every(index => Math.floor(index / 10) === island);
-      spreadTitle.textContent = spreadTitle.hidden ? '' : campaign ? t('campaignIsland') : challengeIslandTitle(island);
+      spreadTitle.textContent = spreadTitle.hidden ? '' : campaign ? campaignIslandTitle(island) : challengeIslandTitle(island);
       html('level-cards', entries.length ? (personal ? customCards(visible.map(index => items[index])) : cards(visible, campaign)) :
         '<p class="empty-results">' + t(personal && !items.length ? 'noCustom' : 'noResults') + '</p>');
       const pageInput = document.getElementById('page-number');
@@ -1139,7 +1142,6 @@
       this.highlighted = null;
       this.finished = false;
       this.failed = false;
-      this.launching = false;
       this.dirty = true;
       this.milestone = 0;
       this.feedTime = 0;
@@ -1154,6 +1156,7 @@
 
     get speed() { return settings.speed === 'fast' ? .42 : 1; }
     get active() { return this.slots.filter(Boolean); }
+    get launching() { return this.slots.some(eater => eater?.arrival); }
     get capacity() { return this.strict ? 1 : this.unlocked ? 6 : 5; }
     get title() {
       return this.entry?.name || (this.campaign ? (this.index + 1) + ' · ' + campaignName(this.index) : levelName(this.index) + ' · ' + challengeName(this.index));
@@ -1309,9 +1312,10 @@
       this.renderer?.clear();
     }
 
-    refreshQueues() {
+    refreshQueues(changedLane) {
       this.stage.classList.toggle('picking', this.mode === 'pick');
       for (const [lane, queue] of this.queues.entries()) {
+        if (changedLane !== undefined && lane !== changedLane) continue;
         const line = this.lanes[lane].querySelector('.line');
         const scroll = line.scrollTop;
         const picking = this.mode === 'pick';
@@ -1354,6 +1358,7 @@
         const previousId = element.querySelector('.monster')?.dataset.id;
         element.classList.toggle('locked', locked);
         element.classList.toggle('occupied', occupied);
+        element.classList.toggle('reserved', Boolean(eater?.arrival));
         const old = element.querySelector('.monster');
         if (element.dataset.land !== String(locked)) {
           element.dataset.land = locked;
@@ -1379,7 +1384,7 @@
         const waiting = this.waiting(eater);
         element.classList.toggle('waiting', waiting);
         element.title = element.classList.contains('locked') ? t('locked') : waiting ? t('waiting') :
-          eater?.n && !eater.arrival ? t('eating') : '';
+          eater?.arrival ? t('reserved') : eater?.n ? t('eating') : '';
       });
       const pips = this.slots.slice(0, this.capacity).map(eater => {
         const tint = eater ? this.level.colors[eater.c - 1] : 'transparent';
@@ -1395,10 +1400,16 @@
     refreshAids() {
       const actionsAvailable = this.queues.some(queue => queue.length);
       const busy = this.launching;
+      const full = this.openSlot() < 0;
+      for (const lane of this.lanes) {
+        for (const button of lane.querySelectorAll('[data-eater]')) {
+          button.disabled = full || (!button.classList.contains('front') && this.mode !== 'pick');
+        }
+      }
       app.querySelector('.aid-buttons').innerHTML = Object.keys(this.aids).map(key => {
         let disabled = !this.aids[key] || busy || this.finished;
         if (key === 'slot') disabled ||= this.unlocked;
-        if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || this.openSlot() < 0;
+        if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || full;
         return '<button class="aid" data-aid="' + key + '" aria-label="' + t(key) + ' · ' + t('aidRemaining') + ' ' + this.aids[key] +
           '" aria-pressed="' + (this.mode === key) + '"' +
           (disabled ? ' disabled' : '') + '>' + panel(key === 'slot' ? 'cracked' : key) + '<span>' + t(key) + '</span><small class="aid-count">' + this.aids[key] + '</small></button>';
@@ -1439,7 +1450,7 @@
         announce('full');
         return;
       }
-      if (this.launching) return;
+      const wasPicking = this.mode === 'pick';
       const [eater] = queue.splice(position, 1);
       if (position > 0) this.aids.pick--;
       this.mode = '';
@@ -1450,7 +1461,7 @@
       eater.arrival = performance.now() + duration;
       eater.dock = slot;
       this.slots[slot] = eater;
-      this.launching = true;
+      this.refreshSlots();
       this.stage.classList.add('in-transit');
       this.stalledAt = null;
       if (settings.effects) {
@@ -1459,7 +1470,8 @@
         this.renderer.launch(template.content.firstElementChild, this.lanes[lane].querySelector('[data-eater="' + id + '"]'), this.platforms[slot], duration);
       }
       audio.play('launch');
-      this.refreshQueues();
+      this.stage.querySelector('.eater-button.hinted')?.classList.remove('hinted');
+      this.refreshQueues(wasPicking ? undefined : lane);
       if (settings.effects) {
         this.lanes[lane].querySelectorAll('.eater-button').forEach((button, index) => {
           button.animate([{ transform: 'translateY(8px)', opacity: .4 }, { transform: 'translateY(0)' }],
@@ -1568,8 +1580,7 @@
         if (eater.arrival) {
           if (now < eater.arrival) continue;
           eater.arrival = 0;
-          this.launching = false;
-          this.stage.classList.remove('in-transit');
+          this.stage.classList.toggle('in-transit', this.launching);
           audio.play('land');
           this.refreshSlots();
           this.refreshAids();

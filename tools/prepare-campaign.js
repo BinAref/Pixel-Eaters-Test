@@ -38,6 +38,58 @@ function planQueues(level, difficulty, capacity) {
   return { queues, solution };
 }
 
+// Spread the known solution across four queues. Score other visible heads by
+// whether they can finish from the same board position as the intended move.
+function tuneQueues(level, plan, difficulty) {
+  const board = boardFor(level);
+  const original = plan.queues.map(queue => [...queue]);
+  const steps = plan.solution.map(lane => {
+    const [color, take] = original[lane].shift();
+    const reachable = new Map(Array.from(board.frontier.keys(), c => [c, board.reachableCount(c)]));
+    for (let i = 0; i < take; i++) board.bite(color);
+    return { color, take, reachable };
+  });
+  const canFinish = (step, other) => (step.reachable.get(other.color) || 0) >= other.take;
+  const target = .78 - .019 * (difficulty - 11);
+  let seed = 7919 * difficulty;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  let best;
+  for (let attempt = 0; attempt < 256; attempt++) {
+    const lines = Array.from({ length: laneCount }, () => []);
+    const solution = new Array(steps.length);
+    const pressure = (attempt % 10) - 4;
+    for (let i = steps.length - 1; i >= 0; i--) {
+      let chosen = i % laneCount;
+      if (i >= laneCount) {
+        let bestScore = -Infinity;
+        for (const [lane, line] of lines.entries()) {
+          // Replacing this head hides it behind the intended move.
+          const knownSafe = line.length && canFinish(steps[i], line.at(-1));
+          const score = pressure * Number(knownSafe) - line.length * .7 + random() * 2;
+          if (score > bestScore) { bestScore = score; chosen = lane; }
+        }
+      }
+      lines[chosen].push(steps[i]);
+      solution[i] = chosen;
+    }
+    const queues = lines.map(line => line.reverse().map(({color, take}) => [color, take]));
+    const heads = Array(laneCount).fill(0);
+    let safe = 0;
+    let alternatives = 0;
+    for (const [i, chosen] of solution.entries()) {
+      for (const [lane, line] of lines.entries()) {
+        if (lane === chosen || heads[lane] >= line.length) continue;
+        alternatives++;
+        if (canFinish(steps[i], line[heads[lane]])) safe++;
+      }
+      heads[chosen]++;
+    }
+    const difference = Math.abs(safe / Math.max(1, alternatives) - target);
+    if (!best || difference < best.difference) best = { difference, queues, solution };
+  }
+  return { queues: best.queues, solution: best.solution };
+}
+
 const [input, output] = process.argv.slice(2);
 const artwork = JSON.parse(fs.readFileSync(input, 'utf8'));
 let previousMoves = 0;
@@ -51,9 +103,10 @@ const campaign = artwork.map(({ cells, ...art }, index) => {
   let capacity = Math.max(12, Math.min(99, Math.ceil(cells.length / targetMoves)));
   let plan = planQueues(level, difficulty, capacity);
   // Give each introductory round a longer solution while keeping the generous opening.
-  while (index < 10 && plan.solution.length <= previousMoves && capacity > 1) {
+  while (index < 20 && plan.solution.length <= previousMoves && capacity > 1) {
     plan = planQueues(level, difficulty, --capacity);
   }
+  if (difficulty >= 11 && difficulty <= 20) plan = tuneQueues(level, plan, difficulty);
   previousMoves = plan.solution.length;
   return { ...level, ...plan };
 });
