@@ -39,3 +39,6 @@ The gameplay board, interface component sheet, and character storyboard
 in assets/interface were supplied by the user. The character animation
 atlas was prepared from the supplied storyboard by removing its guide
 panels and labels.
+
+Arabic emoji names in js/challenge-names.js are adapted from Unicode CLDR 46,
+copyright Unicode, Inc. See assets/Unicode-LICENSE.txt.

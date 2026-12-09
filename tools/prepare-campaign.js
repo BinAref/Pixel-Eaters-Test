@@ -16,36 +16,23 @@ function planQueues(level, difficulty, capacity) {
   const board = boardFor(level);
   const queues = Array.from({ length: laneCount }, () => []);
   const solution = [];
-  const groupSize = difficulty <= 4 ? 4 : difficulty <= 7 ? 3 : 2;
   while (board.left) {
-    // Reserve from the current frontier before removing a single pixel. Every
-    // monster in this group can finish even if its siblings go first.
-    const available = Array.from(board.frontier.keys(), color => ({
-      color, left: board.reachableCount(color), picks: 0,
-    }));
-    const group = [];
-    const count = solution.length === 0 ? laneCount : groupSize;
-    for (let i = 0; i < count; i++) {
-      const choice = available.filter(option => option.left)
-        .sort((a, b) => a.picks - b.picks || b.left - a.left)[0];
-      if (!choice) break;
-      // Divide a large monochrome entrance between the four starting lanes.
-      const budget = available.reduce((sum, option) => sum + option.left, 0);
-      const take = Math.min(choice.left, capacity, Math.ceil(budget / (count - i)));
-      group.push([choice.color, take]);
-      choice.left -= take;
-      choice.picks++;
-    }
-    if (!group.length) throw Error('Unreachable artwork in ' + level.code);
-    for (const [color, take] of group) {
+    const available = Array.from(board.frontier.keys(), color => ({ color, count: board.reachableCount(color) }));
+    const choice = available.sort((a, b) => b.count - a.count)[0];
+    if (!choice) throw Error('Unreachable artwork in ' + level.code);
+    // Finish a whole accessible color before the next group, so a player
+    // approaching from a different platform still opens the same way forward.
+    const limit = solution.length ? capacity : Math.min(capacity, Math.ceil(choice.count / laneCount));
+    let remaining = choice.count;
+    while (remaining) {
+      const take = Math.min(remaining, limit);
       const pass = Math.floor(solution.length / laneCount);
       const rotation = difficulty > 4 ? pass % laneCount : 0;
       const lane = (solution.length + rotation) % laneCount;
-      for (let pixel = 0; pixel < take; pixel++) {
-        if (board.bite(color) < 0) throw Error('Invalid queue in ' + level.code);
-      }
+      for (let i = 0; i < take; i++) board.bite(choice.color);
       solution.push(lane);
-      queues[lane].push([color, take]);
+      queues[lane].push([choice.color, take]);
+      remaining -= take;
     }
   }
   return { queues, solution };

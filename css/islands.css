@@ -1,6 +1,4 @@
 :root {
-  --scene-shade: 0;
-  --art-brightness: 1;
   --page: #2795e4;
   --bar: #225ba5;
   --panel: var(--cream);
@@ -24,8 +22,7 @@
   color-scheme: light;
 }
 body {
-  background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))),
-    linear-gradient(180deg,#00389636,#137ac01c), url('../assets/interface/island-sky.webp') center / cover fixed, var(--page);
+  background: linear-gradient(180deg,#00389636,#137ac01c), url('../assets/interface/island-sky.webp') center / cover fixed, var(--page);
 }
 .site-header {
   background: linear-gradient(#164c95e8,#0b306bc9);
@@ -524,7 +521,6 @@ dialog::backdrop { background: #0b235ba9; backdrop-filter: blur(4px); }
 .reference-map { position: relative; width: min(100%, calc(100dvh * 941 / 1672)); aspect-ratio: 941 / 1672; container-type: inline-size; touch-action: pan-y; }
 .reference-mask { position: absolute; pointer-events: none; }
 .reference-backdrop, .reference-foreground { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
-.reference-backdrop { filter: brightness(var(--art-brightness)); }
 .reference-foreground { mask: url('#home-art-foreground'); }
 .reference-map .map-node { width: 10.5%; max-width: none; font-size: 5cqw; }
 .reference-hotspot { position: absolute; border: 0; padding: 0; background: transparent; }

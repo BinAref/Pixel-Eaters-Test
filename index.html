@@ -7,11 +7,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=5">
+  <script>
+    try {
+      const theme = localStorage.getItem('pixel-eaters-theme');
+      const old = localStorage.getItem('pixel-eaters-brightness');
+      document.documentElement.dataset.theme = theme === 'dark' || (theme !== 'light' && old !== null && Number(old) < 50) ? 'dark' : 'light';
+    } catch { document.documentElement.dataset.theme = 'light'; }
+  </script>
   <title>Pixel Eaters</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/islands.css">
   <link rel="stylesheet" href="css/game-art.css">
   <link rel="stylesheet" href="css/app-shell.css">
+  <link rel="stylesheet" href="css/album-theme.css">
   <link rel="preload" as="image" href="assets/interface/challenge-island.webp" fetchpriority="high">
   <link rel="preload" as="image" href="assets/interface/reference-settings.webp">
   <link rel="preload" as="image" href="assets/interface/reference-pause.webp">
@@ -24,6 +32,7 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/artwork.js"></script>
   <script defer src="js/levels.js"></script>
+  <script defer src="js/challenge-names.js"></script>
   <script defer src="js/campaign.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/main.js"></script>
@@ -39,6 +48,12 @@
   </header>
   <svg class="reference-mask" width="0" height="0" aria-hidden="true">
     <defs>
+      <filter id="night-scene" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".47 .11 .04 0 .015  .06 .36 .12 0 .025  .17 .15 .48 0 .075  0 0 0 1 0"/>
+      </filter>
+      <filter id="night-enamel" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".64 .10 .05 0 .02  .09 .49 .09 0 .018  .22 .10 .61 0 .065  0 0 0 1 0"/>
+      </filter>
       <filter id="home-art-edge" x="-4%" y="-4%" width="108%" height="108%">
         <feGaussianBlur stdDeviation="1.25"/>
       </filter>

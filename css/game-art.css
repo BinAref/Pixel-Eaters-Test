@@ -481,8 +481,7 @@ dialog[data-kind=win], dialog[data-kind=loss] {
   position: relative; container-type: inline-size;
   width: min(100%, 100dvh * 941 / 1672); min-height: 0; aspect-ratio: 941 / 1672;
   margin: 0; padding: 0;
-  background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))) center / 100% 100% no-repeat,
-    #104daa url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
+  background: #104daa url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
 }
 .sky-play .play-head {
   direction: ltr; position: absolute; z-index: 5; inset: 1.35% 2.3% auto; display: grid; align-items: center;

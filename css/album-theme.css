@@ -1,0 +1,165 @@
+/* The album uses the map's illustrated sky and warm, framed plaques. */
+:root {
+  --album-top: #fff0cf;
+  --album-base: #ecbf83;
+  --plaque: #85442b;
+  --plaque-edge: #613423;
+  --trim: #e6a74e;
+  --label: #462637;
+  --label-soft: #6a4150;
+  --page-ink: #fff4da;
+}
+.library {
+  position: relative; isolation: isolate; width: min(100%, 820px); max-width: 100%;
+  padding: 0 clamp(8px,2vw,22px) 14px; overflow: hidden;
+  border: 2px solid var(--trim); border-radius: 22px;
+  background: linear-gradient(var(--album-top),var(--album-base));
+  box-shadow: 0 5px 0 var(--plaque-edge),0 12px 32px #101e4555;
+}
+.album-hero {
+  position: relative; display: grid; place-items: center;
+  height: clamp(85px,15vh,145px); margin: 0 -24px; overflow:hidden;
+  background: url('../assets/interface/island-sky.webp') center 32% / cover;
+}
+.album-hero img { position:absolute; bottom:3%; left:50%; translate:-50% 0; height:85%; width:auto; max-width:85%; object-fit:contain; pointer-events:none; }
+.library-top {
+  position: relative; width: min(100%,620px); margin: -4px auto 12px;
+  padding: 8px clamp(10px,2vw,20px); border: 2px solid var(--trim); border-radius: 8px 8px 20px 20px;
+  color: var(--page-ink); background: linear-gradient(var(--plaque),var(--plaque-edge));
+  box-shadow: 0 3px 0 #41233855;
+}
+.library-title { min-width: 0; }
+.library-top h1 { font-size: clamp(16px,4.1vw,27px); line-height: 1.45; overflow-wrap: anywhere; }
+.library-top p { font-size: .83rem; line-height: 1.3; }
+.album-spread { touch-action: pan-y pinch-zoom; user-select: none; border-radius: 8px; }
+.album-spread img { -webkit-user-drag: none; pointer-events: none; }
+.catalog-cards { grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(5px,1vw,12px); align-items: start; }
+.catalog-cards .level-card { color: var(--label); padding: clamp(4px,.8vw,8px); width: 100%; min-width: 0; }
+.catalog-cards .level-art { width:100%; height:auto; aspect-ratio:1; }
+.catalog-cards .card-meta { align-items: start; gap: 3px; min-width: 0; }
+.catalog-cards .card-meta strong, .catalog-cards .card-meta small {
+  display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.45;
+}
+.catalog-cards .card-meta small { color: var(--label-soft); }
+.library .filters, .library .search-row, .library .filter-shell, .gallery-actions, .filters select { min-width: 0; }
+.library .filters select { max-width: 100%; }
+.library .pagination { margin: 14px auto 0; }
+.library .pagination[hidden] { display: none; }
+.reference-map .reference-title, :root[lang=en] .reference-map .reference-title {
+  inset: 35.7% 26% auto; width: auto; height: 4.4%; display: grid; place-items: center;
+  min-width: 0; padding-inline: 1.5%; font-size: min(4.9cqw,3.1dvh); line-height:1.22;
+  text-align: center; white-space: normal; overflow-wrap:anywhere;
+}
+.sky-play #stage-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  align-content: center; white-space: normal; overflow-wrap: anywhere; line-height:1.42;
+  font-size: clamp(11px,3.2cqw,18px); max-width:100%; padding-block: 1px; height:auto; min-height: 2.35em;
+}
+.round-form label, .advanced-options label, .art-setting-name, .custom-level-form strong, .round-destination { min-width:0; overflow-wrap:anywhere; }
+.reference-map .round-number { text-align:center; }
+@media (max-width:660px) {
+  .library { padding-inline: 8px; }
+  .catalog-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .catalog-cards .card-meta { flex-wrap:wrap; }
+  .gallery-actions .primary { white-space:normal; }
+}
+@media (max-width:380px) { .catalog-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Midnight has its own sky, illustrated surfaces, parchment, ink and enamel. */
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page: #10182d; --bar: #182641; --panel: #25314a; --panel-up:#32445b; --field:#17283c;
+  --text:#f4f1e8; --muted:#bdcde2; --border:#557387; --cream:#29394f;
+  --gold:#a8ced2; --wood:#2a425a; --violet:#d0b7ff; --lime-text:#bde891;
+  --album-top:#2d4058; --album-base:#172b40; --plaque:#33485f; --plaque-edge:#182b44;
+  --trim:#76939f; --label:#fff2d7; --label-soft:#c0d7ea; --page-ink:#fff2ce;
+  --shadow:#030a1c88;
+}
+[data-theme=dark] body {
+  background: radial-gradient(ellipse at 76% 10%,#354361,transparent 64%),linear-gradient(#161c34,#102c3e) fixed;
+  color:var(--text);
+}
+[data-theme=dark] .reference-backdrop { filter:url('#night-scene'); }
+[data-theme=dark] .reference-foreground, [data-theme=dark] .round-sprite,
+[data-theme=dark] .sky-play .platform-space .platform, [data-theme=dark] .game-component,
+[data-theme=dark] .challenge-trophy { filter:url('#night-enamel'); }
+[data-theme=dark] .reference-title { color:#f9ecd6; text-shadow:0 .45cqw #0b1636; }
+[data-theme=dark] .play-screen.sky-play {
+  isolation:isolate; background-image:none; background-color:transparent;
+}
+[data-theme=dark] .play-screen.sky-play::before {
+  content:''; position:absolute; pointer-events:none; inset:0; z-index:-1;
+  background:url('../assets/interface/playfield-original.png') center / 100% 100% no-repeat;
+  filter:url('#night-scene');
+}
+@media (min-aspect-ratio:1/1) {
+  [data-theme=dark] .play-screen.sky-play::before { background-size:var(--scene-width) 100%; }
+}
+[data-theme=dark] .site-header { background:linear-gradient(#233752,#14263d); border-color:#547d91; }
+[data-theme=dark] :is(.brand,.my-level-tabs button,.home-map-switch > button,.sky-play #stage-title,.sky-play #back,.sky-play .play-side .mission) {
+  background:linear-gradient(#334c60,#26374d); color:#fff1d9; border-color:#8bb5c5; box-shadow:inset 0 1px #aec6dd55,0 2px #091728;
+}
+[data-theme=dark] .sky-play .mission :is(dd,strong) { color:#f0edfa; }
+[data-theme=dark] .grade, [data-theme=dark] .sky-play #stage-grade .grade {
+  color:#ffe7b8; background:#493951; border-color:#bd93a4;
+}
+[data-theme=dark] :is(.level-card,.filter-shell,.pagination,.mission,.custom-card,.aid-panel) { border-color:var(--trim); }
+[data-theme=dark] :is(.level-art,.mission-art) { background:radial-gradient(ellipse,#42516c,#27364b); border-color:#6c848e; }
+[data-theme=dark] .album-hero { background:none; }
+[data-theme=dark] .album-hero::before {
+  content:''; position:absolute; inset:0;
+  background:url('../assets/interface/island-sky.webp') center 32% / cover;
+  filter:url('#night-scene');
+}
+[data-theme=dark] .album-hero img { filter:url('#night-enamel'); }
+[data-theme=dark] .album-hero::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle at 23% 33%,#f6f1d8 0 1px,transparent 2px),
+    radial-gradient(circle at 73% 51%,#e9efff 0 1px,transparent 2px),
+    radial-gradient(circle at 67% 19%,#e9efff 0 .8px,transparent 1.5px),
+    radial-gradient(circle at 30% 66%,#e9efff 0 .8px,transparent 1.5px);
+}
+[data-theme=dark] :is(.secondary,.icon-button,.gallery-actions .icon-button,.sky-play .aid-panel .aid,.art-setting-icon) {
+  color:#efeaff; border-color:#9a88c0; background:linear-gradient(#544b78,#333954); box-shadow:inset 0 1px #aaa0d85c,0 2px #17182c;
+}
+[data-theme=dark] .primary, [data-theme=dark] .my-level-tabs [aria-current] { color:#e8ffe7; background:linear-gradient(#346957,#254a48); border-color:#8cb79c; }
+[data-theme=dark] :is(.art-dialog-body,.advanced-options,.custom-level-form,.settings-panels fieldset) {
+  color:var(--text); background:linear-gradient(#34425d,#26384b); border-color:#71899c; box-shadow:inset 0 0 0 1px #71889a; scrollbar-color:#798499 #243147;
+}
+[data-theme=dark] :is(.art-settings-row,.option,.round-destination,.round-form small) { color:var(--text); }
+[data-theme=dark] :is(.art-settings-row,.advanced-options .option) { background:#31435a; border-color:#536b80; }
+[data-theme=dark] :is(.art-settings-row select,.round-field input,.round-fields input,.round-detail select,.filters select,.search-row input,.pagination input,dialog select,.custom-level-form input) {
+  color:var(--text); background:#1b2a3e; border-color:#74869e; color-scheme:dark;
+}
+[data-theme=dark] dialog:is([data-kind=settings],[data-kind=advanced-settings],[data-kind=custom-level],[data-kind=pause]),
+[data-theme=dark] .outcome-dialog { isolation:isolate; background-image:none; }
+[data-theme=dark] dialog:is([data-kind=settings],[data-kind=advanced-settings],[data-kind=custom-level],[data-kind=pause])::before,
+[data-theme=dark] .outcome-dialog::before {
+  content:''; pointer-events:none; position:absolute; inset:0; z-index:-1;
+  background:var(--outcome-art,url('../assets/interface/reference-settings.webp')) center / 100% 100% no-repeat; filter:url('#night-enamel');
+}
+[data-theme=dark] dialog[data-kind=pause]::before { background-image:url('../assets/interface/reference-pause.webp'); }
+[data-theme=dark] .home-map-switch > button[aria-pressed=true] { color:#fcdf9f; background:linear-gradient(#565076,#3a344f); border-color:#e2c894; }
+[data-theme=dark] .home-map-switch > #home-challenges { color:#f9eac3; }
+
+.catalog-cards .level-card:disabled { pointer-events:none; }
+[data-theme=dark] .catalog-cards .level-card { background:linear-gradient(#384b60,#26394e); border-color:#7790a2; }
+[data-theme=dark] .library-top p { color:#d4e0e9; }
+[data-theme=dark] .dialog-head, [data-theme=dark] .island-title { background:linear-gradient(#3b526a,#25394f); color:var(--text); }
+[data-theme=dark] :is(.result-display,.result-summary,.custom-card-actions) { background:#28394f; color:var(--text); }
+.spread-title {
+  display:flex; gap:10px; align-items:center; margin:10px 0 7px;
+  color:var(--label-soft); font-size:clamp(12px,1.8vw,15px); font-weight:800; line-height:1.5;
+}
+.spread-title[hidden] { display:none; }
+.spread-title::after { content:''; flex:1; height:1px; background:currentColor; opacity:.32; }
+.sky-play.strict-mode .aid-panel h2 { color:#fff4d8; text-shadow:0 1px 2px #381833; }
+[data-theme=dark] .sky-play.strict-mode .aid-panel h2 { background:var(--plaque); border-color:var(--trim); }
+[data-theme=dark].reference-home #app, [data-theme=dark][data-screen=play] #app:has(.sky-play) { background:#10182d; }
+.catalog-cards { align-items:stretch; }
+.catalog-cards .level-card { display:flex; flex-direction:column; justify-content:flex-start; }
+.catalog-cards .card-meta { display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto; column-gap:4px; }
+.catalog-cards .card-meta > span:first-child { display:contents; }
+.catalog-cards .card-meta strong { grid-column:1; grid-row:1; text-align:start; align-self:center; }
+.catalog-cards .card-meta .grade { grid-column:2; grid-row:1; align-self:start; }
+.catalog-cards .card-meta small { grid-column:1/-1; grid-row:2; font-size:clamp(11px,2.9vw,13px); text-align:start; }

@@ -44,12 +44,17 @@ function pattern(initial, random, variation, strict = false) {
   const board = initial.clone();
   const sequence = [];
   const stages = [];
+  let color;
   while (board.left) {
     stages.push(new Map(Array.from(board.frontier.keys(), color => [color, board.reachableCount(color)])));
     const available = [...board.frontier].filter(([, cells]) => cells.size)
       .sort((a, b) => b[1].size - a[1].size);
     if (!available.length) throw Error('Barrier sealed artwork');
-    const [color] = available[Math.floor(random() * Math.min(variation, available.length))];
+    // Exhaust this color before switching: the exposed shape after the batch
+    // is independent of which platform was closest to each bite.
+    if (!board.accessible(color)) {
+      [color] = available[Math.floor(random() * Math.min(variation, available.length))];
+    }
     const cap = Math.ceil(14 + board.width * board.height / 28);
     const target = strict ? Math.floor(cap * (1.4 + random() * 1.65)) : Math.floor(cap * (.58 + random() * .42));
     let count = 0;
@@ -99,6 +104,28 @@ function layout(pattern, random, strict = false) {
     cursors[lane]++;
   }
   return { queues, solution, pressure: pressure / solution.length, branching, alternatives };
+}
+
+// Preserve an existing solution if every color switch occurs at a fixed board
+// state: the previous color ran out, or all bites had only one legal target.
+function independentRoute(level) {
+  const board = boardFor(level);
+  const queues = level.queues.map(queue => queue.slice());
+  let last;
+  let ambiguous = false;
+  for (const lane of level.solution) {
+    const [color, count] = queues[lane].shift();
+    if (last !== color) {
+      if (ambiguous && board.accessible(last)) return false;
+      ambiguous = false;
+      last = color;
+    }
+    for (let i = 0; i < count; i++) {
+      ambiguous ||= board.frontier.get(color)?.size > 1;
+      if (board.bite(color) < 0) return false;
+    }
+  }
+  return !board.left;
 }
 
 function verify(level, strict = false) {
@@ -173,7 +200,14 @@ const regular = previous
   : preferred.concat(scored.filter(item => !preferred.includes(item)));
 const output = regular.map(({ level }, index) => ({ ...level, difficulty: priorOrder.get(level.code)?.difficulty ?? 1 + Math.floor(index * 100 / (regular.length + 1)) }));
 output.push({ ...hardest, queues: finale.queues, solution: finale.solution, difficulty: 100, strict: true });
-for (const level of output) verify(level);
+for (const [index, level] of output.entries()) {
+  const old = previous?.[index];
+  if (!level.strict && old?.code === level.code && old.pixels === level.pixels && old.wall === level.wall && independentRoute(old)) {
+    level.queues = old.queues;
+    level.solution = old.solution;
+  }
+  verify(level);
+}
 const audit = verify(output.at(-1), true);
 fs.writeFileSync(process.argv[3], 'window.PIXEL_LEVELS = ' + JSON.stringify(output) + ';\n');
 console.log('Verified ' + output.length + ' multi-color levels. Excluded ' + (artwork.length - output.length) + ' single-color levels.');

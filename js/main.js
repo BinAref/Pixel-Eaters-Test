@@ -7,11 +7,11 @@
   const dialog = document.querySelector('#dialog');
   const shapes = ['round', 'square', 'circle', 'star', 'jewel', 'hex'];
   const defaultSettings = {
-    language: 'ar', brightness: 100, sound: true, music: false, volume: 65, vibration: false,
+    language: 'ar', theme: 'light', sound: true, music: false, volume: 65, vibration: false,
     shape: 'round', speed: 'normal', effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   const settings = { ...defaultSettings };
-  const brightnessKey = 'pixel-eaters-brightness';
+  const themeKey = 'pixel-eaters-theme';
   const shapeKey = 'pixel-eaters-shape';
   const ratingsKey = 'pixel-eaters-ratings';
   const campaignKey = 'pixel-eaters-campaign-stars';
@@ -20,10 +20,7 @@
   const ratings = new Map();
   const campaignRatings = [];
   try {
-    const savedBrightness = localStorage.getItem(brightnessKey);
-    if (savedBrightness !== null && /^\d{1,3}$/.test(savedBrightness)) {
-      settings.brightness = Math.min(100, Number(savedBrightness));
-    } else if (localStorage.getItem('pixel-eaters-theme') === 'dark') settings.brightness = 0;
+    settings.theme = document.documentElement.dataset.theme || 'light';
     const savedShape = localStorage.getItem(shapeKey);
     if (shapes.includes(savedShape)) settings.shape = savedShape;
     for (const [index, stars] of Object.entries(JSON.parse(localStorage.getItem(ratingsKey) || '{}'))) {
@@ -166,7 +163,7 @@
     won: ['أكلت كل البكسلات!', 'Every pixel eaten!'], lost: ['علقت الوحوش!', 'The monsters are stuck!'],
     retry: ['أعد المحاولة', 'Try again'], replay: ['أعد اللعب', 'Play again'],
     next: ['المرحلة التالية', 'Next level'],
-    brightness: ['الإضاءة', 'Brightness'], lang: ['اللغة', 'Language'],
+    theme: ['المظهر', 'Theme'], light: ['فاتح', 'Light'], dark: ['داكن', 'Dark'], lang: ['اللغة', 'Language'],
     ar: ['العربية', 'العربية'], en: ['English', 'English'], sound: ['الأصوات', 'Sounds'],
     shape: ['شكل البكسلات', 'Pixel shape'], square: ['مربع', 'Square'],
     circle: ['دائرة', 'Circle'], round: ['مربع مستدير', 'Rounded square'], star: ['نجمة', 'Star'],
@@ -213,6 +210,20 @@
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
   const levelName = index => index === -1 ? t('customLevel') : t('level') + ' ' + (index + 1);
+  const islandPlaces = [
+    ['وادي','Valley'], ['مرسى','Harbor'], ['روضة','Grove'], ['كهف','Cavern'], ['برج','Tower'],
+    ['خليج','Bay'], ['قمّة','Peak'], ['سهل','Meadow'], ['واحة','Oasis'], ['بوّابة','Gate'],
+  ];
+  const islandThemes = [
+    ['النجوم','Star'], ['الياقوت','Ruby'], ['القمر','Moon'], ['العنبر','Amber'], ['اللؤلؤ','Pearl'],
+    ['الزمرد','Emerald'], ['السحاب','Cloud'], ['الفجر','Dawn'], ['المرجان','Coral'], ['الشفق','Twilight'],
+  ];
+  function challengeIslandTitle(page) {
+    const place = islandPlaces[page % islandPlaces.length];
+    const theme = islandThemes[Math.floor(page / islandPlaces.length) % islandThemes.length];
+    return (settings.language === 'ar' ? place[0] + ' ' + theme[0] : theme[1] + ' ' + place[1]) + ' · ' + (page + 1);
+  }
+  const challengeName = index => settings.language === 'ar' ? window.PIXEL_CHALLENGE_NAMES[levels[index].code] : levels[index].name;
   const campaignName = index => campaignLevels[index].name[settings.language === 'ar' ? 0 : 1];
   const html = (id, value) => { document.getElementById(id).innerHTML = value; };
   const click = (id, handler) => { document.getElementById(id).onclick = handler; };
@@ -280,19 +291,12 @@
       '<b class="monster-number">' + count + '</b></span>';
   }
 
-  function applyBrightness() {
-    const root = document.documentElement;
-    const dim = 1 - settings.brightness / 100;
-    root.style.setProperty('--scene-shade', dim * .69);
-    root.style.setProperty('--art-brightness', 1 - dim * .65);
-    if (current) current.dirty = true;
-  }
-
   function header() {
     document.documentElement.dataset.screen = screen;
     document.documentElement.lang = settings.language;
     document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
-    applyBrightness();
+    document.documentElement.dataset.theme = settings.theme;
+    document.querySelector('meta[name="theme-color"]').content = settings.theme === 'dark' ? '#141a32' : '#195fa1';
     document.documentElement.classList.toggle('motion-off', !settings.effects);
     html('brand-mark', brand);
     html('nav-links', '<button id="nav-home">' + t('home') + '</button>');
@@ -319,7 +323,7 @@
       const level = (campaign ? campaignLevels : levels)[index];
       const stars = campaign ? campaignRatings[index] : bestStars(index);
       const locked = !allStages && (campaign ? index > nextCampaign() : !canPlay(index));
-      const name = campaign ? campaignName(index) : level.name;
+      const name = campaign ? campaignName(index) : challengeName(index);
       return '<button class="level-card' + (locked ? ' is-locked' : '') + '" data-' +
         (campaign ? 'campaign' : 'level') + '="' + index + '" title="' + escapeHTML(name) +
         '" aria-label="' + escapeHTML(levelName(index) + ' · ' + name + ' · ' + t(locked ? 'lockedRound' : 'openRound')) + '"' +
@@ -329,7 +333,7 @@
         (locked ? '<span class="card-lock">' + icon('lock') + '</span>' : '') +
         (stars && !locked ? starRating(stars, 'card-stars') : '') +
         '</span><span class="card-meta"><span><strong>' + levelName(index) + '</strong><small>' +
-        escapeHTML(campaign ? name : t(locked ? 'lockedRound' : level.category)) +
+        escapeHTML(name) +
         '</small></span>' + grade(level) + '</span></button>';
     }).join('');
   }
@@ -409,8 +413,7 @@
       mapControl('home-map-toggle', personal ? 'originalIslands' : 'myIslands', 'island', Boolean(personal)) +
       mapControl('home-gallery', personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery', 'grid') +
       mapControl('home-challenges', 'challenges', 'trophy', !campaign && !personal, true) + '</nav>';
-    const title = personal ? t('islandTab') + ' ' + (page + 1) : page === 0 ?
-      t(campaign ? 'campaignIsland' : 'challengeIsland') : t('island') + ' ' + (page + 1);
+    const title = personal ? t('islandTab') + ' ' + (page + 1) : campaign ? t('campaignIsland') + (page ? ' · ' + (page + 1) : '') : challengeIslandTitle(page);
     document.documentElement.classList.toggle('reference-home', Boolean(backdrop));
     if (backdrop) app.innerHTML = '<section class="reference-map' + (campaign ? ' campaign-map' + (pageCount === 1 ? ' single-island' : '') : '') +
       '" id="island-stage" aria-label="' + t(campaign ? 'campaignIsland' : personal ? 'myIslands' : 'challengeIsland') + '">' +
@@ -562,12 +565,12 @@
       campaign ? campaignLevels : levels;
     const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
     const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
-    app.innerHTML = '<section class="screen library"><div class="library-top"><div class="library-title"><h1>' +
+    app.innerHTML = '<section class="screen library"><div class="album-hero" aria-hidden="true"><img src="assets/interface/island-mascot.webp" alt=""></div><div class="library-top"><div class="library-title"><h1>' +
       t(personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery') + '</h1><p id="results-count"></p></div><div class="gallery-actions">' +
       (personal ? '<button id="create-level" class="primary">' + icon('pixel') + '<span>' + t('createStage') + '</span></button>' : '') +
       '<button id="random" class="icon-button" aria-label="' + t('random') + '" title="' + t('random') + '">' + icon('shuffle') +
       '</button></div></div>' + (personal ? myLevelTabs() : '') + '<div class="filter-shell"><div class="search-row">' + icon('pick') +
-      '<input id="level-search" type="search" ' + (personal ? '' : 'inputmode="numeric" ') + 'placeholder="' + t(personal ? 'searchCustom' : 'search') + '" aria-label="' + t(personal ? 'searchCustom' : 'search') +
+      '<input id="level-search" type="search" placeholder="' + t('searchCustom') + '" aria-label="' + t('searchCustom') +
       '"><button id="filter-toggle" class="secondary" aria-controls="catalog-filters">' + icon('filter') + t('filters') +
       '</button></div><div class="filters" id="catalog-filters">' +
       '<select id="category" aria-label="' + t('category') + '"><option value="">' + t('category') + '</option>' +
@@ -577,7 +580,7 @@
       '</optgroup><optgroup label="' + t('exactGrades') + '">' + Array.from({ length: 100 }, (_, i) =>
         '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('') + '</optgroup></select>' +
       '<select id="order" aria-label="' + t('order') + '">' + orders.map(key => '<option value="' + key + '">' + t(key) +
-      '</option>').join('') + '</select></div></div><div class="cards catalog-cards" id="level-cards"></div>' +
+      '</option>').join('') + '</select></div></div><p class="spread-title" id="spread-title" hidden></p><div class="album-spread" tabindex="0" role="region" aria-label="' + t('stages') + '"><div class="cards catalog-cards" id="level-cards"></div></div>' +
       '<div class="pagination" id="pagination"><button id="prev-page" class="icon-button" aria-label="' + t('previousPage') + '">' +
       icon('back') + '</button><label><span>' + t('page') + '</span><input id="page-number" type="number" inputmode="numeric" min="1" aria-label="' +
       t('page') + '"><b id="page-total" dir="ltr"></b></label><button id="next-page" class="icon-button" aria-label="' +
@@ -607,9 +610,9 @@
         const matchesGrade = !filter || (filter.startsWith('range-')
           ? Math.floor((level.difficulty - 1) / 10) === Number(filter.slice(6))
           : level.difficulty === Number(filter));
-        const name = campaign ? campaignName(index) : item.name;
+        const name = personal ? item.name : campaign ? campaignName(index) : challengeName(index);
         const matchesSearch = !query || String(index + 1) === query ||
-          ((personal || campaign) && name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+          name.toLocaleLowerCase().includes(query.toLocaleLowerCase());
         const category = personal ? (item.slot === undefined ? 'unassigned' : 'assignedOnly') : level.category;
         return matchesSearch && matchesGrade && (!state.category || category === state.category) ? [index] : [];
       });
@@ -626,14 +629,17 @@
       const entries = matches(items);
       const playableCount = entries.filter(playable).length;
       randomButton.disabled = !playableCount;
-      const small = innerWidth <= 660;
-      const size = small ? (innerHeight < 740 || state.expanded ? 4 : 6) : (innerHeight < 720 ? 8 : 12);
+      const size = 5;
       const total = Math.max(1, Math.ceil(entries.length / size));
       state.page = Math.max(0, Math.min(total - 1, state.page));
       const offset = state.page * size;
       html('results-count', '<bdi>' + (personal ? entries.length + ' / ' + items.length : playableCount + ' / ' + entries.length) +
         '</bdi> ' + t(personal ? 'stages' : 'availableStages'));
       const visible = entries.slice(offset, offset + size);
+      const spreadTitle = document.getElementById('spread-title');
+      const island = Math.floor(visible[0] / 10);
+      spreadTitle.hidden = personal || !visible.length || !visible.every(index => Math.floor(index / 10) === island);
+      spreadTitle.textContent = spreadTitle.hidden ? '' : campaign ? t('campaignIsland') : challengeIslandTitle(island);
       html('level-cards', entries.length ? (personal ? customCards(visible.map(index => items[index])) : cards(visible, campaign)) :
         '<p class="empty-results">' + t(personal && !items.length ? 'noCustom' : 'noResults') + '</p>');
       const pageInput = document.getElementById('page-number');
@@ -654,8 +660,45 @@
       };
     }
     filterToggle.onclick = () => { state.expanded = !state.expanded; setExpanded(); update(); };
-    click('prev-page', () => { state.page--; update(); });
-    click('next-page', () => { state.page++; update(); });
+    const spread = app.querySelector('.album-spread');
+    function turnPage(delta) {
+      const max = Number(document.getElementById('page-number').max) - 1;
+      const next = Math.max(0, Math.min(max, state.page + delta));
+      if (next === state.page) return;
+      state.page = next;
+      update();
+      if (settings.effects) spread.animate([{ opacity: .6, transform: 'translateX(' +
+        (delta * (settings.language === 'ar' ? -12 : 12)) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 160 });
+    }
+    click('prev-page', () => turnPage(-1));
+    click('next-page', () => turnPage(1));
+    let startPoint;
+    let suppressClick = false;
+    spread.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.target.setPointerCapture(event.pointerId);
+      startPoint = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      suppressClick = false;
+    });
+    spread.addEventListener('pointercancel', () => { startPoint = null; });
+    spread.addEventListener('pointerup', event => {
+      if (!startPoint || event.pointerId !== startPoint.id) return;
+      const dx = event.clientX - startPoint.x;
+      const dy = event.clientY - startPoint.y;
+      startPoint = null;
+      suppressClick = Math.max(Math.abs(dx), Math.abs(dy)) > 14;
+      if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      turnPage(Math.sign(dx) * (settings.language === 'ar' ? 1 : -1));
+    });
+    spread.addEventListener('click', event => {
+      if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; }
+    }, true);
+    spread.addEventListener('keydown', event => {
+      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      turnPage((event.key === 'ArrowLeft' ? 1 : -1) * (settings.language === 'ar' ? 1 : -1));
+      spread.focus({ preventScroll: true });
+    });
     document.getElementById('page-number').onchange = event => {
       state.page = Math.trunc(Number(event.target.value) || 1) - 1;
       update();
@@ -919,9 +962,7 @@
       '<button id="advanced-settings" class="settings-hotspot home-settings-advanced" aria-label="' + t('advancedSettings') + '"></button>' +
       '<div class="art-dialog-body settings-rows">' +
       settingsRow('lang', 'globe', '<select data-setting="language">' + settingOptions('language', ['ar', 'en']) + '</select>') +
-      settingsRow('brightness', 'sun', '<span class="setting-range"><input id="brightness" type="range" dir="ltr" min="0" max="100" value="' +
-        settings.brightness + '"><output id="brightness-value" for="brightness" dir="ltr" aria-hidden="true">' +
-        settings.brightness + '%</output></span>') +
+      settingsRow('theme', 'sun', '<select data-setting="theme">' + settingOptions('theme', ['light','dark']) + '</select>') +
       settingsRow('shape', 'shapes', '<select data-setting="shape">' + settingOptions('shape', shapes) + '</select>') +
       toggles.map(([key, label, symbol]) => settingsRow(label, symbol,
         '<input class="option-toggle" type="checkbox" role="switch" data-setting="' + key +
@@ -937,7 +978,7 @@
     click('advanced-settings', () => openAdvancedSettings());
     click('settings-reset', () => {
       Object.assign(settings, defaultSettings);
-      saveLocal(brightnessKey, settings.brightness);
+      saveLocal(themeKey, settings.theme);
       saveLocal(shapeKey, settings.shape);
       audio.configure(settings);
       header();
@@ -948,13 +989,6 @@
       openArtworkSettings();
       document.getElementById('settings-reset').focus();
     });
-    const brightness = document.getElementById('brightness');
-    brightness.oninput = () => {
-      settings.brightness = brightness.valueAsNumber;
-      applyBrightness();
-      html('brightness-value', settings.brightness + '%');
-      saveLocal(brightnessKey, settings.brightness);
-    };
     const volume = document.getElementById('volume');
     volume.oninput = () => {
       settings.volume = Number(volume.value);
@@ -1029,6 +1063,7 @@
 
   function updateSetting(key, value) {
     settings[key] = value === 'on' ? true : value === 'off' ? false : value;
+    if (key === 'theme') saveLocal(themeKey, settings.theme);
     if (key === 'shape') saveLocal(shapeKey, settings.shape);
     if (key === 'vibration') return;
     if (key === 'sound' || key === 'music') {
@@ -1041,7 +1076,7 @@
     header();
     if (current) {
       if (key === 'language') current.relabel();
-      if (key === 'shape') current.dirty = true;
+      if (key === 'shape' || key === 'theme') current.dirty = true;
       if (key === 'effects' && !settings.effects) current.renderer.clear();
     } else renderScreen();
   }
@@ -1087,6 +1122,7 @@
       this.entry = entry;
       this.custom = Boolean(entry);
       this.campaign = campaign;
+      if (entry) entry.level = window.PixelCustomLevel.playable(entry.level);
       this.level = entry?.level || (campaign ? campaignLevels : levels)[index];
       this.strict = Boolean(this.level.strict);
       this.board = boardFor(this.level);
@@ -1120,7 +1156,7 @@
     get active() { return this.slots.filter(Boolean); }
     get capacity() { return this.strict ? 1 : this.unlocked ? 6 : 5; }
     get title() {
-      return this.entry?.name || (this.campaign ? (this.index + 1) + ' · ' + campaignName(this.index) : levelName(this.index));
+      return this.entry?.name || (this.campaign ? (this.index + 1) + ' · ' + campaignName(this.index) : levelName(this.index) + ' · ' + challengeName(this.index));
     }
 
     mount() {
@@ -1151,7 +1187,7 @@
       const head = app.querySelector('.play-head');
       this.observer = new ResizeObserver(() => {
         this.stage.style.setProperty('--board-top', (head.offsetTop + head.offsetHeight + 5) + 'px');
-        this.dirty = true;
+        this.dirty = this.geometryDirty = true;
       });
       this.observer.observe(this.stage);
       this.observer.observe(head);
@@ -1171,7 +1207,7 @@
         const button = event.target.closest('[data-aid]');
         if (button) this.use(button.dataset.aid);
       };
-      this.animation = requestAnimationFrame(now => this.frame(now));
+      this.frame(performance.now());
     }
 
     updateFeedClock(now) {
@@ -1210,7 +1246,8 @@
 
     relabel() {
       this.refreshBoost(this.pausedAt ?? performance.now());
-      document.getElementById('stage-title').textContent = this.title;
+      const title = document.getElementById('stage-title');
+      title.textContent = title.title = this.title;
       html('stage-grade', '<span>' + t('difficulty') + '</span>' + grade(this.level));
       html('aid-heading', t(this.strict ? 'strict' : 'helpers'));
       html('move-label', t('moves'));
@@ -1411,6 +1448,7 @@
       this.witness = this.witness?.filter(item => item !== id);
       const duration = settings.effects ? 720 * this.speed : 1;
       eater.arrival = performance.now() + duration;
+      eater.dock = slot;
       this.slots[slot] = eater;
       this.launching = true;
       this.stage.classList.add('in-transit');
@@ -1438,7 +1476,8 @@
       const lookup = new Map(this.queues.flat().map(eater => [eater.id, eater]));
       for (const id of this.witness) {
         if (parked.length >= this.capacity || !lookup.has(id)) return null;
-        parked = settle(board, [...parked, { ...lookup.get(id) }]);
+        const dock = board.origins.findIndex((_, index) => !parked.some(eater => eater.dock === index));
+        parked = settle(board, [...parked, { ...lookup.get(id), dock }]);
       }
       return board.left ? null : this.witness;
     }
@@ -1501,9 +1540,14 @@
     }
 
     frame(now) {
+      if (this.geometryDirty || !this.board.origins) {
+        this.renderer.board(this.level, this.board, this.shape, settings.theme);
+        this.board.origins = this.platforms.map(platform => this.renderer.origin(platform.querySelector('.dock-anchor')));
+        this.geometryDirty = this.dirty = false;
+      }
       if (!dialog.open && !this.finished) this.advance(now);
       if (this.dirty) {
-        this.renderer.board(this.level, this.board, this.shape, settings.brightness);
+        this.renderer.board(this.level, this.board, this.shape, settings.theme);
         this.dirty = false;
       }
       if (this.pausedAt == null && (this.fxActive || this.renderer.particles.length || this.renderer.travelers.length)) {
@@ -1598,17 +1642,16 @@
     }
 
     consume(eater, element, at) {
-      const path = settings.effects ? this.board.biteWithPath(eater.c) : null;
-      const ate = settings.effects ? Boolean(path) : this.board.bite(eater.c) >= 0;
-      element.classList.toggle('chomp', ate);
-      if (!ate) return false;
+      const mouth = element.querySelector('.mouth');
+      const path = this.board.accessible(eater.c) && this.board.biteWithPath(eater.c, this.board.origins[eater.dock]);
+      element.classList.toggle('chomp', Boolean(path));
+      if (!path) return false;
       const onImpact = () => audio.play('bite', eater.c);
       let impactAt = at;
-      if (path) {
+      if (settings.effects) {
         if (at - (eater.biteAt ?? -Infinity) >= 250 * this.speed) eater.biteAt = at;
-        if (!this.renderer.layout) this.renderer.board(this.level, this.board, this.shape, settings.brightness);
         const minDuration = eater.impactAt ? eater.impactAt - at + 35 * this.speed : 0;
-        const duration = this.renderer.bite(path, this.level.w, this.level.colors[eater.c - 1], element.querySelector('.mouth'),
+        const duration = this.renderer.bite(path, this.level.w, this.level.colors[eater.c - 1], mouth,
           this.shape, at, this.speed, minDuration, onImpact);
         eater.impactAt = impactAt = at + duration;
       } else {

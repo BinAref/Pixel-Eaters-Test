@@ -124,10 +124,12 @@
       const options = [...board.frontier].sort((a, b) => b[1].size - a[1].size);
       if (!options.length) throw Error('Unreachable pixels');
       const [color] = options[0];
-      const available = new Set(options.map(([candidate]) => candidate));
-      let count = 0;
-      while (count < capacity && board.bite(color) !== -1) count++;
-      sequence.push({ color, count, available });
+      do {
+        const available = new Set(board.frontier.keys());
+        let count = 0;
+        while (count < capacity && board.bite(color) !== -1) count++;
+        sequence.push({ color, count, available });
+      } while (board.accessible(color));
     }
     return sequence;
   }
@@ -277,10 +279,15 @@
       if (last > 0 && runs[last - 1] === cell && runs[last] < 255) runs[last]++;
       else runs.push(cell, 1);
     }
-    return { w, h, colors, thumb, category: 'customLevel', extractionVersion, targetDifficulty, pixelDetail, fullArtwork,
+    return { w, h, colors, thumb, queueVersion: 2, category: 'customLevel', extractionVersion, targetDifficulty, pixelDetail, fullArtwork,
       pixels: btoa(String.fromCharCode(...runs)), wall,
       ...queuesFor(new Board(w, h, cells, walls), colors.length, targetDifficulty) };
   }
 
-  window.PixelCustomLevel = { create, extractionVersion, imageSize, detailedSizes };
+  function playable(level) {
+    if (level.queueVersion === 2) return level;
+    const plan = queuesFor(window.PixelEngine.boardFor(level), level.colors.length, level.targetDifficulty ?? level.difficulty);
+    return { ...level, queues: plan.queues, solution: plan.solution, queueVersion: 2 };
+  }
+  window.PixelCustomLevel = { create, playable, extractionVersion, imageSize, detailedSizes };
 })();

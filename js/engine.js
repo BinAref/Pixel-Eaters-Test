@@ -1,12 +1,49 @@
 (function (root) {
   'use strict';
 
+  // Shortest path queue. Entrance costs include the distance from the mouth
+  // to each opening, so opposite platforms can prefer opposite pixels.
+  class DistanceQueue {
+    constructor() { this.items = []; }
+
+    push(cell, cost) {
+      const items = this.items;
+      let i = items.length;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (items[parent].cost <= cost) break;
+        items[i] = items[parent];
+        i = parent;
+      }
+      items[i] = { cell, cost };
+    }
+
+    pop() {
+      const items = this.items;
+      const head = items[0];
+      const last = items.pop();
+      if (items.length) {
+        let i = 0;
+        while (i * 2 + 1 < items.length) {
+          let child = i * 2 + 1;
+          if (child + 1 < items.length && items[child + 1].cost < items[child].cost) child++;
+          if (last.cost <= items[child].cost) break;
+          items[i] = items[child];
+          i = child;
+        }
+        items[i] = last;
+      }
+      return head;
+    }
+  }
+
   class Board {
     constructor(width, height, cells, walls = new Uint8Array(cells.length)) {
       this.width = width;
       this.height = height;
       this.cells = Uint8Array.from(cells);
       this.walls = walls;
+      this.entranceRow = Math.floor(cells.findLastIndex((color, i) => color || walls[i]) / width);
       this.left = this.cells.reduce((total, color) => total + Number(color !== 0), 0);
       this.open = new Uint8Array(this.cells.length);
       this.frontier = new Map();
@@ -49,51 +86,70 @@
       return count;
     }
 
-    bite(color) {
+    bite(color, origin) {
+      if (origin) return this.biteWithPath(color, origin)?.[0] ?? -1;
       const available = this.frontier.get(color);
       if (!available) return -1;
       const index = available.values().next().value;
-      available.delete(index);
-      if (!available.size) this.frontier.delete(color);
-      this.cells[index] = 0;
-      this.left--;
-      this.expand(this.neighbors(index));
+      this.remove(color, index);
       return index;
     }
 
-    biteWithPath(color) {
-      const start = this.frontier.get(color)?.values().next().value;
-      if (start === undefined) return null;
-      const path = this.pathToBottom(start);
-      if (!path.length) return null;
-      this.bite(color);
-      return path;
+    remove(color, index) {
+      const available = this.frontier.get(color);
+      available.delete(index);
+      if (!available.size) this.frontier.delete(color);
+      this.search = null;
+      this.cells[index] = 0;
+      this.left--;
+      this.expand(this.neighbors(index));
     }
 
-    pathToBottom(index) {
-      if (!this.open[index] || this.walls[index]) return [];
-      const bottom = this.cells.length - this.width;
-      const previous = new Int32Array(this.cells.length).fill(-1);
-      previous[index] = index;
-      const pending = [index];
-      for (const cell of pending) {
-        if (cell >= bottom) {
-          const path = [cell];
-          while (path.at(-1) !== index) path.push(previous[path.at(-1)]);
-          return path.reverse();
+    biteWithPath(color, origin = { x: (this.width - 1) / 2, gap: 1 }) {
+      if (!this.accessible(color)) return null;
+      const width = this.width;
+      const entrance = this.entranceRow * width;
+      let search = this.search;
+      if (!search || search.color !== color || search.x !== origin.x || search.gap !== origin.gap) {
+        const previous = new Int32Array(entrance + width).fill(-2);
+        const distance = new Float64Array(previous.length).fill(Infinity);
+        const pending = new DistanceQueue();
+        for (let x = 0; x < width; x++) {
+          const cell = entrance + x;
+          if (this.walls[cell] || (this.cells[cell] && this.cells[cell] !== color)) continue;
+          const cost = Math.hypot(x - origin.x, origin.gap);
+          previous[cell] = -1;
+          distance[cell] = cost;
+          pending.push(cell, cost);
         }
+        search = { color, x: origin.x, gap: origin.gap, previous, distance, pending };
+      }
+      const { previous, distance, pending } = search;
+      while (pending.items.length) {
+        const { cell, cost } = pending.pop();
+        if (cost > distance[cell]) continue;
         for (const next of this.neighbors(cell)) {
-          if (previous[next] !== -1 || !this.open[next] || this.walls[next] || this.cells[next]) continue;
+          if (next >= previous.length || this.walls[next] || (this.cells[next] && this.cells[next] !== color)) continue;
+          if (cost + 1 >= distance[next]) continue;
+          distance[next] = cost + 1;
           previous[next] = cell;
-          pending.push(next);
+          pending.push(next, cost + 1);
+        }
+        if (this.cells[cell] === color) {
+          const path = [];
+          for (let i = cell; i !== -1; i = previous[i]) path.push(i);
+          this.remove(color, cell);
+          this.search = search;
+          return path;
         }
       }
-      return [];
+      return null;
     }
 
     clone() {
       const copy = Object.create(Board.prototype);
       Object.assign(copy, this, {
+        search: null,
         cells: this.cells.slice(),
         open: this.open.slice(),
         frontier: new Map(Array.from(this.frontier, ([color, cells]) => [color, new Set(cells)])),
@@ -148,7 +204,7 @@
     do {
       changed = false;
       for (const eater of active) {
-        if (eater.n && board.bite(eater.c) !== -1) {
+        if (eater.n && board.bite(eater.c, board.origins?.[eater.dock]) !== -1) {
           eater.n--;
           changed = true;
         }
@@ -160,7 +216,7 @@
   function solve(board, queues, active, slots, { unrestricted = false, budget = 500 } = {}) {
     function search(current, lines, parked) {
       if (!current.left) return [];
-      if (!budget-- || parked.length >= slots) return null;
+      if (budget-- <= 0 || parked.length >= slots) return null;
       const choices = [];
       const seen = new Set();
       for (const line of lines) {
@@ -176,7 +232,8 @@
         if (budget <= 0) break;
         if (unrestricted && !current.accessible(eater.c)) continue;
         const next = current.clone();
-        const remaining = settle(next, [...parked, eater].map(item => ({ ...item })));
+        const dock = next.origins?.findIndex((_, index) => !parked.some(item => item.dock === index));
+        const remaining = settle(next, [...parked.map(item => ({ ...item })), { ...eater, dock }]);
         if (!unrestricted && next.left === current.left && remaining.length >= slots) continue;
         const rest = search(next, lines.map(line => line.filter(item => item.id !== eater.id)), remaining);
         if (rest) return [eater.id, ...rest];

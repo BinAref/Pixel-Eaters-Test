@@ -106,13 +106,32 @@
     return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
   }
 
-  function drawBarrier(ctx, board, view, bounds, brightness) {
+  function drawBarrier(ctx, board, view, bounds, theme) {
     const { dx, dy, size, frameLeft, frameRight, frameTop: upper, frameBottom: lower, stroke } = view;
     const { left, right, top, bottom, cells } = bounds;
     const frame = stroke;
-    const dim = 1 - brightness / 100;
-    ctx.fillStyle = 'rgba(' + [25 - 8 * dim, 43 - 15 * dim, 64 - 17 * dim, .82 + .065 * dim].join(',') + ')';
+    const night = theme === 'dark';
+    const floor = ctx.createLinearGradient(frameLeft, upper, frameRight, lower);
+    floor.addColorStop(0, night ? '#25354f' : '#dae9e9');
+    floor.addColorStop(1, night ? '#354c60' : '#a7cace');
+    ctx.fillStyle = floor;
     ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
+    // Continuous contour lines distinguish the recessed floor from all tile shapes.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
+    ctx.clip();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = night ? '#8294af55' : '#63899466';
+    const space = Math.max(18, (frameRight - frameLeft) / 13);
+    for (let y = upper - space; y < lower + space; y += space) {
+      ctx.beginPath();
+      ctx.moveTo(frameLeft, y);
+      ctx.bezierCurveTo(frameLeft + (frameRight - frameLeft) * .4, y - space,
+        frameRight - (frameRight - frameLeft) * .45, y + space, frameRight, y - space * .25);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     const wall = new Path2D();
     for (let row = top; row <= bottom; row++) {
@@ -133,10 +152,21 @@
     ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.clip();
     const stone = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    stone.addColorStop(0, '#456470');
-    stone.addColorStop(1, '#304456');
+    stone.addColorStop(0, night ? '#726b86' : '#8c9daf');
+    stone.addColorStop(1, night ? '#48455f' : '#687c91');
     ctx.fillStyle = stone;
     ctx.fill(wall);
+    // A cut-stone grain spans neighboring barriers without outlining cells.
+    ctx.clip(wall);
+    ctx.beginPath();
+    const spacing = Math.max(9, (frameRight - frameLeft) / 34);
+    for (let x = frameLeft - (lower - upper); x <= frameRight; x += spacing) {
+      ctx.moveTo(x, lower);
+      ctx.lineTo(x + lower - upper, upper);
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = night ? '#c7bbd12c' : '#eff6ff3b';
+    ctx.stroke();
     ctx.restore();
 
     // Keep an opening at every original bottom-row artwork cell.
@@ -165,9 +195,9 @@
       ctx.lineTo(frameRight - frame, lower);
     }
     const trim = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    trim.addColorStop(0, '#a0bd59');
-    trim.addColorStop(.24, '#d7a262');
-    trim.addColorStop(1, '#d18b4e');
+    trim.addColorStop(0, night ? '#8fb9ac' : '#a0bd59');
+    trim.addColorStop(.24, night ? '#8ca8b7' : '#d7a262');
+    trim.addColorStop(1, night ? '#8c97aa' : '#d18b4e');
     ctx.lineJoin = 'round';
     for (const [weight, color] of [[2.55, '#372820'], [1.7, '#835539'], [.63, trim]]) {
       ctx.lineWidth = frame * weight;
@@ -212,7 +242,7 @@
       this.travelers = [];
     }
 
-    board(level, board, shape, brightness) {
+    board(level, board, shape, theme) {
       const { ctx, width, height } = align(this.canvas);
       if (this.boundsLevel !== level) {
         this.boundsLevel = level;
@@ -245,19 +275,19 @@
         this.sprites = level.colors.map(color => pixelSprite(size, shape, this.swatches.get(color), ratio));
       }
       if (this.terrainLevel !== level || this.terrainSize !== size ||
-          this.terrainBrightness !== brightness || this.terrainX !== dx || this.terrainY !== dy ||
+          this.terrainTheme !== theme || this.terrainX !== dx || this.terrainY !== dy ||
           this.terrain.width !== this.canvas.width || this.terrain.height !== this.canvas.height) {
         this.terrain ??= document.createElement('canvas');
         this.terrain.width = this.canvas.width;
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, view, this.bounds, brightness);
+        drawBarrier(terrainCtx, board, view, this.bounds, theme);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
         this.terrainY = dy;
-        this.terrainBrightness = brightness;
+        this.terrainTheme = theme;
       }
       ctx.save();
       ctx.resetTransform();
@@ -301,6 +331,14 @@
       const area = this.stage.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       return [box.left - area.left + box.width * x, box.top - area.top + box.height * y];
+    }
+
+    origin(element) {
+      const rect = element.getBoundingClientRect();
+      const canvas = this.canvas.getBoundingClientRect();
+      const { dx, size, frameBottom } = this.layout;
+      return { x: (rect.left + rect.width / 2 - canvas.left - dx) / size - .5,
+        gap: Math.max(0, (rect.top + rect.height / 2 - canvas.top - frameBottom) / size) };
     }
 
     bite(path, width, color, mouth, shape, start, speed, minDuration, onImpact) {

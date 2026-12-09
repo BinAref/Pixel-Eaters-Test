@@ -8,7 +8,7 @@ html, body { min-height: 100%; }
   width: 100%;
   min-height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: linear-gradient(rgb(6 10 23 / var(--scene-shade)),rgb(6 10 23 / var(--scene-shade))), #06152e;
+  background: #06152e;
 }
 .play-screen.sky-play, .reference-map {
   width: min(100%, var(--usable-height) * 941 / 1672);
