@@ -22,6 +22,14 @@ with sync_playwright() as playwright:
     click("#island-next")
     assert page.locator("#island-stage h1").inner_text() == "جزيرة الشفق"
     assert page.locator("[data-campaign]:disabled").count() == 10
+    for first, title in [(21, "جزيرة اللؤلؤ"), (31, "جزيرة العنبر"), (41, "جزيرة السحاب")]:
+        click("#island-next")
+        assert page.locator("#island-stage h1").inner_text() == title
+        assert page.locator("[data-campaign]:disabled").count() == 10
+        assert page.locator(f'[data-campaign="{first - 1}"]').count() == 1
+        assert page.locator(f'[data-campaign="{first + 8}"]').count() == 1
+    for _ in range(3):
+        click("#island-prev")
     click("#island-prev")
     click('[data-campaign="0"]')
     click('[data-lane="0"].front')
@@ -73,6 +81,14 @@ with sync_playwright() as playwright:
     page.locator(".eater-button.front").first.dispatch_event("click")
     assert page.locator(".platform-space.reserved").count() == 1
     assert page.locator(".eater-button.front:enabled").count() == 0
+    # A player returning with the first two islands complete starts on round 21.
+    page.evaluate("localStorage.setItem('pixel-eaters-campaign-stars', JSON.stringify(Array(20).fill(3)))")
+    page.reload()
+    assert page.locator("#island-stage h1").inner_text() == "جزيرة اللؤلؤ"
+    assert page.locator('[data-campaign="20"]').is_enabled()
+    assert page.locator('[data-campaign="21"]').is_disabled()
+    click('[data-campaign="20"]')
+    assert page.locator(".game-stage").is_visible()
     assert not errors, errors
     browser.close()
-print("Concurrent reservations, full-queue protection, pause/resume and the second island passed.")
+print("Concurrent launches, campaign island navigation and returning-player progress passed.")

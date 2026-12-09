@@ -34,6 +34,8 @@ global.window = {};
 require('../js/campaign.js');
 require('../js/levels.js');
 const stageNumbers = new Map(window.PIXEL_CAMPAIGN.map((level, i) => [level, i + 1]));
+assert(window.PIXEL_CAMPAIGN.length >= 50, 'expected five complete campaign islands');
+assert.equal(new Set(window.PIXEL_CAMPAIGN.map(level => level.code)).size, window.PIXEL_CAMPAIGN.length);
 let previousIntro = null;
 for (const level of [...window.PIXEL_CAMPAIGN, ...window.PIXEL_LEVELS]) {
   const board = boardFor(level);
@@ -44,6 +46,8 @@ for (const level of [...window.PIXEL_CAMPAIGN, ...window.PIXEL_LEVELS]) {
   if (stage) {
     assert.equal(queues.length, laneCount);
     assert.equal(board.left, level.w * level.h);
+    assert.equal(Number(level.code.split('-')[0]), stage, 'catalog order must match saved progress');
+    assert(queues.every(line => line.length > 0), level.code + ' empty lane');
     if (stage <= 20) {
       assert(queues.every(line => line.length && board.reachableCount(line[0][0]) >= line[0][1]), level.code);
     }

@@ -6,7 +6,7 @@
 
 **للعب:** اختر **Code → Download ZIP** في GitHub، فك الضغط، ثم افتح `index.html` في متصفح حديث. اللعبة تعمل دون اتصال أو تثبيت. تجد إعدادات اللغة والمظهر والحركة والصوت في أعلى الشاشة. الموسيقى اختيارية. على الكمبيوتر استخدم مفاتيح 1–4 لاختيار الطوابير وP أو Escape للتوقف المؤقت. تعرض خريطة الجزر عشر جولات لكل مستوى، ويمكن التبديل بينها بالأسهم أو بالسحب على الهاتف.
 
-تضم الحملة الأساسية 20 جولة على جزيرتين. في الجزيرة البلّورية (1–10) تبدأ ببطريق من ستة ألوان وتنتهي بحوت النجوم من 15 لونًا. في جزيرة الشفق (11–20) تنتهي بمرصد من 22 لونًا. رُسم كل مشهد مباشرة على شبكة 36 × 36، ويستطيع المفترسون التهام كل خلية فيه، بما فيها الخلفية. في الجولات الأولى يستطيع اللاعب اختيار أكثر من لون مناسب. ومع تقدّمه تصبح بعض الألوان الظاهرة في الطوابير محجوبة داخل الرسم، فيحتاج إلى اختيار المفترس الذي يفتح لها طريقًا. تُفتح كل جولة بعد الفوز بالسابقة.
+تضم الحملة الأساسية 50 جولة على خمس جزر. في الجزيرة البلّورية (1–10) تبدأ ببطريق من ستة ألوان وتنتهي بحوت النجوم من 15 لونًا. في جزيرة الشفق (11–20) تنتهي بمرصد من 22 لونًا. في جزيرة اللؤلؤ (21–30) تنتقل من ببغاء البحر إلى قصر اللؤلؤ، ثم تعبر جزيرة العنبر (31–40) من ثعلب الكثبان إلى بوّابة الشمس. تبدأ جزيرة السحاب (41–50) بأرنب السحاب وتنتهي بأطلس السماء. تتكوّن كل لوحة من شبكة 36 × 36، ويستطيع المفترسون التهام كل خلية فيه، بما فيها الخلفية. في الجولات الأولى يستطيع اللاعب اختيار أكثر من لون مناسب. ومع تقدّمه تصبح بعض الألوان الظاهرة في الطوابير محجوبة داخل الرسم، فيحتاج إلى اختيار المفترس الذي يفتح لها طريقًا. تُفتح كل جولة بعد الفوز بالسابقة.
 
 **التثبيت كتطبيق:** افتح [اللعبة](https://binaref.github.io/Pixel-Eaters-Test/) واختر «تثبيت اللعبة» عند ظهوره، أو ثبّتها من قائمة المتصفح. على iPhone أو iPad استخدم «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» في Safari. بعد تحميل ملفات اللعبة أول مرة، يمكنك اللعب دون اتصال، وتُحفظ الجولات المكتملة على الجهاز.
 
@@ -26,7 +26,7 @@ On GitHub select **Code → Download ZIP**, extract it, and open `index.html` in
 
 Send monsters to eat matching pixels accessible through open cells connected to the bottom of the board. Each monster chooses the shortest open route from its platform. Wavy lines mark the empty floor and diagonal hatching marks the stone barriers. The run ends if the platforms fill up and every monster stalls. The final round of the Challenges map uses one platform and no helpers. In that round, exactly one color can complete its monster's capacity at each decision.
 
-Crystal Island contains rounds 1–10, rated 10–30. Aurora Island contains rounds 11–20, rated 31–50. Early queues offer several playable choices. Later scenes have more colors, and more visible eaters must wait for another color to clear a path. The scenes were drawn at the resolution of the playable grid, with all background pixels playable. Open Challenges to play the previous 938 stages. Each map has its own gallery and progress. Level data is bundled in `js/campaign.js` and `js/levels.js`. See [LICENSES.txt](LICENSES.txt) for artwork and font credits.
+Crystal Island contains rounds 1–10, rated 10–30. Aurora Island contains rounds 11–20, rated 31–50. Pearl Island (21–30) follows the reef from a puffin to a pearl palace. Amber Island (31–40) crosses the desert from a fennec to the Gate of the Sun. Cloud Island (41–50) begins with a cloud hare and ends at the Celestial Atlas. Round 21 opens for returning players who completed round 20. Early queues offer several playable choices. Later scenes have more colors, and more visible eaters must wait for another color to clear a path. The scenes use a native 36 × 36 playable grid, with all background pixels playable. Open Challenges to play the previous 938 stages. Each map has its own gallery and progress. Level data is bundled in `js/campaign.js` and `js/levels.js`. See [LICENSES.txt](LICENSES.txt) for artwork and font credits.
 
 ## دليل تسليم المشروع ومتابعة التطوير
 
@@ -59,11 +59,11 @@ python -m http.server 3000 --bind 127.0.0.1
 | 81–90 | 90–95 |
 | 91 فما بعدها | 96–100 |
 
-تتدرّج القيم بالتساوي داخل كل نطاق وتُقرّب لأقرب عدد صحيح. صعوبة الجولة 50 هي 80، وصعوبة الجولة 51 هي 81. بدءًا من الجولة 91 ترتفع الصعوبة من 96 إلى 100 بدرجة واحدة ثم تعود إلى 96، وتتكرر الدورة. تستخدم الخريطة والمعرض وشاشة اللعب ومولّد الطوابير الدالة نفسها. النطاقات بعد الجولة 20 مخصّصة للمراحل التي ستُضاف لاحقًا.
+تتدرّج القيم بالتساوي داخل كل نطاق وتُقرّب لأقرب عدد صحيح. صعوبة الجولة 50 هي 80، وصعوبة الجولة 51 هي 81. بدءًا من الجولة 91 ترتفع الصعوبة من 96 إلى 100 بدرجة واحدة ثم تعود إلى 96، وتتكرر الدورة. تستخدم الخريطة والمعرض وشاشة اللعب ومولّد الطوابير الدالة نفسها. النطاقات بعد الجولة 50 مخصّصة للمراحل التي ستُضاف لاحقًا.
 
-عند بناء الطوابير يختبر المولّد الوصول من اليسار والوسط واليمين، ويختار ترتيبًا يحقق النسبة المستهدفة للمفترسين البدلاء القادرين على إكمال سعتهم فورًا. يقيس فحص المسارات هذه النسبة مرة أخرى أثناء حل الجولة وتبديل المنصة. في الجولة الأولى احتاج الحل إلى 32 إرسالًا، واستطاع نحو 90% من البدلاء إكمال سعتهم. في الجولة العاشرة كانت القيم 59 إرسالًا و72%، وفي العشرين 87 إرسالًا و49%. تعبّر النسبة عن الخيارات المتاحة على مسار الحل المختبَر. احتمالات الفوز الفعلية تحتاج إلى بيانات من لاعبين.
+عند بناء الطوابير يختبر المولّد الوصول من اليسار والوسط واليمين، ويختار ترتيبًا يحقق النسبة المستهدفة للمفترسين البدلاء القادرين على إكمال سعتهم فورًا. يقيس فحص المسارات هذه النسبة مرة أخرى أثناء حل الجولة وتبديل المنصة. في الجولة الأولى احتاج الحل إلى 32 إرسالًا، واستطاع نحو 90% من البدلاء إكمال سعتهم. في الجولة العاشرة كانت القيم 59 إرسالًا و72%، وفي العشرين 87 إرسالًا و49%. في الجولة 21 ظهر 22 لونًا وبلغت نسبة البدائل 49%، وفي الجولة 30 بلغت 36%. تنتهي الجولة 50 بلوحة من 31 لونًا و116 إرسالًا على مسار الحل و29% من البدائل. تعبّر النسبة عن الخيارات المتاحة على مسار الحل المختبَر. احتمالات الفوز الفعلية تحتاج إلى بيانات من لاعبين.
 
-### إضافة المرحلة 21 وما بعدها
+### إضافة الجولة 51 وما بعدها
 
 1. ارسم مشهدًا كامل الخلفية على شبكة 36 × 36. احفظه في `assets/campaign` بصيغة PNG معتمة بالحجم الأصلي أو بتكبير صحيح بأقرب جار. أضف اسمه ورمزه وفئته وألوانه إلى **نهاية** `catalog.json`. ترتيب السجلات يحدد أرقام المراحل المرتبطة بتقدم اللاعبين.
 2. اختر ألوانًا متمايزة واجمعها في مساحات كبيرة إذا كانت الجولة سهلة. في الجولات الأصعب يمكن توزيع اللون في مناطق يكشفها مفترسون مختلفون. راجع ألوان الصورة ونسبة البدائل وتدرّجها مع الجولات المجاورة في مخرجات فحص المسارات. تُضبط سعات المفترسين وطوابيرهم عند البناء حسب درجة الجولة.
@@ -83,4 +83,4 @@ python -m playwright install chromium
 python tools/check-dispatch.py
 ```
 
-بعد إنجاز كل تغيير، حدّث هذا الملف وارفع الكود والرسومات والبيانات المولّدة معًا، ثم تحقّق من النسخة المنشورة. تعرض المعاينتان اسم كل جولة ودرجة صعوبتها. [رسوم الجولات 1–10](previews/first-ten.png) · [رسوم الجولات 11–20](previews/stages-11-20.png)
+بعد إنجاز كل تغيير، حدّث هذا الملف وارفع الكود والرسومات والبيانات المولّدة معًا، ثم تحقّق من النسخة المنشورة. تعرض المعاينات اسم كل جولة ودرجة صعوبتها. [الجولات 1–10](previews/first-ten.png) · [11–20](previews/stages-11-20.png) · [21–30](previews/stages-21-30.png) · [31–40](previews/stages-31-40.png) · [41–50](previews/stages-41-50.png)
