@@ -12,60 +12,69 @@ function packCells(cells) {
   return Buffer.from(runs).toString('base64');
 }
 
-function planQueues(level, difficulty, capacity) {
+function feedingSteps(level, capacity) {
   const board = boardFor(level);
-  const queues = Array.from({ length: laneCount }, () => []);
-  const solution = [];
+  const steps = [];
   while (board.left) {
     const available = Array.from(board.frontier.keys(), color => ({ color, count: board.reachableCount(color) }));
     const choice = available.sort((a, b) => b.count - a.count)[0];
     if (!choice) throw Error('Unreachable artwork in ' + level.code);
     // Finish a whole accessible color before the next group, so a player
     // approaching from a different platform still opens the same way forward.
-    const limit = solution.length ? capacity : Math.min(capacity, Math.ceil(choice.count / laneCount));
+    const limit = steps.length ? capacity : Math.min(capacity, Math.ceil(choice.count / laneCount));
     let remaining = choice.count;
     while (remaining) {
       const take = Math.min(remaining, limit);
-      const pass = Math.floor(solution.length / laneCount);
-      const rotation = difficulty > 4 ? pass % laneCount : 0;
-      const lane = (solution.length + rotation) % laneCount;
+      steps.push({ color: choice.color, take });
       for (let i = 0; i < take; i++) board.bite(choice.color);
-      solution.push(lane);
-      queues[lane].push([choice.color, take]);
       remaining -= take;
     }
   }
-  return { queues, solution };
+  return steps;
 }
 
 // Spread the known solution across four queues. Score other visible heads by
 // whether they can finish from the same board position as the intended move.
-function tuneQueues(level, plan, difficulty) {
-  const board = boardFor(level);
-  const original = plan.queues.map(queue => [...queue]);
-  const steps = plan.solution.map(lane => {
-    const [color, take] = original[lane].shift();
-    const reachable = new Map(Array.from(board.frontier.keys(), c => [c, board.reachableCount(c)]));
-    for (let i = 0; i < take; i++) board.bite(color);
-    return { color, take, reachable };
-  });
-  const canFinish = (step, other) => (step.reachable.get(other.color) || 0) >= other.take;
-  const target = .78 - .019 * (difficulty - 11);
+function tuneQueues(level, steps, difficulty) {
+  // The first free dock depends on earlier launches. Sample left, middle and
+  // right approaches so calibration uses the same shortest paths as play.
+  const approaches = [.10, .50, .90].map(fraction => ({
+    board: boardFor(level), origin: { x: fraction * level.w - .5, gap: 1 },
+  }));
+  for (const step of steps) {
+    step.reachable = approaches.map(({ board, origin }) => {
+      const counts = new Map(Array.from(board.frontier.keys(), c => [c, board.reachableCount(c)]));
+      for (let i = 0; i < step.take; i++) {
+        if (!board.biteWithPath(step.color, origin)) throw Error('Blocked solution in ' + level.code);
+      }
+      return counts;
+    });
+  }
+  const finishRate = (step, other) => step.reachable.reduce((sum, counts) =>
+    sum + Number((counts.get(other.color) || 0) >= other.take), 0) / approaches.length;
+  // On the reference route this is the desired fraction of alternative lane
+  // heads that could also eat their full capacity with the current openings.
+  const target = difficulty <= 50
+    ? .92 - .0105 * (difficulty - 10)
+    : .50 - .0068 * (difficulty - 50);
   let seed = 7919 * difficulty;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
   let best;
-  for (let attempt = 0; attempt < 256; attempt++) {
+  for (let attempt = 0; attempt < 720; attempt++) {
     const lines = Array.from({ length: laneCount }, () => []);
     const solution = new Array(steps.length);
-    const pressure = (attempt % 10) - 4;
+    const pressure = (attempt % 21) - 10;
+    const balance = [.24, .5, 1][Math.floor(attempt / 21) % 3];
+    const laneLimit = Math.ceil(steps.length / laneCount) + 2 + Math.floor(attempt / 210);
     for (let i = steps.length - 1; i >= 0; i--) {
       let chosen = i % laneCount;
       if (i >= laneCount) {
         let bestScore = -Infinity;
         for (const [lane, line] of lines.entries()) {
+          if (line.length >= laneLimit - 1) continue;
           // Replacing this head hides it behind the intended move.
-          const knownSafe = line.length && canFinish(steps[i], line.at(-1));
-          const score = pressure * Number(knownSafe) - line.length * .7 + random() * 2;
+          const knownSafe = line.length ? finishRate(steps[i], line.at(-1)) : 0;
+          const score = pressure * knownSafe - line.length * balance + random() * 2;
           if (score > bestScore) { bestScore = score; chosen = lane; }
         }
       }
@@ -80,7 +89,7 @@ function tuneQueues(level, plan, difficulty) {
       for (const [lane, line] of lines.entries()) {
         if (lane === chosen || heads[lane] >= line.length) continue;
         alternatives++;
-        if (canFinish(steps[i], line[heads[lane]])) safe++;
+        safe += finishRate(steps[i], line[heads[lane]]);
       }
       heads[chosen]++;
     }
@@ -99,15 +108,14 @@ const campaign = artwork.map(({ cells, ...art }, index) => {
   }
   const level = { ...art, source: 'campaign', fullArtwork: true, pixels: packCells(cells) };
   const difficulty = campaignDifficulty(index + 1);
-  const targetMoves = 14 + 2 * Math.min(difficulty, 30);
-  let capacity = Math.max(12, Math.min(99, Math.ceil(cells.length / targetMoves)));
-  let plan = planQueues(level, difficulty, capacity);
-  // Give each introductory round a longer solution while keeping the generous opening.
-  while (index < 20 && plan.solution.length <= previousMoves && capacity > 1) {
-    plan = planQueues(level, difficulty, --capacity);
+  const targetMoves = 15 + Math.round(difficulty * .9);
+  let capacity = Math.max(1, Math.min(99, Math.ceil(cells.length / targetMoves)));
+  let steps = feedingSteps(level, capacity);
+  // Build a gradual introduction on the two published islands.
+  while (index < 20 && steps.length <= previousMoves && capacity > 1) {
+    steps = feedingSteps(level, --capacity);
   }
-  if (difficulty >= 11 && difficulty <= 20) plan = tuneQueues(level, plan, difficulty);
-  previousMoves = plan.solution.length;
-  return { ...level, ...plan };
+  previousMoves = steps.length;
+  return { ...level, ...tuneQueues(level, steps, difficulty) };
 });
 fs.writeFileSync(output, 'window.PIXEL_CAMPAIGN = [\n' + campaign.map(level => '  ' + JSON.stringify(level)).join(',\n') + '\n];\n');

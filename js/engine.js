@@ -267,7 +267,16 @@
   }
 
   function campaignDifficulty(stage) {
-    return stage <= 100 ? stage : 90 + (stage - 101) % 11;
+    // The last round of each band keeps its stated upper endpoint.
+    const bands = [
+      [1, 10, 10, 30], [11, 20, 31, 50], [21, 30, 51, 70],
+      [31, 50, 70, 80], [51, 80, 81, 90], [81, 90, 90, 95],
+    ];
+    for (const [first, last, low, high] of bands) {
+      if (stage <= last) return low + Math.round((high - low) * (stage - first) / (last - first));
+    }
+    // Rise to 100, then ease back to 96 before the next peak.
+    return 100 - Math.abs((stage - 91) % 8 - 4);
   }
 
   const api = { Board, connectArtwork, decode, boardFor, settle, solve, campaignDifficulty, laneCount: 4 };
