@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ar" dir="rtl" class="reference-home" data-screen="home">
+<html lang="ar" dir="rtl" data-screen="title">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#06152e">
+  <meta name="theme-color" content="#bce6dd">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=5">
@@ -20,12 +20,8 @@
   <link rel="stylesheet" href="css/game-art.css">
   <link rel="stylesheet" href="css/app-shell.css">
   <link rel="stylesheet" href="css/album-theme.css">
-  <link rel="preload" as="image" href="assets/interface/challenge-island.webp" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/interface/reference-settings.webp">
-  <link rel="preload" as="image" href="assets/interface/reference-pause.webp">
-  <link rel="preload" as="image" href="assets/interface/outcome-win.webp">
-  <link rel="preload" as="image" href="assets/interface/outcome-rescue.webp">
-  <link rel="preload" as="image" href="assets/interface/outcome-loss.webp">
+  <link rel="stylesheet" href="css/title-screen.css">
+  <link rel="preload" as="image" href="assets/interface/title-logo.webp" fetchpriority="high">
   <script defer src="js/engine.js"></script>
   <script defer src="js/custom-level.js"></script>
   <script defer src="js/custom-store.js"></script>
@@ -71,12 +67,27 @@
       </mask>
     </defs>
   </svg>
-  <main id="app">
-    <section class="reference-map campaign-map" aria-label="الجزيرة البلّورية">
-      <img class="reference-backdrop" src="assets/interface/challenge-island.webp" alt="" fetchpriority="high">
-      <h1 class="reference-title">الجزيرة البلّورية</h1>
+  <template id="title-template">
+    <section class="title-scene" aria-labelledby="title-wordmark">
+      <div class="title-landscape" aria-hidden="true">
+        <i class="title-orb"></i>
+        <i class="title-cloud cloud-near"></i><i class="title-cloud cloud-far"></i>
+        <div class="title-hills hills-back"></div><div class="title-hills hills-front"></div>
+        <div class="title-pixels"></div>
+      </div>
+      <div class="title-rim" aria-hidden="true"></div>
+      <button type="button" id="title-settings" class="title-shortcut title-gear" data-label="settings" data-icon="gear"></button>
+      <div class="title-center">
+        <h1 id="title-wordmark"><button type="button" id="title-logo"><img src="assets/interface/title-logo.webp" alt="Pixel Eaters" draggable="false" fetchpriority="high"></button></h1>
+        <button type="button" id="title-play" class="title-play" data-label="startGame" data-icon="play"></button>
+        <nav class="title-links">
+          <button type="button" id="title-challenges" class="title-shortcut" data-label="challenges" data-icon="cup"></button>
+          <button type="button" id="title-community" class="title-shortcut" data-label="community" data-icon="people"></button>
+        </nav>
+      </div>
     </section>
-  </main>
+  </template>
+  <main id="app"></main>
   <button type="button" id="install-game" hidden><span class="install-ar">تثبيت اللعبة</span><span class="install-en">Install game</span></button>
   <dialog id="dialog"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>

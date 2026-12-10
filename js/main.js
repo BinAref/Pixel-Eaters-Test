@@ -75,6 +75,8 @@
     return index < 0 ? campaignLevels.length : index;
   };
   const words = {
+    titleScreen: ['الرئيسية', 'Home'], startGame: ['ابدأ اللعب', 'Start playing'],
+    community: ['المجتمع', 'Community'],
     home: ['خريطة الجزر', 'Island map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
     myLevels: ['مراحلي', 'My levels'],
@@ -184,6 +186,9 @@
   };
   const t = key => words[key][settings.language === 'ar' ? 0 : 1];
   const icons = {
+    house: '<path d="m3 11 9-8 9 8m-2-1v11h-5v-7h-4v7H5V10"/>',
+    cup: '<path d="M7 3h10v5c0 4-2 7-5 7s-5-3-5-7zM7 5H3v3c0 3 2 4 5 4m9-7h4v3c0 3-2 4-5 4m-4 3v4m-4 2h8m-7-2h6"/>',
+    people: '<rect x="3" y="3" width="9" height="9" rx="3"/><path d="M2 21v-2a5.5 5.5 0 0 1 11 0v2m3-15h2a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2m0 3h2a4 4 0 0 1 4 4v1"/>',
     gear: '<path d="M10 3h4l.6 2.3 1.8 1 2.2-.6 2 3.5-1.6 1.7v2.2l1.6 1.7-2 3.5-2.2-.6-1.8 1L14 21h-4l-.6-2.3-1.8-1-2.2.6-2-3.5L5 13.1v-2.2L3.4 9.2l2-3.5 2.2.6 1.8-1z"/><circle cx="12" cy="12" r="3"/>',
     pause: '<path d="M8 5v14m8-14v14" stroke-width="4"/>',
     island: '<path d="M2 12h20l-5 7H7zm5 0 3-7 3 7m-2-5 5-3 4 8"/>',
@@ -242,7 +247,7 @@
   const campaignName = index => campaignLevels[index].name[settings.language === 'ar' ? 0 : 1];
   const html = (id, value) => { document.getElementById(id).innerHTML = value; };
   const click = (id, handler) => { document.getElementById(id).onclick = handler; };
-  let screen = 'home';
+  let screen = 'title';
   let allStages = false;
   const customLevels = new Map();
   let customIslandPage = 0;
@@ -311,7 +316,9 @@
     document.documentElement.lang = settings.language;
     document.documentElement.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = settings.theme;
-    document.querySelector('meta[name="theme-color"]').content = settings.theme === 'dark' ? '#141a32' : '#195fa1';
+    document.querySelector('meta[name="theme-color"]').content = screen === 'title'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--title-sky').trim()
+      : settings.theme === 'dark' ? '#141a32' : '#195fa1';
     document.documentElement.classList.toggle('motion-off', !settings.effects);
     html('brand-mark', brand);
     html('nav-links', '<button id="nav-home">' + t('home') + '</button>');
@@ -394,6 +401,27 @@
       '<button type="button" aria-current="page">' + icon('grid') + t('galleryTab') + '</button></nav>';
   }
 
+  function titleScreen() {
+    app.replaceChildren(document.getElementById('title-template').content.cloneNode(true));
+    for (const control of app.querySelectorAll('[data-label]')) {
+      const label = t(control.dataset.label);
+      control.innerHTML = icon(control.dataset.icon) + '<span>' + label + '</span>';
+      if (control.id === 'title-settings') control.title = label;
+    }
+    click('title-play', () => {
+      campaignIslandPage = Math.floor(Math.min(nextCampaign(), campaignLevels.length - 1) / 10);
+      showCustomMap(false);
+    });
+    click('title-settings', openSettings);
+    click('title-community', () => showCustomMap(true));
+    click('title-challenges', () => {
+      campaignMap = false;
+      customMap = false;
+      navigate('home');
+    });
+    click('title-logo', tapHomeLogo);
+  }
+
   function home(direction = 0) {
     const campaign = campaignMap;
     const backdrop = campaign ? mapArt.campaign : mapArt.backdrop;
@@ -427,7 +455,9 @@
     const switcher = '<nav class="home-map-switch" aria-label="' + t('home') + '">' +
       mapControl('home-map-toggle', personal ? 'originalIslands' : 'myIslands', 'island', Boolean(personal)) +
       mapControl('home-gallery', personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery', 'grid') +
-      mapControl('home-challenges', 'challenges', 'trophy', !campaign && !personal, true) + '</nav>';
+      mapControl('home-challenges', 'challenges', 'trophy', !campaign && !personal, true) + '</nav>' +
+      '<button type="button" id="map-title" class="map-title-link" aria-label="' + t('titleScreen') + '" title="' +
+      t('titleScreen') + '">' + icon('house') + '</button>';
     const title = personal ? t('islandTab') + ' ' + (page + 1) : campaign ? campaignIslandTitle(page) : challengeIslandTitle(page);
     document.documentElement.classList.toggle('reference-home', Boolean(backdrop));
     if (backdrop) app.innerHTML = '<section class="reference-map' + (campaign ? ' campaign-map' : '') +
@@ -474,6 +504,10 @@
         available === (campaign ? campaignLevels.length : levels.length);
       click('play-now', () => personal ? start(-1, false, placed[0]?.id) : start(available, false, null, campaign));
     }
+    click('map-title', () => {
+      navigate('title');
+      document.getElementById('title-play').focus({ preventScroll: true });
+    });
     click('home-gallery', () => navigate(personal ? 'my-levels' : campaign ? 'campaign-gallery' : 'levels'));
     click('home-challenges', () => {
       campaignMap = !campaign && !customMap;
@@ -818,7 +852,8 @@
 
   function renderScreen() {
     libraryResize = null;
-    if (screen === 'home') home();
+    if (screen === 'title') titleScreen();
+    else if (screen === 'home') home();
     else library();
   }
 
@@ -927,9 +962,11 @@
   }
 
   function closeDialog() {
+    const titleSettings = dialog.open && screen === 'title' && (modal === 'settings' || modal === 'advanced-settings');
     const wasPaused = gameDialogs.includes(modal);
     modal = '';
     if (dialog.open) dialog.close();
+    if (titleSettings) document.getElementById('title-settings')?.focus({ preventScroll: true });
     if (wasPaused) {
       current?.resume();
       audio.play('close');
@@ -1103,13 +1140,17 @@
     logoTaps.push(now);
     if (logoTaps.length < 10) return;
     logoTaps = [];
+    if (screen === 'title') {
+      campaignMap = true;
+      customMap = false;
+    }
     navigate(campaignMap ? 'campaign-gallery' : 'levels', true);
   }
 
   document.addEventListener('click', event => {
-    if (screen !== 'home' || !event.target.closest('#home-logo, #brand')) logoTaps = [];
+    if (!event.target.closest('#title-logo, #home-logo, #brand')) logoTaps = [];
   }, { capture: true });
-  click('brand', () => screen === 'home' ? tapHomeLogo() : navigate('home'));
+  click('brand', () => screen === 'home' ? tapHomeLogo() : navigate('title'));
   click('settings', openSettings);
   click('language', () => updateSetting('language', settings.language === 'ar' ? 'en' : 'ar'));
   document.addEventListener('keydown', event => {
@@ -1767,7 +1808,7 @@
     }
   }
 
-  navigate('home');
+  navigate('title');
   void customStore.all().then(entries => {
     for (const entry of entries) if (!customLevels.has(entry.id)) customLevels.set(entry.id, entry);
     const placed = assignedRounds();

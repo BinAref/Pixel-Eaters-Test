@@ -19,6 +19,7 @@ with sync_playwright() as playwright:
     def click(selector):
         page.locator(selector).dispatch_event("click")
 
+    click("#title-play")
     click("#island-next")
     assert page.locator("#island-stage h1").inner_text() == "جزيرة الشفق"
     assert page.locator("[data-campaign]:disabled").count() == 10
@@ -89,6 +90,7 @@ with sync_playwright() as playwright:
         page.evaluate("""n => localStorage.setItem(
             'pixel-eaters-campaign-stars', JSON.stringify(Array(n).fill(3)))""", completed)
         page.reload()
+        click("#title-play")
         assert page.locator("#island-stage h1").inner_text() == title
         assert page.locator(f'[data-campaign="{completed}"]').is_enabled()
         assert page.locator(f'[data-campaign="{completed + 1}"]').is_disabled()

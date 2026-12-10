@@ -39,7 +39,10 @@ connected color regions were edited for color separation and difficulty. The PNG
 files enlarge the same pixels shown in the game.
 
 The gameplay board, interface component sheet, and character storyboard
-in assets/interface were supplied by the user. The character animation
+in assets/interface were supplied by the user. The new title illustration
+in assets/interface/title-logo.webp was generated for Pixel Eaters with
+OpenAI image generation. The landscape on the title screen is drawn in CSS.
+The character animation
 atlas was prepared from the supplied storyboard by removing its guide
 panels and labels.
 

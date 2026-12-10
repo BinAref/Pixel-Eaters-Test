@@ -1,10 +1,11 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v27';
+const cacheName = cachePrefix + 'v28';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
+  'css/title-screen.css', 'assets/interface/title-logo.webp',
   'css/style.css', 'css/islands.css', 'css/game-art.css', 'css/app-shell.css', 'css/album-theme.css',
   'js/engine.js', 'js/custom-level.js', 'js/custom-store.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/campaign.js', 'js/challenge-names.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
   'assets/fonts/Cairo.ttf', 'assets/fonts/SpaceGrotesk.ttf',

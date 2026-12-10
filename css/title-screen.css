@@ -1,0 +1,165 @@
+/* Shared palette for the three redesign sections. Theme selection is owned by main.js. */
+:root {
+  --title-sky: #bce6dd;
+  --title-horizon: #fff1cd;
+  --title-glow: #fff8dc;
+  --title-distant: #abd7bd;
+  --title-meadow: #80b9a6;
+  --title-meadow-shade: #5ea28d;
+  --title-ink: #173d3a;
+  --title-surface: #f5f6df;
+  --title-edge: #759d8b;
+  --title-depth: #5d8271;
+  --title-action: #ffda77;
+  --title-action-base: #ffc05b;
+  --title-action-edge: #986133;
+  --title-action-depth: #98582d;
+  --title-focus: #085fa1;
+  --title-rim: #fff9da96;
+  --title-motif: #568c7e;
+  --title-unit: clamp(5px, .65vmin, 9px);
+  --title-gutter: clamp(10px, 2.4vmin, 28px);
+}
+:root[data-theme=dark] {
+  --title-sky: #172b45;
+  --title-horizon: #4a596f;
+  --title-glow: #818698;
+  --title-distant: #35566b;
+  --title-meadow: #254653;
+  --title-meadow-shade: #1c3a46;
+  --title-ink: #f2f4da;
+  --title-surface: #284853;
+  --title-edge: #5f8583;
+  --title-depth: #152c3b;
+  --title-focus: #b3eaff;
+  --title-rim: #9bd0c72e;
+  --title-motif: #a3d6ce;
+}
+
+[data-screen=title] .site-header { display: none; }
+[data-screen=title] body { background: var(--title-sky); }
+[data-screen=title] #app { padding: 0; max-width: none; margin: 0; min-height: 100dvh; }
+.title-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: max(100dvh, 360px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: max(54px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+           max(54px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  color: var(--title-ink);
+  background: radial-gradient(ellipse at 55% 56%, color-mix(in srgb,var(--title-glow) 63%,transparent), transparent 63%),
+              linear-gradient(178deg,var(--title-sky) 7%,var(--title-horizon) 91%);
+}
+.title-landscape, .title-rim { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+.title-landscape { overflow: hidden; }
+.title-rim {
+  inset: max(var(--title-gutter),env(safe-area-inset-top)) max(var(--title-gutter),env(safe-area-inset-right))
+         max(var(--title-gutter),env(safe-area-inset-bottom)) max(var(--title-gutter),env(safe-area-inset-left));
+  border: 1px solid var(--title-rim);
+  border-radius: clamp(18px,3.5vmin,36px);
+  box-shadow: 0 0 0 1px color-mix(in srgb,var(--title-edge) 14%,transparent), inset 0 1px var(--title-rim);
+}
+.title-orb {
+  position: absolute; inset: 20% 18% auto auto; width: clamp(30px,4.5vw,65px); aspect-ratio: 1;
+  background: var(--title-glow); opacity: .64; border-radius: 50%;
+  box-shadow: 0 0 0 .65em color-mix(in srgb,var(--title-glow) 25%,transparent);
+}
+[data-theme=dark] .title-orb { background: #f3daa8; box-shadow: 0 0 24px #efd9b235; }
+.title-cloud {
+  --c: color-mix(in srgb,var(--title-rim) 80%,transparent);
+  position: absolute; width: clamp(70px,12vw,180px); height: clamp(18px,3vw,43px);
+  background: var(--c);
+  clip-path: polygon(0 75%,10% 75%,10% 50%,23% 50%,23% 22%,36% 22%,36% 0,59% 0,59% 25%,70% 25%,70% 53%,89% 53%,89% 76%,100% 76%,100% 100%,0 100%);
+}
+.cloud-near { left: 8%; top: 24%; }
+.cloud-far { right: 7%; top: 49%; scale: .65; }
+.title-hills {
+  position: absolute; inset-inline: 0; bottom: 0;
+  clip-path: polygon(0 19%,6% 19%,6% 26%,11% 26%,11% 34%,16% 34%,16% 29%,20% 29%,20% 41%,25% 41%,25% 47%,34% 47%,34% 58%,42% 58%,42% 69%,49% 69%,49% 64%,58% 64%,58% 58%,65% 58%,65% 47%,73% 47%,73% 35%,78% 35%,78% 27%,84% 27%,84% 17%,90% 17%,90% 12%,96% 12%,96% 4%,100% 4%,100% 100%,0 100%);
+}
+.hills-back { height: 25%; background: var(--title-distant); opacity: .76; }
+.hills-front {
+  height: 13%; transform: scaleX(-1);
+  background: linear-gradient(165deg,var(--title-meadow),var(--title-meadow-shade));
+}
+.title-pixels {
+  position: absolute; inset: 0; color: var(--title-motif); opacity: .19;
+}
+.title-pixels::before, .title-pixels::after {
+  content: ''; position: absolute; width: var(--title-unit); height: var(--title-unit); background: currentColor;
+}
+.title-pixels::before {
+  top: 13%; left: 19%;
+  box-shadow: var(--title-unit) 0, 0 var(--title-unit), 9vw 22vh, -12vw 38vh, 2vw 61vh, 63vw 51vh, 60vw 4vh, 48vw 66vh;
+}
+.title-pixels::after {
+  top: 29%; right: 9%; width: calc(var(--title-unit)*2); height: calc(var(--title-unit)*2);
+  border: 2px solid currentColor; background: transparent; border-radius: 3px;
+  box-shadow: -4vw 41vh 0 -2px, -71vw 19vh 0 -3px;
+}
+.title-center {
+  display: grid; justify-items: center; align-content: center;
+  width: min(100%,580px); gap: clamp(17px,3.4dvh,32px);
+}
+.title-center h1 { margin: 0; line-height: 0; }
+#title-logo { display: block; padding: 0; background: none; border: 0; border-radius: 22%; touch-action: manipulation; user-select: none; }
+#title-logo img {
+  display: block; width: min(69vw,61dvh,500px); height: auto;
+  filter: drop-shadow(0 8px 5px color-mix(in srgb,var(--title-depth) 20%,transparent));
+}
+.title-play, .title-shortcut, .map-title-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: .57em;
+  font-family: inherit; line-height: 1.2; font-weight: 800; touch-action: manipulation;
+}
+.title-play {
+  min-height: 59px; min-width: clamp(176px,36vw,228px); padding: .55em 1.4em;
+  color: #422d23; font-size: clamp(19px,2.5vmin,25px);
+  background: linear-gradient(var(--title-action),var(--title-action-base));
+  border: 2px solid var(--title-action-edge); border-radius: 21px;
+  box-shadow: inset 0 3px #fff4be, inset 0 -2px #ffae4a, 0 5px var(--title-action-depth), 0 9px 15px #785b3229;
+}
+.title-play .icon { width: 1.15em; height: 1.15em; }
+.title-links { display: flex; justify-content: center; flex-wrap: wrap; gap: clamp(12px,2vw,25px); }
+.title-shortcut, .map-title-link, [data-screen=title] #install-game {
+  color: var(--title-ink);
+  background: var(--title-surface);
+  border: 1.5px solid var(--title-edge); border-radius: 16px;
+  box-shadow: inset 0 2px var(--title-rim), 0 3px var(--title-depth);
+}
+.title-shortcut { min-height: 46px; padding: .55em 1em; font-size: 15px; }
+.title-shortcut .icon { width: 21px; height: 21px; }
+.title-gear {
+  position: absolute;
+  inset-block-start: max(calc(var(--title-gutter) + 15px),calc(env(safe-area-inset-top) + 14px));
+  inset-inline-end: max(calc(var(--title-gutter) + 15px),calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) + 14px));
+  width: 46px; padding: 0;
+}
+.title-gear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-screen=title] #install-game {
+  min-height: 44px; bottom: max(calc(var(--title-gutter) + 9px),env(safe-area-inset-bottom));
+  right: max(calc(var(--title-gutter) + 10px),env(safe-area-inset-right)); font-size: 13px;
+}
+.map-title-link {
+  position: absolute; z-index: 4; inset-inline-start: 3%; bottom: 3%;
+  width: 44px; height: 44px; padding: 0;
+}
+.title-scene button:focus-visible, .map-title-link:focus-visible { outline: 3px solid var(--title-focus); outline-offset: 5px; }
+.title-scene button:active { transform: translateY(2px); }
+@media (hover:hover) {
+  .title-shortcut:hover, .title-play:hover { filter: brightness(1.045); transform: translateY(-1px); }
+}
+@media (min-width:760px) and (min-height:540px) {
+  .title-links {
+    position: absolute; inset-inline: max(6%,env(safe-area-inset-left)) max(6%,env(safe-area-inset-right));
+    bottom: 18%; justify-content: space-between; pointer-events: none;
+  }
+  .title-links button { pointer-events: auto; padding-inline: 1.25em; }
+}
+@media (max-height:520px) {
+  .title-scene { padding-block: 13px 28px; }
+  .title-center { gap: 12px; }
+  #title-logo img { width: min(50vw,53dvh); }
+  .title-play { min-height: 46px; }
+}

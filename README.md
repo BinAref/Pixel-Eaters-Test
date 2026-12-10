@@ -2,6 +2,30 @@
 
 **للمطوّر الذي يتسلّم المشروع:** ابدأ من [دليل التسليم](#developer-handoff). آخر جولة منشورة في هذه النسخة هي 100 «تاج المجرّة».
 
+## تسليم إعادة التصميم
+
+| القسم | الحالة | نطاق التسليم |
+| --- | --- | --- |
+| 1 · الهوية والرئيسية | مكتمل | شعار أصلي، خلفية بكسلية هادئة نهارًا وليلًا، زر «ابدأ اللعب»، ومدخل لكل من الإعدادات والتحديات والمجتمع. |
+| 2 · الخرائط والمعارض | التالي، للصديق الثاني | مسار صاعد وسحاب يكشف الجولات تدريجيًا، خريطة تحديات، خريطة «مراحلي» حرة التمرير، المعارض، وإنشاء الجولة وتعديلها. [برومت التنفيذ والتسليم](docs/redesign-part-2.md) |
+| 3 · شاشة اللعب | للصديق الثالث بعد تسليم القسم الثاني | ترتيب اللوحة والمنصات والطوابير والمساعدات، وتوحيد الإعدادات والإيقاف ونتائج الفوز والخسارة، ثم اختبار الرحلة كاملة. يكتب المطوّر الثاني برومت التسليم بناءً على النسخة التي نشرها. |
+
+تبدأ اللعبة الآن عند شاشة `title`. ينقل زر «ابدأ اللعب» اللاعب إلى خريطة الحملة عند الجزيرة التي تضم جولته المتاحة. يفتح «المجتمع» خريطة «مراحلي» المحفوظة على الجهاز، ويفتح «التحديات» خريطته المستقلة. زر البيت في الخرائط يعيد اللاعب إلى الرئيسية. عشر نقرات متتالية على شعار الرئيسية خلال عشر ثوانٍ تفتح معرض الحملة الكامل. يظل التقدّم العادي مرتبطًا بالنجوم المكتسبة في الحملة.
+
+قالب الرئيسية في `index.html`، وألوان الوضعين والإطار والأزرار في `css/title-screen.css`، والشعار في `assets/interface/title-logo.webp`. يربط `titleScreen()` في `js/main.js` الأزرار بمسارات اللعبة، واسم `home` الداخلي يشير إلى الخريطة. عند استلام القسم الثاني افحص قيود الفتح في `nextCampaign()` و`canPlay()`، وبيانات اللاعب في `js/custom-store.js`.
+
+للمقارنة البصرية افتح [الهاتف نهارًا](previews/title-mobile-light.png) و[ليلًا](previews/title-mobile-dark.png)، و[الكمبيوتر نهارًا](previews/title-desktop-light.png) و[ليلًا](previews/title-desktop-dark.png). شُغّل اختبار الرئيسية بالعربية والإنجليزية في المظهرين، وفحص عرض 320 بكسل والوضع الأفقي، وفتح جولة بعد فصل الشبكة. نجح اختبار الحجز والتقدّم المحفوظ بعد 20 و50 جولة وفحص حلول الحملة والتحديات.
+
+اختُبرت أيضًا أزرار الحملة والمجتمع والتحديات وإيماءة الشعار باللمس داخل Chrome على محاكي Pixel 8 Pro بنظام Android 14، بواجهة عرض 448 × 867. شمل الفحص دخول الجولة والرجوع منها وتبديل المظهر. التقطت معاينات المقاس 390 × 844 في محاكاة عرض الهاتف على الكمبيوتر.
+
+لإعادة الاختبار، شغّل الخادم المحلي الموضح في دليل التسليم، ثم نفّذ الأوامر التالية من جذر المستودع. يستخدم اختبارا المتصفح حزمة Python المسماة `playwright` ومتصفح Chromium. يمكن تحديد مسار Chrome المثبّت عبر `CHROMIUM_PATH`.
+
+```sh
+node tools/check-feeding.js
+python tools/check-title.py http://127.0.0.1:3000/
+python tools/check-dispatch.py http://127.0.0.1:3000/
+```
+
 لعبة ألغاز محلية. أطلق الوحوش كي تلتهم البكسلات المطابقة لألوانها عبر مسار من الخلايا الفارغة المتصلة بأسفل اللوحة. يختار كل مفترس أقرب بكسل مطابق بحسب طول المسار المفتوح من منصته. تشير الخطوط المتموجة إلى أرضية اللوحة، والتخطيط المائل إلى الحواجز الحجرية. عندما تمتلئ المنصات وتعجز كل الوحوش عن الأكل، تنتهي المحاولة.
 
 يمكنك النقر على أكثر من مفترس تباعًا، من الطابور نفسه أو من طوابير مختلفة. يحجز كل مفترس منصة لحظة انطلاقه، وتظهر عليها حلقة بلونه حتى يصل. عندما تُحجز جميع المنصات يبقى المفترس التالي في طابوره، ويتاح إطلاقه بمجرد شغور منصة.
@@ -26,7 +50,7 @@
 
 To install the [web app](https://binaref.github.io/Pixel-Eaters-Test/), use Install game or your browser's install menu. In Safari on iPhone and iPad, use Share → Add to Home Screen. After the game loads its files, it can run offline and completed stages are saved on the device.
 
-On GitHub select **Code → Download ZIP**, extract it, and open `index.html` in a modern browser. The game runs offline with no installation. Switch to English from the top bar. Enable the optional soundtrack in settings. Use keys 1–4 to launch and P or Escape to pause. Each island contains ten stages, with arrows or swipe gestures to move between islands.
+On GitHub select **Code → Download ZIP**, extract it, and open `index.html` in a modern browser. The game runs offline with no installation. Open Settings on the title screen to switch to English or enable the optional soundtrack. Start playing opens the campaign map. Community opens your local custom map. Use keys 1–4 to launch and P or Escape to pause. Each island contains ten stages, with arrows or swipe gestures to move between islands.
 
 Send monsters to eat matching pixels accessible through open cells connected to the bottom of the board. Each monster chooses the shortest open route from its platform. Wavy lines mark the empty floor and diagonal hatching marks the stone barriers. The run ends if the platforms fill up and every monster stalls. The final round of the Challenges map uses one platform and no helpers. In that round, exactly one color can complete its monster's capacity at each decision.
 
