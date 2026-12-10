@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 from PIL import Image
+from campaign_quality import check_artwork, minimum_gap, MIN_COLOR_DISTANCE
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / "assets" / "campaign"
@@ -43,6 +44,22 @@ def read_stage(entry, number):
 def main():
     catalog = json.loads((ART / "catalog.json").read_text(encoding="utf8"))
     artwork = [read_stage(entry, number) for number, entry in enumerate(catalog, 1)]
+    # Check both the PNG and the colors actually shared by the canvas and eaters.
+    inspect = """
+      global.window = {};
+      require('./js/artwork.js');
+      const {campaignDifficulty} = require('./js/engine.js');
+      const catalog = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+      console.log(JSON.stringify(catalog.map((stage, index) => [
+        campaignDifficulty(index + 1), stage.colors.map(window.PixelArtwork.vividColor)
+      ])));
+    """
+    display = subprocess.check_output(["node", "-e", inspect], cwd=ROOT,
+                                      input=json.dumps(catalog), text=True)
+    for stage, (difficulty, colors) in zip(artwork, json.loads(display), strict=True):
+        check_artwork(stage, difficulty)
+        if minimum_gap(colors) < MIN_COLOR_DISTANCE:
+            raise ValueError(f"{stage['code']}: two rendered colors are too close")
     with tempfile.TemporaryDirectory() as directory:
         compiled = Path(directory) / "campaign.js"
         data = Path(directory) / "artwork.json"

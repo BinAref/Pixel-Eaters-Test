@@ -34,7 +34,7 @@ global.window = {};
 require('../js/campaign.js');
 require('../js/levels.js');
 const stageNumbers = new Map(window.PIXEL_CAMPAIGN.map((level, i) => [level, i + 1]));
-assert(window.PIXEL_CAMPAIGN.length >= 50, 'expected five complete campaign islands');
+assert(window.PIXEL_CAMPAIGN.length >= 100, 'expected ten complete campaign islands');
 assert.equal(new Set(window.PIXEL_CAMPAIGN.map(level => level.code)).size, window.PIXEL_CAMPAIGN.length);
 let previousIntro = null;
 for (const level of [...window.PIXEL_CAMPAIGN, ...window.PIXEL_LEVELS]) {
@@ -50,6 +50,21 @@ for (const level of [...window.PIXEL_CAMPAIGN, ...window.PIXEL_LEVELS]) {
     assert(queues.every(line => line.length > 0), level.code + ' empty lane');
     if (stage <= 20) {
       assert(queues.every(line => line.length && board.reachableCount(line[0][0]) >= line[0][1]), level.code);
+    } else {
+      const initial = new Set(board.frontier.keys());
+      const readyHeads = queues.filter(([[color, count]]) => board.reachableCount(color) >= count);
+      assert.equal(readyHeads.length, campaignDifficulty(stage) < 81 ? 2 : 1, level.code + ' opening');
+      for (const [[color, capacity]] of queues) {
+        for (let dock = 0; dock < 6; dock++) {
+          const trial = board.clone();
+          const origin = entrance((dock + .5) / 6 * board.width - .5);
+          for (let bite = 0; bite < capacity && trial.bite(color, origin) !== -1; bite++) {
+            // Run the actual opening dispatch until full or blocked.
+          }
+          const opened = [...trial.frontier.keys()].filter(next => !initial.has(next));
+          assert(opened.length <= Math.ceil(level.colors.length / 6), level.code + ' opens too many colors');
+        }
+      }
     }
   }
   for (const [step, lane] of level.solution.entries()) {

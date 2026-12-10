@@ -33,8 +33,9 @@ project.
 The Crystal Island map, Challenge trophy, and illustrated scenes in
 assets/challenges were generated with OpenAI image generation for this project.
 Campaign scenes 1–20 were drawn directly on the gameplay grids for this
-project. Scenes 21–50 were illustrated with OpenAI image generation and
-adapted to individual 36 × 36 puzzle grids and indexed palettes. The PNG
+project. Scenes 21–100 were illustrated with OpenAI image generation and
+adapted to individual 36 × 36 puzzle grids. The campaign palettes and
+connected color regions were edited for color separation and difficulty. The PNG
 files enlarge the same pixels shown in the game.
 
 The gameplay board, interface component sheet, and character storyboard

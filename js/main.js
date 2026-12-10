@@ -89,6 +89,11 @@
     pearlIsland: ['جزيرة اللؤلؤ', 'Pearl Island'],
     amberIsland: ['جزيرة العنبر', 'Amber Island'],
     cloudIsland: ['جزيرة السحاب', 'Cloud Island'],
+    lotusIsland: ['جزيرة اللوتس', 'Lotus Island'],
+    cinderIsland: ['جزيرة الجمر', 'Cinder Island'],
+    frostIsland: ['جزيرة الصقيع', 'Frost Island'],
+    duskIsland: ['جزيرة الغسق', 'Dusk Island'],
+    galaxyIsland: ['جزيرة المجرّة', 'Galaxy Island'],
     challenges: ['التحديات', 'Challenges'],
     challengeIsland: ['جزيرة التحديات', 'Challenge Island'],
     availableStages: ['مراحل متاحة', 'stages available'],
@@ -215,7 +220,10 @@
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
     t('difficulty') + ' ' + level.difficulty + ' / 100"><i></i><b dir="ltr">' + level.difficulty + '</b></span>';
   const levelName = index => index === -1 ? t('customLevel') : t('level') + ' ' + (index + 1);
-  const campaignIslandKeys = ['campaignIsland', 'auroraIsland', 'pearlIsland', 'amberIsland', 'cloudIsland'];
+  const campaignIslandKeys = [
+    'campaignIsland', 'auroraIsland', 'pearlIsland', 'amberIsland', 'cloudIsland',
+    'lotusIsland', 'cinderIsland', 'frostIsland', 'duskIsland', 'galaxyIsland',
+  ];
   const campaignIslandTitle = page => campaignIslandKeys[page] ? t(campaignIslandKeys[page]) : t('islandTab') + ' ' + (page + 1);
   const islandPlaces = [
     ['وادي','Valley'], ['مرسى','Harbor'], ['روضة','Grove'], ['كهف','Cavern'], ['برج','Tower'],
