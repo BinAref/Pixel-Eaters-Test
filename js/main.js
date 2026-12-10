@@ -79,7 +79,7 @@
     imageStep: ['١ · الصورة','1 · Artwork'], setupStep: ['٢ · إعداد الجولة','2 · Round settings'],
     titleScreen: ['الرئيسية', 'Home'], startGame: ['ابدأ اللعب', 'Start playing'],
     community: ['المجتمع', 'Community'],
-    home: ['خريطة الجزر', 'Island map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
+    home: ['خريطة المراحل', 'Stage map'], levels: ['كل المراحل', 'All stages'], play: ['العب الآن', 'Play now'],
     customLevel: ['مرحلتك الخاصة', 'Custom level'],
     myLevels: ['مراحلي', 'My levels'],
     stageName: ['اسم المرحلة', 'Stage name'],

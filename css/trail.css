@@ -58,3 +58,28 @@ dialog[data-kind=round-editor] header{display:flex;justify-content:space-between
 .library .level-art{border-color:var(--title-edge)}
 .library .gallery-actions .primary{background:var(--title-action);color:#482f1b;border-color:var(--title-action-edge)}
 #round-form :is(input:not([type=file]),select){padding:6px 10px;border-radius:8px}
+
+/* The album header stays usable in both themes and at phone widths. */
+:is([data-screen=levels], [data-screen=campaign-gallery], [data-screen=my-levels]) .site-header {
+  color: var(--title-ink);
+  background: var(--title-surface);
+  border-color: var(--title-edge);
+  box-shadow: 0 2px var(--title-rim);
+}
+.site-header:has(~ #app .library) :is(.brand, .nav-tools button, .nav-links) {
+  color: var(--title-ink);
+  background: var(--title-surface);
+  border: 1px solid var(--title-edge);
+  border-radius: 12px;
+  box-shadow: 0 2px var(--title-depth);
+  text-shadow: none;
+}
+.site-header:has(~ #app .library) :is(.brand, .nav-tools button, #nav-home) { min-height: 44px; }
+.site-header:has(~ #app .library) .nav-tools button { min-width: 44px; }
+.site-header:has(~ #app .library) :is(.brand .lime, #nav-home) { color: var(--title-ink); }
+.site-header:has(~ #app .library) #nav-home:hover { background: var(--title-rim); }
+.site-header:has(~ #app .library) .brand-mark {
+  color: var(--title-ink);
+  background: var(--title-distant);
+  box-shadow: none;
+}
