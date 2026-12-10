@@ -20,21 +20,8 @@ with sync_playwright() as playwright:
         page.locator(selector).dispatch_event("click")
 
     click("#title-play")
-    click("#island-next")
-    assert page.locator("#island-stage h1").inner_text() == "جزيرة الشفق"
-    assert page.locator("[data-campaign]:disabled").count() == 10
-    islands = [(21, "جزيرة اللؤلؤ"), (31, "جزيرة العنبر"), (41, "جزيرة السحاب"),
-               (51, "جزيرة اللوتس"), (61, "جزيرة الجمر"), (71, "جزيرة الصقيع"),
-               (81, "جزيرة الغسق"), (91, "جزيرة المجرّة")]
-    for first, title in islands:
-        click("#island-next")
-        assert page.locator("#island-stage h1").inner_text() == title
-        assert page.locator("[data-campaign]:disabled").count() == 10
-        assert page.locator(f'[data-campaign="{first - 1}"]').count() == 1
-        assert page.locator(f'[data-campaign="{first + 8}"]').count() == 1
-    for _ in islands:
-        click("#island-prev")
-    click("#island-prev")
+    assert page.locator("[data-campaign]").count() == 6
+    assert page.locator("[data-campaign]:disabled").count() == 5
     click('[data-campaign="0"]')
     click('[data-lane="0"].front')
     page.clock.run_for(180)
@@ -86,7 +73,7 @@ with sync_playwright() as playwright:
     assert page.locator(".platform-space.reserved").count() == 1
     assert page.locator(".eater-button.front:enabled").count() == 0
     # Saved stars from either published campaign open the next new island.
-    for completed, title in [(20, "جزيرة اللؤلؤ"), (50, "جزيرة اللوتس")]:
+    for completed, title in [(20, "الحملة"), (50, "الحملة"), (53, "الحملة")]:
         page.evaluate("""n => localStorage.setItem(
             'pixel-eaters-campaign-stars', JSON.stringify(Array(n).fill(3)))""", completed)
         page.reload()

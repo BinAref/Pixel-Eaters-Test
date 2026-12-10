@@ -1,0 +1,60 @@
+/* Maps, albums and the personal round editor share the title palette. */
+:is([data-screen=home],[data-screen=levels],[data-screen=my-levels],[data-screen=campaign-gallery]) body {
+  background:linear-gradient(160deg,var(--title-sky),var(--title-horizon)); color:var(--title-ink);
+}
+[data-screen=home] :is(.site-header,#install-game){display:none}
+[data-screen=home] #app{padding:clamp(4px,1.4vmin,16px);margin:auto;max-width:760px;height:100dvh}
+.trail{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate;border:1px solid var(--title-edge);
+ border-radius:22px;overflow:hidden;background:linear-gradient(var(--title-sky),var(--title-horizon));box-shadow:inset 0 0 0 4px var(--title-rim)}
+.trail button,dialog[data-kind=round-editor] button{background:var(--title-surface);color:var(--title-ink);border:1px solid var(--title-edge);
+ min-height:44px;min-width:44px;border-radius:14px;font:inherit;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.trail button:focus-visible,.trail-scroll:focus-visible{outline:3px solid var(--title-focus);outline-offset:-3px}
+.trail-head,.trail-foot{padding:8px clamp(10px,3vw,22px);background:var(--title-surface);z-index:1;color:var(--title-ink)}
+.trail-head{display:flex;align-items:center;justify-content:space-between;text-align:center;border-bottom:1px solid var(--title-edge)}
+.trail-head small{font:700 10px/1.2 "Space Grotesk",Cairo,sans-serif;letter-spacing:.2em}.trail h1{font-size:clamp(19px,3vmin,28px);margin:0;line-height:1.3}
+#home-logo svg{width:26px;height:26px}
+.trail-scroll{overflow:auto;overscroll-behavior:contain;overflow-anchor:none;touch-action:pan-y;user-select:none;position:relative;
+ background:radial-gradient(circle at 20% 40%,var(--title-rim),transparent 52%), repeating-linear-gradient(45deg,transparent 0 19px,color-mix(in srgb,var(--title-edge) 9%,transparent) 20px,transparent 21px)}
+.trail-road{position:relative;max-width:520px;margin:auto}
+.trail-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.trail-line path{stroke:var(--title-meadow-shade);stroke-width:7;vector-effect:non-scaling-stroke;fill:none;stroke-linecap:round}
+.trail-stop{position:absolute;transform:translate(-50%,-50%);z-index:1}
+.trail-stop button[data-slot]{width:65px;height:46px;box-shadow:0 4px var(--title-depth);direction:ltr;border:2px solid var(--title-edge)}
+.trail-stop b{font:700 20px/1 "Space Grotesk",Cairo,sans-serif}.trail-stop .icon{width:15px;height:15px}
+.trail-stop.locked button{cursor:default;border-radius:12px;opacity:1;color:var(--title-ink);background:color-mix(in srgb,var(--title-surface) 83%,var(--title-edge))}
+.trail-stop.open button[data-slot],.trail #play-now,dialog[data-kind=round-editor] #save-custom{
+ background:linear-gradient(var(--title-action),var(--title-action-base));color:#482f1b;border-color:var(--title-action-edge);box-shadow:0 3px var(--title-action-depth)}
+.trail-stop.open button[data-slot]{border-radius:32px}
+.trail-stop.empty button{border-style:dashed}.trail-stars{position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.trail-stop .trail-edit{position:absolute;inset-inline-start:calc(100% + 5px);top:0;font-size:12px;padding:4px}
+.trail-mist{pointer-events:none;position:absolute;top:0;height:75px;left:9%;right:9%;background:var(--title-surface);opacity:.93;
+ clip-path:polygon(0 40%,10% 40%,10% 20%,24% 20%,24% 0,76% 0,76% 16%,88% 16%,88% 34%,100% 34%,100% 73%,87% 73%,87% 88%,66% 88%,66% 100%,38% 100%,38% 85%,16% 85%,16% 70%,0 70%)}
+.trail-mist.passing{opacity:.65;transform:translateY(-50%)}
+.trail-foot{display:grid;gap:8px;border-top:1px solid var(--title-edge)}
+.trail-foot nav{display:flex;justify-content:center;gap:8px}.trail-foot nav button:first-child{padding-inline:14px}
+.library .album-hero{display:none}.library{background:var(--title-surface);border:1px solid var(--title-edge);box-shadow:0 4px var(--title-depth);padding-top:14px}
+.library .library-top,.library .level-card{background:var(--title-surface);color:var(--title-ink);border-color:var(--title-edge);box-shadow:none}
+.library .library-top p,.library .card-meta small,.library .spread-title{color:var(--title-ink)}
+.library .level-art img{object-fit:contain;image-rendering:pixelated}.library .catalog-cards{grid-template-columns:repeat(auto-fit,minmax(min(135px,45%),1fr))}
+.library .level-card{max-width:260px}.library .card-meta{flex-wrap:wrap}
+dialog[data-kind=round-editor]{width:min(94vw,480px);max-height:92dvh;overflow:auto;background:var(--title-surface);color:var(--title-ink);border:2px solid var(--title-edge);padding:16px;border-radius:20px}
+dialog[data-kind=round-editor] header{display:flex;justify-content:space-between;align-items:center}dialog[data-kind=round-editor] h2{margin:0}
+#round-form{display:grid;gap:10px}#round-form fieldset{margin:0;padding:10px;border:1px solid var(--title-edge);border-radius:12px;display:grid;gap:7px;min-width:0}
+#round-form label{display:grid;gap:3px}#round-form input,#round-form select{max-width:100%;font:inherit}
+#round-form .editor-picker{position:relative;display:flex;justify-content:center;align-items:center;min-height:68px;gap:14px;border:1px dashed var(--title-edge);border-radius:9px}
+.editor-picker span{display:flex;gap:6px;align-items:center}.editor-picker img{width:70px;height:70px;object-fit:contain}.editor-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.editor-picker:focus-within{outline:2px solid var(--title-focus)}
+#round-form p:empty{display:none}
+.trail-stop .stop-name{position:absolute;top:50%;transform:translateY(-50%);width:clamp(72px,20vw,142px);font-size:clamp(11px,2.4vmin,15px);line-height:1.35;color:var(--title-ink);font-weight:650;pointer-events:none}
+.stop-name.on-left{right:calc(100% + 9px);text-align:right}.stop-name.on-right{left:calc(100% + 9px);text-align:left}
+.trail-stop.locked .stop-name{opacity:.8}.trail-line path{stroke:color-mix(in srgb,var(--title-edge) 80%,var(--title-meadow))}
+.trail-mist{background:color-mix(in srgb,var(--title-surface) 78%,var(--title-edge))}
+.trail-scroll{background:radial-gradient(ellipse at 84% 30%,var(--title-rim),transparent 50%),linear-gradient(168deg,var(--title-sky),var(--title-horizon) 79%,var(--title-distant))}
+.trail-road:before,.trail-road:after{content:'';position:absolute;pointer-events:none;top:0;bottom:0;width:14%;background-image:radial-gradient(circle at 30% 40%,var(--title-edge) 0 2px,transparent 3px),radial-gradient(circle at 65% 80%,var(--title-meadow) 0 3px,transparent 4px);background-size:76px 147px,58px 205px;opacity:.42}
+.trail-road:before{left:0}.trail-road:after{right:0}
+.library :is(.filter-shell,.pagination,.custom-card,.secondary,.icon-button,.my-level-tabs button),
+#round-form :is(input:not([type=file]),select){background:var(--title-surface);border:1px solid var(--title-edge);color:var(--title-ink);box-shadow:none}
+.library :is(.filters select,.search-row input,.pagination input){background:var(--title-surface);color:var(--title-ink);border-color:var(--title-edge)}
+.library .search-row{color:var(--title-ink)}
+.library .level-art{border-color:var(--title-edge)}
+.library .gallery-actions .primary{background:var(--title-action);color:#482f1b;border-color:var(--title-action-edge)}
+#round-form :is(input:not([type=file]),select){padding:6px 10px;border-radius:8px}
