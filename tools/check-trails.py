@@ -41,8 +41,8 @@ def run(browser, mobile):
             p.evaluate("document.fonts.ready")
             Image.open(BytesIO(p.screenshot())).save(root / f"previews/{name}-{'mobile' if mobile else 'desktop'}.webp", quality=90)
     press("#title-settings")
-    p.locator('[data-setting=language]').select_option("ar" if mobile else "en")
-    p.locator('[data-setting=theme]').select_option("light" if mobile else "dark")
+    p.locator('[data-setting=language][value=%s]' % ("ar" if mobile else "en")).check()
+    p.locator('[data-setting=theme][value=%s]' % ("light" if mobile else "dark")).check()
     press("#close-settings")
     press("#title-play")
     expect(p.locator("[data-campaign]")).to_have_count(6)
@@ -67,7 +67,7 @@ def run(browser, mobile):
     expect(p.locator("#level-search")).to_have_value("3")
     expect(p.locator("#order")).to_have_value("numberDown")
     assert p.evaluate("localStorage.getItem('pixel-eaters-campaign-stars')")==before
-    press("#gallery-map")
+    press("#gallery-home"); press("#title-play")
     expect(p.locator('[data-campaign="2"]')).to_be_disabled()
     for count in (53,100):
         p.evaluate("n=>localStorage.setItem('pixel-eaters-campaign-stars',JSON.stringify(Array(n).fill(3)))",count)
@@ -139,8 +139,8 @@ def run(browser, mobile):
     p.reload();press("#title-community");press("#home-gallery")
     press('[data-custom-id="legacy"]');press("#back")
     press('[data-edit-id="legacy"]');p.locator("[name=stageName]").fill("Legacy II");press("#save-custom")
-    press('[data-place-id="legacy"]');p.locator('[name=mapLevel]').fill("9");press("dialog [type=submit]")
-    press("#my-island");expect(p.locator('[data-slot="80"]')).to_be_in_viewport()
+    press('[data-place-id="legacy"]');p.locator('[name=mapRound]').fill("81");press("dialog [type=submit]")
+    press("#gallery-home");press("#title-community");expect(p.locator('[data-slot="80"]')).to_be_in_viewport()
     press("#map-title");press("#title-play");press("#home-gallery");snap("gallery")
     assert not errors, errors
     ctx.close()

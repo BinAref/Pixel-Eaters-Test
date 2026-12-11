@@ -1,22 +1,36 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v29';
+const cacheName = cachePrefix + 'v32';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
-  'css/trail.css', 'css/title-screen.css', 'assets/interface/title-logo.webp',
-  'css/style.css', 'css/islands.css', 'css/game-art.css', 'css/app-shell.css', 'css/album-theme.css',
+  'css/base.css', 'css/title.css', 'css/map.css', 'css/gallery.css', 'css/play.css',
   'js/engine.js', 'js/custom-level.js', 'js/custom-store.js', 'js/audio.js', 'js/artwork.js', 'js/levels.js', 'js/campaign.js', 'js/challenge-names.js', 'js/renderer.js', 'js/main.js', 'js/pwa.js',
   'assets/fonts/Cairo.ttf', 'assets/fonts/SpaceGrotesk.ttf',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/apple-touch-icon.png',
-  ...[
-    'home-reference.png', 'home-components.png', 'home-island.png', 'island-sky.webp',
-    'island-mascot.webp', 'grass-flowers.webp', 'playfield-original.png', 'game-components.png',
-    'character-frames.png', 'grass-dock.webp', 'stone-dock.webp', 'reference-settings.webp',
-    'reference-pause.webp', 'outcome-win.webp', 'outcome-rescue.webp', 'outcome-loss.webp', 'challenge-island.webp', 'challenge-trophy.png',
-  ].map(name => 'assets/interface/' + name),
+  'assets/interface/character-frames.png',
+  'assets/interface/ui/aid-boost.svg',
+  'assets/interface/ui/aid-hint.webp',
+  'assets/interface/ui/aid-shuffle.svg',
+  'assets/interface/ui/aid-slot.webp',
+  'assets/interface/ui/community.webp',
+  'assets/interface/ui/cup.svg',
+  'assets/interface/ui/dock-locked-dark.svg',
+  'assets/interface/ui/dock-locked-light.svg',
+  'assets/interface/ui/gear.webp',
+  'assets/interface/ui/globe.webp',
+  'assets/interface/ui/logo.webp',
+  'assets/interface/ui/mascot-cheer.webp',
+  'assets/interface/ui/mascot-happy.webp',
+  'assets/interface/ui/music.webp',
+  'assets/interface/ui/palette.webp',
+  'assets/interface/ui/peek.webp',
+  'assets/interface/ui/speaker.webp',
+  'assets/interface/ui/theme-dark.webp',
+  'assets/interface/ui/theme-light.webp',
+  'assets/interface/ui/vibrate.webp',
   'assets/campaign/catalog.json',
 ];
 const shellURLs = new Set(shell.map(path => new URL(path, scope).href));

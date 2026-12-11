@@ -72,17 +72,17 @@ with sync_playwright() as playwright:
     page.locator(".eater-button.front").first.dispatch_event("click")
     assert page.locator(".platform-space.reserved").count() == 1
     assert page.locator(".eater-button.front:enabled").count() == 0
-    # Saved stars from either published campaign open the next new island.
+    # Saved stars from either published campaign open the next round on the campaign map.
     for completed, title in [(20, "الحملة"), (50, "الحملة"), (53, "الحملة")]:
         page.evaluate("""n => localStorage.setItem(
             'pixel-eaters-campaign-stars', JSON.stringify(Array(n).fill(3)))""", completed)
         page.reload()
         click("#title-play")
-        assert page.locator("#island-stage h1").inner_text() == title
+        assert page.locator("#map-heading").inner_text() == title
         assert page.locator(f'[data-campaign="{completed}"]').is_enabled()
         assert page.locator(f'[data-campaign="{completed + 1}"]').is_disabled()
         click(f'[data-campaign="{completed}"]')
         assert page.locator(".game-stage").is_visible()
     assert not errors, errors
     browser.close()
-print("Concurrent launches, campaign island navigation and returning-player progress passed.")
+print("Concurrent launches, campaign map navigation and returning-player progress passed.")

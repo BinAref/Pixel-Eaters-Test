@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     activate("#title-community");expect(page.locator("[data-create-round]").first).to_be_attached()
     activate("#home-gallery");expect(page.locator("#create-level")).to_be_visible()
     activate("#create-level");expect(page.locator("#round-form")).to_be_visible()
-    activate("#close-custom");activate("#my-island");activate("#map-title")
+    activate("#close-custom");activate("#gallery-home")
     print("Passed all three routes, both round starts and editor", page.url, browser.version,
           page.evaluate("({agent:navigator.userAgent,width:innerWidth,height:innerHeight})"),flush=True)
     if not opts.android_cdp: browser.close()

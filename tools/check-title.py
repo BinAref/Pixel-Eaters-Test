@@ -22,8 +22,8 @@ def check_screen(page, width, height):
 
 def set_options(page, theme, language):
     page.locator("#title-settings").click()
-    page.locator('[data-setting="theme"]').select_option(theme)
-    page.locator('[data-setting="language"]').select_option(language)
+    page.locator(f'[data-setting="theme"][value="{theme}"]').check()
+    page.locator(f'[data-setting="language"][value="{language}"]').check()
     page.locator("#close-settings").click()
     expect(page.locator("html")).to_have_attribute("lang", language)
     expect(page.locator("html")).to_have_attribute("data-theme", theme)
@@ -32,13 +32,12 @@ def set_options(page, theme, language):
 def exercise(page, url, device, size, previews=None):
     page.goto(url)
     expect(page.locator("#title-logo img")).to_be_visible()
-    page.locator("#title-logo img").evaluate("img => img.decode()")
     width, height = size
     for theme in ("light", "dark"):
         for language in ("ar", "en"):
             set_options(page, theme, language)
             expect(page.locator("#title-play")).to_have_accessible_name(
-                "ابدأ اللعب" if language == "ar" else "Start playing")
+                "العب الآن" if language == "ar" else "Play now")
             check_screen(page, width, height)
             if previews and language == ("ar" if device == "mobile" else "en"):
                 page.locator("#title-settings").evaluate("el => el.blur()")
@@ -53,8 +52,7 @@ def exercise(page, url, device, size, previews=None):
     assert page.locator("#home-map-toggle").get_attribute("aria-pressed") == "true"
     page.locator("#home-gallery").click()
     expect(page.locator("#create-level")).to_be_visible()
-    page.locator("#my-island").click()
-    page.locator("#map-title").click()
+    page.locator("#gallery-home").click()
     page.locator("#title-challenges").click()
     expect(page.locator("#home-challenges")).to_have_attribute("aria-pressed", "true")
     page.locator("#map-title").click()
@@ -66,7 +64,7 @@ def exercise(page, url, device, size, previews=None):
     expect(page.locator("html")).to_have_attribute("data-screen", "campaign-gallery")
     page.locator("#level-search").fill("100")
     expect(page.locator(".level-card")).to_be_enabled()
-    page.locator("#brand").click()
+    page.locator("#gallery-home").click()
     page.locator("#title-play").click()
     assert page.locator('[data-campaign="1"]').is_disabled()
     page.reload()
@@ -81,7 +79,7 @@ def check_offline(browser, url):
     page.wait_for_function("!!navigator.serviceWorker.controller", timeout=60000)
     context.set_offline(True)
     page.reload()
-    page.locator("#title-logo img").evaluate("img => img.decode()")
+    expect(page.locator("#title-logo img")).to_be_visible()
     page.locator("#title-play").click()
     page.locator('[data-campaign="0"]').click()
     expect(page.locator(".game-stage")).to_be_visible()

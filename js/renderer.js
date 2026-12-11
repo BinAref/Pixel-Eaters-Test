@@ -50,8 +50,8 @@
     if (average === 0) {
       return { fill: color, light: '#343a48', shade: color, halo: '#7387aa66', edge };
     }
-    const light = base.map(channel => channel + (255 - channel) * .28);
-    const shade = base.map(channel => channel * .69);
+    const light = base.map(channel => channel + (255 - channel) * .34);
+    const shade = base.map(channel => channel * .78);
     const glow = base.map(channel => channel + (255 - channel) * .19);
     return {
       fill: 'rgb(' + base.join(',') + ')',
@@ -62,27 +62,44 @@
     };
   }
 
-  function pixelSprite(size, shape, color, ratio) {
+  // A glossy tile: lit from above, deeper at its foot, a bright rim, a short gloss mark and a soft drop below.
+  // Matte tiles (the stone barriers) keep the bevel but lose the gloss.
+  function pixelSprite(size, shape, color, ratio, matte = false) {
     const canvas = document.createElement('canvas');
-    const margin = Math.max(2, Math.min(5, size * .22));
+    const margin = Math.max(1.5, Math.min(4, size * .18));
     canvas.width = canvas.height = Math.ceil((size + margin * 2) * ratio);
     const ctx = canvas.getContext('2d');
     ctx.scale(ratio, ratio);
-    const center = canvas.width / ratio / 2;
+    const center = canvas.width / ratio / 2, half = size / 2;
     const path = tileOutline(center, center, size, shape);
-    const gradient = ctx.createLinearGradient(center - size * .29, center - size * .5,
-      center + size * .27, center + size * .5);
-    gradient.addColorStop(0, color.light);
-    gradient.addColorStop(.27, color.fill);
-    gradient.addColorStop(.73, color.fill);
-    gradient.addColorStop(1, color.shade);
-    ctx.shadowColor = color.halo;
-    ctx.shadowBlur = margin * ratio * .9;
-    ctx.fillStyle = gradient;
+    const body = ctx.createLinearGradient(0, center - half, 0, center + half);
+    body.addColorStop(0, color.light);
+    body.addColorStop(.4, color.fill);
+    body.addColorStop(1, color.shade);
+    ctx.shadowColor = color.drop || 'rgba(46,14,96,.3)';
+    ctx.shadowOffsetY = Math.min(1.4, size * .07) * ratio;
+    ctx.shadowBlur = Math.min(2.4, size * .14) * ratio;
+    ctx.fillStyle = body;
     ctx.fill(path);
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = color.edge || 'rgba(255,255,255,.27)';
-    ctx.lineWidth = Math.min(.75, size * .105);
+    ctx.shadowColor = 'transparent';
+    if (size >= 5) {
+      ctx.save();
+      ctx.clip(path);
+      ctx.lineWidth = Math.max(.7, size * .13);
+      ctx.strokeStyle = matte ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.38)';
+      ctx.stroke(path);
+      ctx.fillStyle = 'rgba(20,0,50,.1)';
+      ctx.fillRect(center - half, center + half * .5, size, half);
+      if (!matte && size >= 7) {
+        ctx.fillStyle = 'rgba(255,255,255,.78)';
+        ctx.beginPath();
+        ctx.roundRect(center - half * .6, center - half * .64, half * .6, Math.max(.9, size * .085), size);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = color.edge || 'rgba(40,10,86,.2)';
+    ctx.lineWidth = Math.min(.8, size * .07);
     ctx.stroke(path);
     return { canvas, extent: canvas.width / ratio };
   }
@@ -106,70 +123,49 @@
     return { left: left - 1, right: right + 1, top: top - 1, bottom, cells };
   }
 
-  function drawBarrier(ctx, board, view, bounds, theme) {
+  const trayTones = {
+    light: { tray: '#efe5fc', floor: { fill: '#cfb3f1', light: '#e2d1f8', shade: '#bb9be6', drop: 'rgba(120,70,190,.22)' },
+      stone: { fill: '#8f86bd', light: '#aaa2d2', shade: '#716a9f', drop: 'rgba(46,14,96,.3)' }, line: ['rgba(113,53,185,.42)', 'rgba(255,255,255,.9)'] },
+    dark: { tray: '#1f1438', floor: { fill: '#3b2768', light: '#4a3480', shade: '#2f1f56', drop: 'rgba(0,0,0,.35)' },
+      stone: { fill: '#575088', light: '#6a63a0', shade: '#433d6e', drop: 'rgba(0,0,0,.4)' }, line: ['rgba(214,188,255,.42)', 'rgba(255,255,255,.28)'] },
+  };
+
+  // The tray under the artwork: every cell is an empty lavender tile, barriers are matte stone blocks,
+  // and a soft rim keeps an opening at every bottom-row artwork cell, where the predators come in.
+  function drawBarrier(ctx, board, view, bounds, theme, ratio) {
     const { dx, dy, size, frameLeft, frameRight, frameTop: upper, frameBottom: lower, stroke } = view;
     const { left, right, top, bottom, cells } = bounds;
     const frame = stroke;
-    const night = theme === 'dark';
-    const floor = ctx.createLinearGradient(frameLeft, upper, frameRight, lower);
-    floor.addColorStop(0, night ? '#25354f' : '#dae9e9');
-    floor.addColorStop(1, night ? '#354c60' : '#a7cace');
-    ctx.fillStyle = floor;
+    const tones = trayTones[theme === 'dark' ? 'dark' : 'light'];
+    ctx.fillStyle = tones.tray;
     ctx.fillRect(frameLeft, upper, frameRight - frameLeft, lower - upper);
-    // Continuous contour lines distinguish the recessed floor from all tile shapes.
     ctx.save();
     ctx.beginPath();
     ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
     ctx.clip();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = night ? '#8294af55' : '#63899466';
-    const space = Math.max(18, (frameRight - frameLeft) / 13);
-    for (let y = upper - space; y < lower + space; y += space) {
-      ctx.beginPath();
-      ctx.moveTo(frameLeft, y);
-      ctx.bezierCurveTo(frameLeft + (frameRight - frameLeft) * .4, y - space,
-        frameRight - (frameRight - frameLeft) * .45, y + space, frameRight, y - space * .25);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    const wall = new Path2D();
-    for (let row = top; row <= bottom; row++) {
-      const start = row * board.width;
-      let col = left;
-      while (col <= right) {
-        if (!board.walls[start + col] || cells[start + col]) {
-          col++;
-          continue;
+    const fits = (col, row) => dx + col * size >= frameLeft - .5 && dx + (col + 1) * size <= frameRight + .5 &&
+      dy + row * size >= upper - .5 && dy + (row + 1) * size <= lower + .5;
+    if (size >= 4) {
+      const floor = pixelSprite(size, 'round', tones.floor, ratio, true);
+      const firstCol = Math.floor((frameLeft - dx) / size), lastCol = Math.ceil((frameRight - dx) / size);
+      const firstRow = Math.floor((upper - dy) / size), lastRow = Math.ceil((lower - dy) / size);
+      for (let row = firstRow; row <= lastRow; row++) {
+        for (let col = firstCol; col <= lastCol; col++) {
+          if (!fits(col, row)) continue;
+          ctx.drawImage(floor.canvas, dx + (col + .5) * size - floor.extent / 2, dy + (row + .5) * size - floor.extent / 2, floor.extent, floor.extent);
         }
-        const first = col++;
-        while (col <= right && board.walls[start + col] && !cells[start + col]) col++;
-        wall.rect(dx + first * size, dy + row * size, (col - first) * size + .22, size + .22);
       }
     }
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(frameLeft, upper, frameRight - frameLeft, lower - upper);
-    ctx.clip();
-    const stone = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    stone.addColorStop(0, night ? '#726b86' : '#8c9daf');
-    stone.addColorStop(1, night ? '#48455f' : '#687c91');
-    ctx.fillStyle = stone;
-    ctx.fill(wall);
-    // A cut-stone grain spans neighboring barriers without outlining cells.
-    ctx.clip(wall);
-    ctx.beginPath();
-    const spacing = Math.max(9, (frameRight - frameLeft) / 34);
-    for (let x = frameLeft - (lower - upper); x <= frameRight; x += spacing) {
-      ctx.moveTo(x, lower);
-      ctx.lineTo(x + lower - upper, upper);
+    const stone = pixelSprite(size, 'square', tones.stone, ratio, true);
+    for (let row = top; row <= bottom; row++) {
+      const start = row * board.width;
+      for (let col = left; col <= right; col++) {
+        if (!board.walls[start + col] || cells[start + col]) continue;
+        ctx.drawImage(stone.canvas, dx + (col + .5) * size - stone.extent / 2, dy + (row + .5) * size - stone.extent / 2, stone.extent, stone.extent);
+      }
     }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = night ? '#c7bbd12c' : '#eff6ff3b';
-    ctx.stroke();
     ctx.restore();
 
-    // Keep an opening at every original bottom-row artwork cell.
     ctx.beginPath();
     ctx.moveTo(frameLeft + frame, lower);
     ctx.lineTo(frameLeft, lower - frame);
@@ -194,12 +190,9 @@
       ctx.moveTo(segmentStart, lower);
       ctx.lineTo(frameRight - frame, lower);
     }
-    const trim = ctx.createLinearGradient(frameLeft, upper, frameLeft, lower);
-    trim.addColorStop(0, night ? '#8fb9ac' : '#a0bd59');
-    trim.addColorStop(.24, night ? '#8ca8b7' : '#d7a262');
-    trim.addColorStop(1, night ? '#8c97aa' : '#d18b4e');
     ctx.lineJoin = 'round';
-    for (const [weight, color] of [[2.55, '#372820'], [1.7, '#835539'], [.63, trim]]) {
+    ctx.lineCap = 'round';
+    for (const [weight, color] of [[1.1, tones.line[0]], [.42, tones.line[1]]]) {
       ctx.lineWidth = frame * weight;
       ctx.strokeStyle = color;
       ctx.stroke();
@@ -282,7 +275,7 @@
         this.terrain.height = this.canvas.height;
         const terrainCtx = this.terrain.getContext('2d');
         terrainCtx.setTransform(ctx.getTransform());
-        drawBarrier(terrainCtx, board, view, this.bounds, theme);
+        drawBarrier(terrainCtx, board, view, this.bounds, theme, ratio);
         this.terrainLevel = level;
         this.terrainSize = size;
         this.terrainX = dx;
