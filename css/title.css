@@ -1,0 +1,72 @@
+/* Title screen, after the owner's reference: the profile card and coins on top, the mascot logo, the gold play key and two tiles.
+   Every control is an icon or a picture; names live in aria-label and the tooltip. */
+[data-screen=title] body { overflow: hidden; }
+.title {
+  --logo-w: min(84vw, 410px, 46dvh * .915);
+  position: relative; min-height: 100dvh;
+  display: grid; justify-items: center; align-content: center;
+  grid-template-areas: "mark" "actions";
+  row-gap: clamp(14px, 3.6dvh, 34px);
+  padding: calc(max(12px, var(--safe-t)) + 84px) max(18px, var(--safe-r)) max(20px, calc(var(--safe-b) + 14px)) max(18px, var(--safe-l));
+}
+.title-top { position: absolute; z-index: 2; top: max(12px, calc(var(--safe-t) + 8px)); left: max(12px, calc(var(--safe-l) + 8px)); right: max(12px, calc(var(--safe-r) + 8px)); width: auto; max-width: 1100px; margin: 0 auto; }
+
+/* Logo: the mascot holding the wordmark. It bobs gently and is also the hidden key to the full gallery. */
+.title-mark { grid-area: mark; margin: 0; width: var(--logo-w); }
+.wordmark {
+  display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 32px; transition: scale .12s ease-out;
+}
+.wordmark img { display: block; width: 100%; height: auto; filter: drop-shadow(0 16px 20px rgb(90 30 160 / .22)); -webkit-user-drag: none; user-select: none;
+  animation: logo-bob 3.4s ease-in-out infinite alternate; }
+.wordmark:active { scale: .97; }
+@keyframes logo-bob { to { translate: 0 -8px; } }
+
+/* Actions: the play pill over two tiles. */
+.title-actions { grid-area: actions; display: grid; justify-items: center; gap: clamp(18px, 3.2dvh, 30px); width: min(100%, 380px); }
+.title-play { --h: clamp(68px, 9.4dvh, 86px); width: 100%; }
+.title-play::after { /* a soft ring breathes around the main action */
+  content: ''; position: absolute; inset: -10px; border-radius: 999px; pointer-events: none;
+  border: 3px solid rgb(255 214 10 / .7); animation: play-ring 2.2s ease-out infinite;
+}
+@keyframes play-ring { from { opacity: .9; scale: .96; } to { opacity: 0; scale: 1.12; } }
+/* As in the reference, the community tile sits on the left and the store on the right in both languages. */
+.title-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; direction: ltr; }
+.tile {
+  display: grid; place-items: center; min-height: clamp(116px, 15.6dvh, 150px); padding: 10px 8px;
+  border: 0; border-radius: 32px; color: var(--ink);
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass));
+  box-shadow: inset 0 0 0 1.5px var(--glass-line), inset 0 -5px 0 var(--glass-shade), var(--lift);
+  transition: translate .1s ease-out, scale .1s ease-out; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.tile img { display: block; height: clamp(76px, 10.6dvh, 106px); width: auto; max-width: 92%; object-fit: contain; filter: drop-shadow(0 7px 7px rgb(70 20 140 / .24)); pointer-events: none; }
+.tile:active { translate: 0 1px; scale: .97; }
+@media (hover: hover) { .tile:hover { filter: brightness(1.03); } }
+
+/* Short portrait phones: a smaller logo and tiles keep the whole screen in view. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .title { --logo-w: min(80vw, 36dvh * .915); row-gap: 12px; padding-top: calc(max(10px, var(--safe-t)) + 76px); }
+  .title-actions { gap: 14px; }
+  .title-play { --h: 62px; }
+  .tile { min-height: clamp(92px, 15dvh, 116px); border-radius: 26px; }
+  .tile img { height: clamp(58px, 9.5dvh, 80px); }
+}
+/* Wide but short screens: logo on one side, actions on the other. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .title {
+    --logo-w: min(42vw, 74dvh * .915);
+    grid-template-areas: "mark actions"; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 5vw; align-items: center; padding-top: calc(max(8px, var(--safe-t)) + 64px);
+  }
+  .title-top { top: max(8px, var(--safe-t)); }
+  .title-top .profile-card { height: 56px; }
+  .title-top .profile-avatar { width: 46px; height: 46px; }
+  .title-mark { justify-self: end; }
+  .title-actions { justify-self: start; width: min(100%, 360px); gap: 16px; }
+  .title-play { --h: clamp(56px, 15dvh, 70px); }
+  .tile { min-height: clamp(84px, 24dvh, 116px); }
+  .tile img { height: clamp(52px, 15dvh, 80px); }
+}
+@media (min-width: 1000px) and (min-height: 760px) {
+  .title { --logo-w: min(440px, 48dvh * .915); }
+  .title-actions { width: 420px; }
+}

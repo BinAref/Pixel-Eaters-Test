@@ -1,0 +1,220 @@
+/* Stage map: glossy stage tiles on a translucent zig-zag road that fills the screen. A fixed band of floating pixels
+   covers the top of the screen, behind the header and the title plaque, and hides the far end of the road; scrolling
+   moves only the road and its stops. The header and the footer float over the road and let touches through their gaps. */
+[data-screen=home] body { overflow: hidden; }
+.map {
+  --road: clamp(26px, 7vw, 36px);
+  --puck: clamp(54px, 14.6vw, 66px);
+  --road-rim: rgb(255 255 255 / .72); --road-face: rgb(190 140 240 / .72); --road-tile: rgb(140 84 208 / .78);
+  position: relative; width: 100%; height: 100dvh; overflow: hidden;
+}
+:root[data-theme=dark] .map { --road-rim: rgb(200 160 255 / .28); --road-face: rgb(151 91 211 / .62); --road-tile: rgb(108 52 180 / .9); }
+
+/* Header: back, coins and settings, then the title plaque with the mascot peeking over its end. */
+.map-head {
+  position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: grid; justify-items: center; row-gap: 14px;
+  padding: max(10px, var(--safe-t)) max(12px, var(--safe-r)) 0 max(12px, var(--safe-l));
+  pointer-events: none;
+}
+.map-head .top-bar { max-width: 1100px; }
+.map-head :is(.btn, .coins, .map-logo) { pointer-events: auto; }
+.map-plaque { position: relative; min-width: min(100% - 28px, 290px); max-width: calc(100% - 28px); padding-inline: 100px 34px; }
+.map-plaque h1 { min-width: 0; margin: 0; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-logo {
+  position: absolute; inset-inline-start: -14px; bottom: -8px; width: 108px; padding: 0; border: 0; background: none; border-radius: 30px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.map-logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 8px rgb(70 20 140 / .25)); -webkit-user-drag: none; user-select: none;
+  animation: peek 3s ease-in-out infinite alternate; }
+[dir=ltr] .map-logo img { scale: -1 1; }
+.map-logo:active { scale: .94; }
+@keyframes peek { to { translate: 0 -4px; rotate: -2deg; } }
+
+/* Stage: the scrolling road under the fixed pixel band. */
+.map-stage { position: absolute; inset: 0; }
+.map-view { position: absolute; inset: 0; max-width: 820px; margin: 0 auto; overflow: hidden; }
+.trail-scroll {
+  position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none; outline: none; touch-action: pan-y;
+}
+.trail-scroll::-webkit-scrollbar { display: none; }
+.trail-scroll:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
+.trail-road { position: relative; width: 100%; }
+
+/* Road: a translucent ribbon with a white rim and a line of glass tiles. */
+.trail-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.trail-line path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.road-shadow { stroke: rgb(90 40 170 / .1); stroke-width: calc(var(--road) + 16px); transform: translate(0, 9px); }
+:root[data-theme=dark] .road-shadow { stroke: rgb(0 0 0 / .25); }
+.road-rim { stroke: var(--road-rim); stroke-width: calc(var(--road) + 8px); }
+.road-side, .road-edge { display: none; }
+.road-face { stroke: var(--road-face); stroke-width: var(--road); }
+.road-line { stroke: var(--road-tile); stroke-width: calc(var(--road) * .44); stroke-linecap: butt; stroke-linejoin: miter;
+  stroke-dasharray: calc(var(--road) * .44) calc(var(--road) * .34); }
+
+/* Stops: glossy cushions. Cleared ones are deep purple with a check, the open round glows gold, locked ones are frosted. */
+.trail-stop { position: absolute; z-index: 1; width: 0; height: 0; }
+.trail-stop > * { position: absolute; }
+.stop-token {
+  --t1: #8d4fdb; --t2: #6c30b6; --t3: #4c1b8e; --face: #fff5ff; --depth: 7px;
+  left: 0; top: 0; translate: -50% -56%; z-index: 1;
+  display: grid; place-items: center; min-width: calc(var(--puck) * 1.16); height: var(--puck); padding: 0 10px; margin: 0; border: 0;
+  border-radius: calc(var(--puck) * .32);
+  background: linear-gradient(180deg, var(--t1), var(--t2) 62%, var(--t2));
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / .38), inset 0 -4px 0 rgb(0 0 0 / .14), 0 var(--depth) 0 var(--t3), 0 calc(var(--depth) + 8px) 16px rgb(70 20 140 / .28);
+  transition: translate .1s ease-out, box-shadow .1s ease-out, filter .15s;
+}
+.stop-token::before { /* glossy highlight */
+  content: ''; position: absolute; inset: 5px 10px 50%; border-radius: calc(var(--puck) * .24) calc(var(--puck) * .24) 40% 40%;
+  background: linear-gradient(rgb(255 255 255 / .5), rgb(255 255 255 / .04)); pointer-events: none;
+}
+.stop-token:not(:disabled):active { translate: -50% calc(-56% + 4px); box-shadow: inset 0 3px 0 rgb(255 255 255 / .38), 0 3px 0 var(--t3), 0 6px 8px rgb(70 20 140 / .3); }
+@media (hover: hover) { .stop-token:not(:disabled):hover { filter: brightness(1.06) saturate(1.08); } }
+.stop-token:focus-visible { outline: 4px solid var(--focus); outline-offset: 5px; }
+.stop-num { position: relative; font: 700 clamp(19px, 5.2vw, 24px)/1 var(--num); color: var(--face); text-shadow: 0 2px 0 rgb(0 0 0 / .18); white-space: nowrap; }
+.is-open .stop-token { --t1: #c08af5; --t2: #9d5fe2; --t3: #7136b9; }
+.is-here .stop-token {
+  --puck: clamp(60px, 16vw, 74px); --t1: #ffe049; --t2: #ffb515; --t3: #e07f00; --face: #472068;
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / .55), inset 0 -4px 0 rgb(190 90 0 / .2), 0 var(--depth) 0 var(--t3),
+    0 0 0 6px rgb(255 205 49 / .28), 0 0 30px rgb(255 176 21 / .65), 0 calc(var(--depth) + 8px) 16px rgb(160 80 0 / .3);
+  animation: here-glow 1.6s ease-in-out infinite alternate;
+}
+.is-here .stop-num { font-size: clamp(22px, 6vw, 28px); text-shadow: 0 1.5px 0 rgb(255 255 255 / .5); }
+@keyframes here-glow { to { filter: brightness(1.08) drop-shadow(0 0 8px rgb(255 190 40 / .75)); } }
+.is-locked .stop-token { --t1: #efe4fb; --t2: #d7c0f1; --t3: #b896e0; --face: #6a46a0; --depth: 6px;
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / .8), inset 0 -3px 0 rgb(120 70 190 / .1), 0 var(--depth) 0 var(--t3), 0 12px 14px rgb(70 20 140 / .16); }
+:root[data-theme=dark] .is-locked .stop-token { --t1: #6a4a9e; --t2: #563884; --t3: #3d2463; --face: #d8c3ff;
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / .16), 0 var(--depth) 0 var(--t3), 0 12px 14px rgb(0 0 0 / .3); }
+.is-locked .stop-num { text-shadow: none; }
+.is-empty .stop-token { --face: var(--violet); --depth: 0px; background: rgb(255 255 255 / .4);
+  box-shadow: inset 0 0 0 2.5px rgb(255 255 255 / .9), 0 8px 14px rgb(70 20 140 / .12); outline: 2px dashed rgb(113 53 185 / .45); outline-offset: -7px; }
+:root[data-theme=dark] .is-empty .stop-token { --face: #e4d2ff; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 2px rgb(200 160 255 / .35); outline-color: rgb(200 160 255 / .4); }
+.is-empty .stop-num { text-shadow: none; opacity: .85; }
+.is-empty .stop-token::before { display: none; }
+.stop-badge {
+  position: absolute; top: -9px; right: -9px; z-index: 2; display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 50%; color: #fff; --icon-key: #fff;
+  background: linear-gradient(180deg, #b27cf2, var(--violet)); box-shadow: 0 0 0 2.5px #fff, 0 3px 5px rgb(70 20 140 / .3);
+}
+.stop-badge .icon { width: 14px; height: 14px; }
+.is-cleared .stop-badge { background: linear-gradient(180deg, #7ee86a, #2fb33a); }
+.is-empty .stop-badge { background: linear-gradient(180deg, var(--gold-1), var(--gold-3)); color: var(--gold-ink); }
+.trail-stars { left: 0; top: calc(var(--puck) * .44 + 12px); translate: -50% 0; z-index: 2; gap: 0; pointer-events: none; }
+.trail-stars .icon { width: 15px; height: 15px; }
+.stop-here {
+  left: 0; top: calc(var(--puck) * .44 + 14px); translate: -50% 0; z-index: 2; padding: 1px 10px 2px; white-space: nowrap; pointer-events: none;
+  font-size: 13px; font-weight: 900; color: var(--ink); border-radius: 999px; background: rgb(255 255 255 / .55);
+}
+:root[data-theme=dark] .stop-here { background: rgb(40 24 70 / .6); }
+.stop-name {
+  top: 0; translate: 0 -58%; z-index: 0; max-width: min(36vw, 230px); padding: 4px 12px 5px;
+  font-size: 13px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--ink); border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, var(--glass-hi), var(--soft-2)); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 4px 10px rgb(70 20 140 / .12);
+}
+.map-campaign .stop-name, .map-challenge .stop-name { display: none; }
+.stop-name.on-left { right: calc(var(--puck) * .58 + 10px); }
+.stop-name.on-right { left: calc(var(--puck) * .58 + 10px); }
+.trail-edit {
+  top: 0; translate: 0 -58%; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; background: none; color: var(--violet);
+}
+.trail-edit::before {
+  content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 12px;
+  background: linear-gradient(180deg, var(--soft-1), var(--soft-2)); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 3px 8px rgb(70 20 140 / .18);
+}
+:root[data-theme=dark] .trail-edit { color: #e4d2ff; }
+.trail-edit .icon { width: 18px; height: 18px; }
+.trail-edit.on-left { right: calc(var(--puck) * .58 + 4px); }
+.trail-edit.on-right { left: calc(var(--puck) * .58 + 4px); }
+.trail-edit:active::before { translate: 0 1px; }
+.trail-finish {
+  position: absolute; z-index: 2; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 8px 18px; font-weight: 900; color: var(--gold-ink); white-space: nowrap; border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 40%, var(--gold-3)); box-shadow: inset 0 2px 0 rgb(255 255 255 / .6), 0 0 0 2.5px var(--ring), var(--lift);
+}
+.trail-finish .icon { width: 22px; height: 22px; color: var(--ring); }
+
+/* Pixel band: soft squares of several sizes over an opaque top edge. The road runs under it; it never takes a tap. */
+.map-fog { position: absolute; z-index: 3; top: -1px; left: 0; right: 0; overflow: hidden; pointer-events: none; }
+.map-fog::before { /* a veil cut from the page background itself, so the road's end vanishes without a seam */
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(168deg, var(--bg-1) 0%, var(--bg-2) 50%, var(--bg-3) 100%) fixed;
+  -webkit-mask-image: linear-gradient(#000 var(--veil-solid, 50%), transparent 97%); mask-image: linear-gradient(#000 var(--veil-solid, 50%), transparent 97%);
+}
+.map-fog svg { position: absolute; top: 0; left: 50%; translate: -50% 0; display: block; }
+.map-fog rect { stroke: rgb(255 255 255 / .55); stroke-width: .8px; }
+.f-a { fill: #ffffff; } .f-b { fill: #dcb4f6; } .f-c { fill: #b9d0fb; } .f-d { fill: #bd92ec; } .f-e { fill: #f6c1e9; }
+:root[data-theme=dark] .map-fog rect { stroke: rgb(255 255 255 / .16); }
+:root[data-theme=dark] .f-a { fill: #9a7ad8; }
+:root[data-theme=dark] .f-b { fill: #7b4fba; }
+:root[data-theme=dark] .f-c { fill: #5f73d4; }
+:root[data-theme=dark] .f-d { fill: #6747aa; }
+:root[data-theme=dark] .f-e { fill: #a768cc; }
+.map-fog rect.tw { animation: fog-twinkle 3.2s ease-in-out infinite alternate; }
+.map-fog rect.tw:nth-child(2n) { animation-delay: -1.6s; }
+@keyframes fog-twinkle { to { opacity: .3; } }
+
+/* Short boards (landscape phones): smaller tiles so the six visible rounds still fit. */
+.map-view.is-short .trail-stop { --puck: 42px; }
+.map-view.is-short .is-here .stop-token { --puck: 48px; }
+.map-view.is-short .stop-num { font-size: 16px; }
+.map-view.is-short .stop-name { font-size: 11.5px; padding: 2px 8px 3px; }
+.map-view.is-short .trail-stars, .map-view.is-short .stop-here { display: none; }
+
+/* Footer: the gold play key, or in the community the gallery and create keys. */
+.map-foot {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center;
+  gap: clamp(14px, 4.4vw, 22px); padding: 10px max(14px, var(--safe-r)) max(14px, calc(var(--safe-b) + 10px)) max(14px, var(--safe-l));
+  pointer-events: none;
+}
+.map-foot > * { pointer-events: auto; }
+#play-now { width: min(100% - 28px, 340px); }
+.map-foot .btn.btn-l { --size: 62px; border-radius: 20px; }
+.map-foot .btn.btn-xl { --size: 80px; border-radius: 26px; }
+.map-foot .btn.btn-xl .icon .if { stroke-width: 3.6; }
+
+/* A stop behind the star gate shows how many stars its block still needs. */
+.stop-gate {
+  left: 0; top: calc(var(--puck) * .44 + 12px); translate: -50% 0; z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 10px 3px 6px; white-space: nowrap; pointer-events: none; border-radius: 999px;
+  font: 700 13px/1.2 var(--num); color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .6), 0 0 0 2px var(--ring), 0 3px 6px rgb(70 20 140 / .25);
+}
+.stop-gate .icon { width: 15px; height: 15px; color: var(--ring); --icon-key: #fff; }
+.is-gate .stop-token { outline: 3px dashed rgb(255 176 21 / .9); outline-offset: 4px; }
+
+/* Short landscape screens: the plaque sits in the top bar and the footer becomes a rail at the side. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .map-head { row-gap: 0; }
+  .map-head .top-bar > .btn { --size: 44px; }
+  .map-head .coins { height: 44px; font-size: 17px; }
+  .map-head .coin-img { width: 34px; height: 34px; }
+  .map-head .coins-plus { width: 30px; height: 30px; }
+  .map-plaque { position: absolute; top: max(10px, var(--safe-t)); left: 50%; translate: -50% 0; min-width: 210px; min-height: 44px;
+    padding-inline: 82px 24px; font-size: 19px; }
+  .map-logo { width: 84px; }
+  .map-foot { top: 0; left: auto; flex-direction: column; justify-content: center; gap: 12px;
+    padding: 64px max(14px, calc(var(--safe-r) + 8px)) max(12px, var(--safe-b)) 10px; }
+  #play-now { --h: 54px; width: auto; padding-inline: 26px; }
+  .map-foot .btn.btn-l { --size: 52px; }
+  .map-foot .btn.btn-xl { --size: 64px; }
+}
+/* Large screens: everything grows a size. */
+@media (min-width: 1000px) and (min-height: 760px) {
+  .map-head { padding-top: max(18px, var(--safe-t)); row-gap: 18px; }
+  .map-head .top-bar > .btn { --size: 58px; border-radius: 18px; }
+  .map-head .coins { height: 58px; font-size: 21px; }
+  .map-head .coin-img { width: 46px; height: 46px; }
+  .map-head .coins-plus { width: 38px; height: 38px; }
+  .map-plaque { min-height: 62px; min-width: 340px; font-size: 30px; padding-inline: 120px 40px; }
+  .map-logo { width: 126px; }
+  .map-foot { padding-bottom: max(22px, var(--safe-b)); }
+  #play-now { --h: 80px; width: 380px; }
+  .map-foot .btn.btn-l { --size: 68px; }
+  .map-foot .btn.btn-xl { --size: 86px; }
+  .trail-stop { --puck: 68px; }
+  .is-here .stop-token { --puck: 78px; }
+  .stop-name { font-size: 14px; padding: 4px 14px 5px; }
+  .trail-stars .icon { width: 18px; height: 18px; }
+}

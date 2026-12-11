@@ -9,7 +9,8 @@ from playwright.sync_api import expect, sync_playwright
 def check_screen(page, width, height):
     assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
         document.documentElement.scrollHeight <= innerHeight + 1"""), (width, height)
-    for selector in ("#title-logo", "#title-play", "#title-settings", "#title-community", "#title-challenges"):
+    for selector in ("#title-logo", "#title-play", "#title-settings", "#title-community", "#title-store",
+                     "#title-profile", "#title-coins"):
         control = page.locator(selector)
         expect(control).to_be_in_viewport()
         rect = control.bounding_box()
@@ -22,8 +23,8 @@ def check_screen(page, width, height):
 
 def set_options(page, theme, language):
     page.locator("#title-settings").click()
-    page.locator('[data-setting="theme"]').select_option(theme)
-    page.locator('[data-setting="language"]').select_option(language)
+    page.locator(f'[data-setting="theme"][value="{theme}"]').check()
+    page.locator(f'[data-setting="language"][value="{language}"]').check()
     page.locator("#close-settings").click()
     expect(page.locator("html")).to_have_attribute("lang", language)
     expect(page.locator("html")).to_have_attribute("data-theme", theme)
@@ -32,13 +33,12 @@ def set_options(page, theme, language):
 def exercise(page, url, device, size, previews=None):
     page.goto(url)
     expect(page.locator("#title-logo img")).to_be_visible()
-    page.locator("#title-logo img").evaluate("img => img.decode()")
     width, height = size
     for theme in ("light", "dark"):
         for language in ("ar", "en"):
             set_options(page, theme, language)
             expect(page.locator("#title-play")).to_have_accessible_name(
-                "ابدأ اللعب" if language == "ar" else "Start playing")
+                "العب الآن" if language == "ar" else "Play now")
             check_screen(page, width, height)
             if previews and language == ("ar" if device == "mobile" else "en"):
                 page.locator("#title-settings").evaluate("el => el.blur()")
@@ -48,16 +48,25 @@ def exercise(page, url, device, size, previews=None):
     page.keyboard.press("Enter")
     assert page.locator('[data-campaign="0"]').is_enabled()
     assert page.locator('[data-campaign="1"]').is_disabled()
+    # Icon-only keys still carry their names for assistive technology.
+    expect(page.locator("#play-now")).to_have_accessible_name("Play stage 1")
     page.locator("#map-title").click()
+    # Community: the player's own map, its gallery and the studio's create key.
     page.locator("#title-community").click()
-    assert page.locator("#home-map-toggle").get_attribute("aria-pressed") == "true"
+    expect(page.locator("#map-heading")).to_have_text("Community")
+    expect(page.locator("#create-here")).to_be_visible()
     page.locator("#home-gallery").click()
     expect(page.locator("#create-level")).to_be_visible()
-    page.locator("#my-island").click()
-    page.locator("#map-title").click()
-    page.locator("#title-challenges").click()
-    expect(page.locator("#home-challenges")).to_have_attribute("aria-pressed", "true")
-    page.locator("#map-title").click()
+    page.locator("#gallery-home").click()
+    # Challenges have no public entry for now; the store and the profile open from the title.
+    expect(page.locator("#title-challenges, #home-challenges")).to_have_count(0)
+    page.locator("#title-store").click()
+    expect(page.locator('dialog[data-kind="store"]')).to_be_visible()
+    page.locator("#close-store").click()
+    page.locator("#title-profile").click()
+    expect(page.locator('dialog[data-kind="profile"]')).to_be_visible()
+    page.locator("#profile-done").click()
+    # Ten taps on the logo open the hidden gallery on its stages; the challenges sit in the tab beside them.
     logo = page.locator("#title-logo")
     for _ in range(9):
         logo.click()
@@ -66,7 +75,13 @@ def exercise(page, url, device, size, previews=None):
     expect(page.locator("html")).to_have_attribute("data-screen", "campaign-gallery")
     page.locator("#level-search").fill("100")
     expect(page.locator(".level-card")).to_be_enabled()
-    page.locator("#brand").click()
+    page.locator("#tab-challenges").click()
+    expect(page.locator("html")).to_have_attribute("data-screen", "levels")
+    page.locator("#level-search").fill("938")
+    expect(page.locator(".level-card")).to_be_enabled()
+    page.locator("#tab-campaign").click()
+    expect(page.locator("html")).to_have_attribute("data-screen", "campaign-gallery")
+    page.locator("#gallery-home").click()
     page.locator("#title-play").click()
     assert page.locator('[data-campaign="1"]').is_disabled()
     page.reload()
@@ -81,7 +96,7 @@ def check_offline(browser, url):
     page.wait_for_function("!!navigator.serviceWorker.controller", timeout=60000)
     context.set_offline(True)
     page.reload()
-    page.locator("#title-logo img").evaluate("img => img.decode()")
+    expect(page.locator("#title-logo img")).to_be_visible()
     page.locator("#title-play").click()
     page.locator('[data-campaign="0"]').click()
     expect(page.locator(".game-stage")).to_be_visible()
@@ -110,4 +125,5 @@ if __name__ == "__main__":
             page.close()
         check_offline(browser, args.url)
         browser.close()
-    print("Title routes, gallery gate, bilingual themes, responsive controls and offline launch passed.")
+    print("Title routes, community, store, profile, hidden gallery with its challenges tab, bilingual themes, "
+          "responsive controls and offline launch passed.")

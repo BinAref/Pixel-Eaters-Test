@@ -1,0 +1,173 @@
+/* Galleries: artwork-first glass cards in one continuous grid. Phones keep search and filters in a dock under the thumb;
+   wide screens pin it under the header. The same layout serves the campaign, the challenges and the player's own rounds. */
+.gallery {
+  max-width: 1320px; margin: 0 auto;
+  padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) calc(112px + var(--safe-b)) max(12px, var(--safe-l));
+}
+.gallery:has(.gal-filters.expanded) { padding-bottom: calc(320px + var(--safe-b)); }
+
+/* Header: back and settings, then the title plaque with the mascot, the stage and challenge keys (hidden gallery only)
+   and the result count. */
+.gal-head { display: grid; justify-items: center; row-gap: 12px; }
+.gal-title { display: grid; justify-items: center; gap: 12px; min-width: 0; max-width: 100%; padding-top: 6px; }
+.gal-tabs { display: flex; gap: 12px; padding: 6px; border-radius: 22px; background: var(--well); box-shadow: inset 0 2px 5px rgb(110 70 180 / .12), inset 0 0 0 1.5px var(--well-line); }
+.gal-tabs .btn { --size: 52px; border-radius: 16px; }
+.gal-tabs .btn .icon { width: 56%; height: 56%; }
+#gallery-title { position: relative; max-width: 100%; min-width: min(100%, 270px); padding-inline: 96px 30px; }
+#gallery-title::before { /* the mascot peeks over the start of the pill */
+  content: ''; position: absolute; inset-inline-start: -14px; bottom: -8px; width: 108px; aspect-ratio: 243 / 168;
+  background: url('../assets/interface/ui/peek.webp') center / contain no-repeat; filter: drop-shadow(0 6px 8px rgb(70 20 140 / .25));
+}
+[dir=ltr] #gallery-title::before { scale: -1 1; }
+.gal-count {
+  margin: 0; padding: 3px 14px 4px; font-size: 13.5px; font-weight: 800; color: var(--text-soft); border-radius: 999px;
+  background: rgb(255 255 255 / .45); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .7);
+}
+:root[data-theme=dark] .gal-count { background: rgb(40 24 70 / .5); box-shadow: inset 0 0 0 1.5px rgb(200 160 255 / .2); }
+.gal-count bdi { font-family: var(--num); font-weight: 700; color: var(--ink); }
+.gal-note {
+  display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 14px auto 0; padding: 8px 16px;
+  font-size: 13.5px; font-weight: 800; color: #4a3300; border-radius: 18px;
+  background: linear-gradient(180deg, #fff6c4, #ffe27a); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .8), var(--lift);
+}
+.gal-note .icon { color: #e48a00; }
+
+/* Community studio: the pencil, a line about making stages from pictures and the gold create key. */
+.studio { display: flex; align-items: center; gap: 12px; max-width: 720px; margin: 16px auto 0; padding: 12px 14px 12px 12px; border-radius: 26px; }
+.studio-art { width: 58px; height: auto; flex: none; filter: drop-shadow(0 4px 4px rgb(70 20 140 / .22)); }
+.studio-text { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; margin: 0; }
+.studio-text b { font-size: 17px; font-weight: 900; color: var(--ink); }
+.studio-text span { font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--text-soft); }
+#create-level { --size: 58px; border-radius: 18px; }
+#create-level .icon .if { stroke-width: 3.6; }
+
+/* Dock: search field, filter key and (in my rounds) the create key; the filter sheet opens above it. */
+.gal-dock {
+  position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  padding: 10px max(10px, var(--safe-r)) max(10px, calc(var(--safe-b) + 6px)) max(10px, var(--safe-l));
+  pointer-events: none;
+}
+.gal-dock > * { pointer-events: auto; width: 100%; min-width: 0; max-width: 720px; margin: 0 auto; }
+.gal-tools {
+  display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 26px;
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass)); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 14px 30px rgb(70 20 140 / .22);
+}
+.gal-search {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 16px;
+  color: var(--violet); background: var(--well); border-radius: 999px; box-shadow: inset 0 2px 5px rgb(110 70 180 / .12), inset 0 0 0 1.5px var(--well-line);
+}
+:root[data-theme=dark] .gal-search { color: #d6bcff; }
+.gal-search .icon { width: 22px; height: 22px; }
+.gal-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none;
+  font-size: 16px; font-weight: 800; color: var(--ink);
+}
+.gal-search input::placeholder { color: var(--text-soft); opacity: .85; }
+.gal-search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.gal-tools .btn { --size: 50px; }
+.gal-dot { position: absolute; top: -4px; inset-inline-end: -4px; width: 16px; height: 16px; border-radius: 50%;
+  background: linear-gradient(180deg, #ff8ccc, #ff3fa4); box-shadow: 0 0 0 2.5px #fff; }
+.gal-filters { display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 18px 16px 14px; }
+.gal-filters.expanded { display: grid; animation: filters-in .24s cubic-bezier(.2, 1.2, .4, 1) both; }
+@keyframes filters-in { from { opacity: 0; translate: 0 14px; } }
+.gal-filters .field { font-size: 13px; color: var(--text-soft); min-width: 0; }
+.gal-filters .field-select { width: 100%; max-width: none; min-height: 46px; color: var(--ink); }
+.gal-filter-actions { display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; }
+.gal-filter-actions .btn { --size: 46px; }
+
+/* Grid */
+.gal-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(134px, 40vw, 170px), 1fr));
+  gap: 14px 12px; margin-top: 18px; align-items: start;
+}
+.gal-more { display: flex; justify-content: center; align-items: center; gap: 10px; height: 64px; }
+.gal-more::before, .gal-more::after { content: ''; width: 12px; height: 12px; border-radius: 3px; background: var(--gold-2); animation: more-hop .6s ease-in-out infinite alternate; }
+.gal-more::after { background: #c58bff; animation-delay: -.3s; }
+@keyframes more-hop { to { translate: 0 -8px; } }
+
+/* Card: the artwork in a checkered well, a number pill and the name, difficulty and stars underneath. */
+.card {
+  position: relative; width: 100%; min-width: 0; margin: 0; padding: 8px 8px 10px;
+  color: var(--text); text-align: start; font: inherit; border: 0; border-radius: 24px;
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass));
+  box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 8px 20px rgb(96 52 170 / .14);
+  transition: translate .14s ease-out, box-shadow .14s ease-out;
+}
+.level-card:not(.custom-card), .card-hit {
+  display: grid; grid-template: "art art" auto "head act" auto "foot foot" auto / minmax(0, 1fr) auto; align-content: start; gap: 8px 6px;
+}
+button.level-card, .card-hit { cursor: pointer; }
+.card-hit { width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; border-radius: 18px; }
+@media (hover: hover) {
+  .card:is(button:not(:disabled), .custom-card):hover { translate: 0 -3px; box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 14px 28px rgb(96 52 170 / .2); }
+}
+button.card:not(:disabled):active, .custom-card:has(.card-hit:active) { translate: 0 2px; }
+.card:focus-visible, .card-hit:focus-visible { outline: 4px solid var(--focus); outline-offset: 4px; }
+.card-art {
+  grid-area: art; position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 18px;
+  background: conic-gradient(#ffffff 25%, #f1e9fd 0 50%, #ffffff 0 75%, #f1e9fd 0) 0 0 / 14px 14px;
+  box-shadow: inset 0 0 0 1.5px var(--well-line), inset 0 2px 6px rgb(110 70 180 / .1);
+}
+:root[data-theme=dark] .card-art { background: conic-gradient(#2c1c4d 25%, #35235b 0 50%, #2c1c4d 0 75%, #35235b 0) 0 0 / 14px 14px; }
+.card-art img { display: block; width: 88%; height: 88%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 3px rgb(70 20 140 / .18)); user-select: none; -webkit-user-drag: none; }
+.card-head { grid-area: head; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.card-num {
+  flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px;
+  font: 700 13.5px/1 var(--num); color: #fff; border-radius: 999px;
+  background: linear-gradient(180deg, #a874f2, var(--violet)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .35);
+}
+.card-num.is-loose { color: var(--text-soft); background: var(--well); box-shadow: inset 0 0 0 1.5px var(--well-line); }
+.card-name {
+  min-width: 0; font-size: 14px; font-weight: 900; line-height: 1.24; color: var(--ink); overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
+.card-act {
+  grid-area: act; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; color: var(--ring); --icon-key: #fff;
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3)); border-radius: 50%;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .6), inset 0 -2px 0 rgb(196 104 0 / .35), 0 0 0 2px var(--ring);
+}
+.card-act .icon { width: 19px; height: 19px; }
+.card-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; min-height: 24px; min-width: 0; }
+.card-stars .icon { width: 17px; height: 17px; }
+.card-lock { min-width: 0; font-size: 11.5px; font-weight: 800; line-height: 1.25; color: var(--text-soft); }
+.card.is-cleared .card-act { color: #fff; --icon-key: var(--violet); background: linear-gradient(180deg, #a874f2, var(--violet)); box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), 0 0 0 2px rgb(255 255 255 / .9); }
+.card.is-practice .card-art { box-shadow: inset 0 0 0 3px var(--gold-2); }
+.card.is-locked { cursor: not-allowed; background: linear-gradient(180deg, #f6f0fd, #ece2f8); }
+:root[data-theme=dark] .card.is-locked { background: linear-gradient(180deg, #3b2866, #301f57); }
+.card.is-locked .card-art img { filter: grayscale(1) contrast(.8) brightness(1.1); opacity: .5; }
+.card.is-locked .card-name { color: var(--text-soft); }
+.card.is-locked .card-num { background: linear-gradient(180deg, #d9c6f2, #b99ae0); }
+.card.is-locked .card-act { color: #fff; background: linear-gradient(180deg, #c7aef0, #9c78d3); box-shadow: 0 0 0 2px rgb(255 255 255 / .8); }
+.card.is-recent { box-shadow: 0 0 0 4px var(--focus), 0 8px 20px rgb(96 52 170 / .14); animation: recent-pop .5s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes recent-pop { from { scale: .92; } }
+.custom-card { display: grid; gap: 8px; }
+.card-tools { display: flex; justify-content: center; gap: 8px; }
+.card-tools .btn { --size: 40px; border-radius: 12px; }
+
+/* Empty and no-result states */
+.gal-empty {
+  grid-column: 1 / -1; justify-self: center; display: grid; justify-items: center; gap: 14px;
+  width: min(100%, 420px); margin-top: 24px; padding: 28px 20px 22px; text-align: center;
+}
+.gal-empty-icon { width: 66px; height: 66px; color: var(--violet-hi); }
+.gal-empty p { margin: 0; font-weight: 800; line-height: 1.5; }
+
+/* Wide screens: the dock sits under the header and the grid shows more, larger cards. */
+@media (min-width: 760px) {
+  .gallery, .gallery:has(.gal-filters.expanded) { padding-bottom: 48px; }
+  .gal-dock { position: sticky; top: 8px; bottom: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 0 6px; }
+  .gal-tools { order: 1; }
+  .gal-filters { order: 2; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; }
+  .gal-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; margin-top: 14px; }
+  .card { padding: 10px 10px 12px; }
+  .card-name { font-size: 15px; }
+  .gal-head .top-bar > .btn { --size: 56px; }
+  #gallery-title { min-height: 58px; font-size: 28px; }
+}
+@media (max-width: 360px) {
+  .gal-head .top-bar > .btn { --size: 46px; }
+  .gal-tools { gap: 6px; padding: 6px; }
+  .gal-search { padding: 0 10px; }
+  .card { padding: 6px 6px 8px; border-radius: 20px; }
+  .card-act { width: 32px; height: 32px; }
+}

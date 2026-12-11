@@ -2,10 +2,11 @@
 <html lang="ar" dir="rtl" data-screen="title">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#bce6dd">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#e3d6fa">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png?v=5">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=5">
   <script>
     try {
@@ -15,14 +16,11 @@
     } catch { document.documentElement.dataset.theme = 'light'; }
   </script>
   <title>Pixel Eaters</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/islands.css">
-  <link rel="stylesheet" href="css/game-art.css">
-  <link rel="stylesheet" href="css/app-shell.css">
-  <link rel="stylesheet" href="css/album-theme.css">
-  <link rel="stylesheet" href="css/title-screen.css">
-  <link rel="stylesheet" href="css/trail.css">
-  <link rel="preload" as="image" href="assets/interface/title-logo.webp" fetchpriority="high">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/title.css">
+  <link rel="stylesheet" href="css/map.css">
+  <link rel="stylesheet" href="css/gallery.css">
+  <link rel="stylesheet" href="css/play.css">
   <script defer src="js/engine.js"></script>
   <script defer src="js/custom-level.js"></script>
   <script defer src="js/custom-store.js"></script>
@@ -36,61 +34,28 @@
   <script defer src="js/pwa.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="nav">
-      <button id="brand" class="brand" aria-label="Pixel Eaters"><span id="brand-mark" class="brand-mark"></span><span lang="en" dir="ltr">Pixel<span class="lime">Eaters</span></span></button>
-      <nav class="nav-links" id="nav-links"></nav>
-      <div class="nav-tools"><button class="icon-button language" id="language"></button><button class="icon-button" id="settings"></button></div>
-    </div>
-  </header>
-  <svg class="reference-mask" width="0" height="0" aria-hidden="true">
-    <defs>
-      <filter id="night-scene" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feColorMatrix values=".47 .11 .04 0 .015  .06 .36 .12 0 .025  .17 .15 .48 0 .075  0 0 0 1 0"/>
-      </filter>
-      <filter id="night-enamel" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feColorMatrix values=".64 .10 .05 0 .02  .09 .49 .09 0 .018  .22 .10 .61 0 .065  0 0 0 1 0"/>
-      </filter>
-      <filter id="home-art-edge" x="-4%" y="-4%" width="108%" height="108%">
-        <feGaussianBlur stdDeviation="1.25"/>
-      </filter>
-      <mask id="home-art-foreground" maskContentUnits="objectBoundingBox" style="mask-type:alpha">
-        <g transform="scale(.00286533 .00161290)">
-          <g fill="white" filter="url(#home-art-edge)">
-            <path d="M24 13H52L59 36V49L64 57V83L58 89H23V56L27 48Z"/>
-            <path d="M145 7 162 2 165 9 161 14 185 14 183 3 193 4 200 11 202 20 199 25 215 26 224 31 236 26 235 38 254 43 265 52 270 65 265 77 259 84 247 88 228 88 218 91 206 90 200 96 174 104 161 98 144 92 134 88 112 89 103 85 85 83 78 75 78 61 84 48 98 40 104 31 115 30 120 23 140 27 144 19Z"/>
-            <path d="M0 148 34 145 79 151 93 143 94 128 101 120 119 121 132 130 144 118 145 110 155 105 165 108 170 114 180 114 185 107 195 106 201 115 201 135 205 142 210 135 211 125 220 121 235 123 241 120 251 126 255 136 251 149 265 149 282 160 296 163 298 176 289 192 271 200 255 202 230 198 88 198 69 202 56 198 41 202 22 203 13 209 0 202Z"/>
-            <path d="M78 242 80 231 88 221 103 213 123 212 129 205 143 213 173 191 195 206 202 204 217 213 245 213 258 222 264 233 268 250 257 262 223 263 102 262 79 255Z"/>
-            <path d="M28 326 39 320 43 309 54 305 47 297 46 290 58 271 62 251 70 242 80 265 91 278 101 271 111 282 130 268 146 275 161 263 179 260 195 264 208 275 225 273 236 282 240 277 252 281 263 259 266 252 274 265 279 280 282 280 282 247 293 242 299 248 299 254 326 256 324 282 299 278 298 301 311 308 318 324 314 344 309 354 302 360 311 385 305 398 312 414 319 422 319 438 309 460 291 476 281 482 281 544 269 553 260 547 262 493 242 509 216 531 195 546 180 560 164 561 151 549 127 534 106 520 88 505 81 552 70 556 63 548 65 476 50 462 36 443 30 419 30 403 39 392 32 370 31 343Z"/>
-            <path d="M1 377 22 362 32 362 33 402 21 403 1 389ZM315 363H325L349 379V390L326 403H315Z"/>
-          </g>
-        </g>
-      </mask>
-    </defs>
-  </svg>
+  <div class="scene" aria-hidden="true"><i style="--x:4%;--y:14%;--s:34px;--c:#d7c3f7;--o:.7;--b:0px;--r:-8deg;--d:0s"></i><i style="--x:88%;--y:9%;--s:26px;--c:#f6cdee;--o:.65;--b:0px;--r:10deg;--d:-2s"></i><i style="--x:92%;--y:33%;--s:40px;--c:#c9daf9;--o:.55;--b:1px;--r:-6deg;--d:-4s"></i><i style="--x:-2%;--y:46%;--s:46px;--c:#ecc9f4;--o:.5;--b:2px;--r:12deg;--d:-1s"></i><i style="--x:7%;--y:72%;--s:28px;--c:#cfe0fa;--o:.6;--b:0px;--r:6deg;--d:-3s"></i><i style="--x:86%;--y:62%;--s:30px;--c:#dcc6f8;--o:.6;--b:0px;--r:-12deg;--d:-5s"></i><i style="--x:90%;--y:86%;--s:52px;--c:#f4d2ec;--o:.45;--b:3px;--r:8deg;--d:-2.5s"></i><i style="--x:15%;--y:91%;--s:22px;--c:#ffe0a8;--o:.55;--b:0px;--r:-4deg;--d:-6s"></i><i style="--x:48%;--y:3%;--s:18px;--c:#ffd6f2;--o:.5;--b:0px;--r:14deg;--d:-1.5s"></i><i style="--x:70%;--y:96%;--s:20px;--c:#c8d8fb;--o:.5;--b:1px;--r:0deg;--d:-3.5s"></i></div>
   <template id="title-template">
-    <section class="title-scene" aria-labelledby="title-wordmark">
-      <div class="title-landscape" aria-hidden="true">
-        <i class="title-orb"></i>
-        <i class="title-cloud cloud-near"></i><i class="title-cloud cloud-far"></i>
-        <div class="title-hills hills-back"></div><div class="title-hills hills-front"></div>
-        <div class="title-pixels"></div>
+    <section class="title" aria-labelledby="title-wordmark">
+      <div class="top-bar title-top">
+        <button type="button" id="title-profile" class="profile-card"></button>
+        <span class="bar-gap"></span>
+        <span id="title-coins"></span>
+        <button type="button" id="title-settings" class="btn btn-m" data-label="settings" data-icon="gear"></button>
       </div>
-      <div class="title-rim" aria-hidden="true"></div>
-      <button type="button" id="title-settings" class="title-shortcut title-gear" data-label="settings" data-icon="gear"></button>
-      <div class="title-center">
-        <h1 id="title-wordmark"><button type="button" id="title-logo"><img src="assets/interface/title-logo.webp" alt="Pixel Eaters" draggable="false" fetchpriority="high"></button></h1>
-        <button type="button" id="title-play" class="title-play" data-label="startGame" data-icon="play"></button>
-        <nav class="title-links">
-          <button type="button" id="title-challenges" class="title-shortcut" data-label="challenges" data-icon="cup"></button>
-          <button type="button" id="title-community" class="title-shortcut" data-label="community" data-icon="people"></button>
-        </nav>
-      </div>
+      <h1 id="title-wordmark" class="title-mark"><button type="button" id="title-logo" class="wordmark"><img src="assets/interface/ui/logo.webp" alt="Pixel Eaters" width="724" height="791" draggable="false"></button></h1>
+      <nav class="title-actions">
+        <button type="button" id="title-play" class="pill pill-gold play-key title-play" data-label="startGame" data-icon="play"></button>
+        <div class="title-tiles">
+          <button type="button" id="title-community" class="tile" data-label="community" data-art="community.webp"></button>
+          <button type="button" id="title-store" class="tile" data-label="store" data-art="store.webp"></button>
+        </div>
+      </nav>
     </section>
   </template>
   <main id="app"></main>
   <button type="button" id="install-game" hidden><span class="install-ar">تثبيت اللعبة</span><span class="install-en">Install game</span></button>
-  <dialog id="dialog"></dialog>
+  <dialog id="dialog" class="pe-dialog"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
