@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(90000)
     page.goto(opts.url, wait_until="domcontentloaded", timeout=120000)
     def activate(selector):
-        el=page.locator(selector)
+        el=page.locator(selector).first
         if opts.android_cdp:
             el.scroll_into_view_if_needed()
             r=el.bounding_box()
@@ -36,13 +36,20 @@ with sync_playwright() as pw:
     expect(page.locator(".trail-road")).to_be_visible()
     activate("#play-now");expect(page.locator(".game-stage")).to_be_visible()
     activate("#back");activate("#map-title")
-    activate("#title-challenges");expect(page.locator("[data-level='0']")).to_be_in_viewport()
-    activate("#play-now");expect(page.locator(".game-stage")).to_be_visible()
-    activate("#back");activate("#map-title")
+    # The hidden gallery: ten logo taps, then its challenges tab.
+    for _ in range(10): activate("#title-logo")
+    expect(page.locator("html")).to_have_attribute("data-screen","campaign-gallery")
+    activate("#tab-challenges");expect(page.locator("html")).to_have_attribute("data-screen","levels")
+    activate(".gal-grid .level-card");expect(page.locator(".game-stage")).to_be_visible()
+    activate("#back");expect(page.locator("#level-search")).to_be_visible()
+    activate("#gallery-home")
     activate("#title-community");expect(page.locator("[data-create-round]").first).to_be_attached()
     activate("#home-gallery");expect(page.locator("#create-level")).to_be_visible()
     activate("#create-level");expect(page.locator("#round-form")).to_be_visible()
     activate("#close-custom");activate("#gallery-home")
-    print("Passed all three routes, both round starts and editor", page.url, browser.version,
+    activate("#title-coins");expect(page.locator("dialog[data-kind=store]")).to_be_visible()
+    activate("#close-store");activate("#title-profile");expect(page.locator("dialog[data-kind=profile]")).to_be_visible()
+    activate("#close-profile");expect(page.locator("#title-play")).to_be_visible()
+    print("Passed the stage map, hidden gallery, community, store, profile, round starts and editor", page.url, browser.version,
           page.evaluate("({agent:navigator.userAgent,width:innerWidth,height:innerHeight})"),flush=True)
     if not opts.android_cdp: browser.close()

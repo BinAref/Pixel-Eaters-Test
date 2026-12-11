@@ -46,5 +46,11 @@ The character animation
 atlas was prepared from the supplied storyboard by removing its guide
 panels and labels.
 
+The interface pictures in assets/interface/ui (the logo, mascots, helper,
+coin, chest, store, avatar, community and settings pictures) were cut from the
+reference mockups the project owner supplied for the section 3 redesign, with
+their backgrounds removed. The SVG pictures in that folder (shuffle, boost, cup
+and the locked docks) were drawn for this project.
+
 Arabic emoji names in js/challenge-names.js are adapted from Unicode CLDR 46,
 copyright Unicode, Inc. See assets/Unicode-LICENSE.txt.

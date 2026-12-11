@@ -1,7 +1,7 @@
 'use strict';
 
 const cachePrefix = 'pixel-eaters-shell-';
-const cacheName = cachePrefix + 'v32';
+const cacheName = cachePrefix + 'v33';
 const scope = new URL(self.registration.scope);
 const shell = [
   'index.html', 'manifest.webmanifest',
@@ -15,6 +15,14 @@ const shell = [
   'assets/interface/ui/aid-hint.webp',
   'assets/interface/ui/aid-shuffle.svg',
   'assets/interface/ui/aid-slot.webp',
+  'assets/interface/ui/avatar.webp',
+  'assets/interface/ui/chest-gold.webp',
+  'assets/interface/ui/chest-violet.webp',
+  'assets/interface/ui/coin.webp',
+  'assets/interface/ui/coins-l.webp',
+  'assets/interface/ui/coins-m.webp',
+  'assets/interface/ui/coins-pot.webp',
+  'assets/interface/ui/coins-s.webp',
   'assets/interface/ui/community.webp',
   'assets/interface/ui/cup.svg',
   'assets/interface/ui/dock-locked-dark.svg',
@@ -27,7 +35,9 @@ const shell = [
   'assets/interface/ui/music.webp',
   'assets/interface/ui/palette.webp',
   'assets/interface/ui/peek.webp',
+  'assets/interface/ui/pencil.webp',
   'assets/interface/ui/speaker.webp',
+  'assets/interface/ui/store.webp',
   'assets/interface/ui/theme-dark.webp',
   'assets/interface/ui/theme-light.webp',
   'assets/interface/ui/vibrate.webp',

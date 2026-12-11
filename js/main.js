@@ -70,12 +70,70 @@
   } catch {
     // Keep progress in memory when storage is unavailable.
   }
-  const nextCampaign = () => {
+  // The first campaign round still without stars.
+  const campaignFrontier = () => {
     const index = campaignLevels.findIndex((_, position) => !campaignRatings[position]);
     return index < 0 ? campaignLevels.length : index;
   };
+  // Star gate: rounds 11, 21, 31… open once the ten rounds before them hold at least 25 of their 30 stars.
+  // It is checked only at the frontier, so rounds a player has already cleared always stay open.
+  const gateSize = 10, gateNeed = 25;
+  const blockStars = from => campaignRatings.slice(from, from + gateSize).reduce((sum, stars) => sum + (stars || 0), 0);
+  const starGate = () => {
+    const at = campaignFrontier();
+    if (at === 0 || at >= campaignLevels.length || at % gateSize) return null;
+    const have = blockStars(at - gateSize);
+    return have < gateNeed ? { at, from: at - gateSize, have, need: gateNeed } : null;
+  };
+  // The highest campaign round the player may start.
+  const nextCampaign = () => campaignFrontier() - (starGate() ? 1 : 0);
+  // Behind a gate the play key replays the weakest round of the block, the quickest way to more stars. Among equals it
+  // takes the latest, which sits on screen right below the gate.
+  const weakestRound = from => {
+    let best = from;
+    for (let i = from; i < from + gateSize; i++) if ((campaignRatings[i] || 0) <= (campaignRatings[best] || 0)) best = i;
+    return best;
+  };
+
+  // Coins, the helper bag, the store log and the profile name each live under a key of their own.
+  const coinsKey = 'pixel-eaters-coins';
+  const bagKey = 'pixel-eaters-aid-bag';
+  const purchasesKey = 'pixel-eaters-purchases';
+  const profileKey = 'pixel-eaters-profile';
+  let coins = 0;
+  const bag = { hint: 0, pick: 0, shuffle: 0 };
+  const purchases = {};
+  const profile = { name: '' };
+  try {
+    const savedCoins = Number(localStorage.getItem(coinsKey));
+    if (Number.isSafeInteger(savedCoins) && savedCoins > 0) coins = savedCoins;
+    const savedBag = JSON.parse(localStorage.getItem(bagKey) || '{}');
+    for (const key of Object.keys(bag)) if (Number.isSafeInteger(savedBag?.[key]) && savedBag[key] > 0) bag[key] = savedBag[key];
+    const savedPurchases = JSON.parse(localStorage.getItem(purchasesKey) || '{}');
+    for (const [id, count] of Object.entries(savedPurchases || {})) if (Number.isSafeInteger(count) && count > 0) purchases[id] = count;
+    const savedProfile = JSON.parse(localStorage.getItem(profileKey) || '{}');
+    if (typeof savedProfile?.name === 'string') profile.name = savedProfile.name.trim().slice(0, 24);
+  } catch {
+    // Without storage the coins and the bag last for this visit.
+  }
+  const saveBag = () => saveLocal(bagKey, JSON.stringify(bag));
   const words = {
-    campaignTrail: ['الحملة','Campaign'], editRound: ['تعديل','Edit'], savedRound: ['تم حفظ الجولة','Round saved'],
+    campaignTrail: ['المراحل','Stages'], editRound: ['تعديل','Edit'], savedRound: ['تم حفظ الجولة','Round saved'],
+    stageGallery: ['معرض المراحل', 'Stage gallery'], communityGallery: ['معرض المجتمع', 'Community gallery'],
+    studio: ['استوديو المراحل', 'Stage studio'], studioNote: ['حوّل صورك إلى مراحل تلعبها', 'Turn your pictures into stages'],
+    coins: ['العملات', 'Coins'], store: ['المتجر', 'Store'], openStore: ['افتح المتجر', 'Open the store'],
+    profile: ['الملف الشخصي', 'Profile'], playerName: ['اسم اللاعب', 'Player name'], defaultPlayer: ['لاعب', 'Player'],
+    coinPacks: ['العملات', 'Coins'], aidPacks: ['المساعدات', 'Helpers'], bundles: ['الباقات', 'Bundles'],
+    buy: ['شراء', 'Buy'], bought: ['تمت الإضافة إلى حسابك', 'Added to your account'], notEnoughCoins: ['العملات لا تكفي. خذ المزيد من المتجر.', 'Not enough coins. Get more in the store.'],
+    coinAmount: ['{n} عملة', '{n} coins'], aidAmount: ['{n} مساعدات متنوعة', '{n} mixed helpers'],
+    basicPack: ['الباقة الأساسية', 'Starter bundle'], plusPack: ['باقة التقدم', 'Progress bundle'], topPack: ['الباقة المميزة', 'Premium bundle'],
+    stageReward: ['مكافأة المرحلة', 'Stage reward'], storeFree: ['الشراء مفتوح في هذه النسخة: يُضاف ما تختاره فورًا.', 'Purchases are open in this version: items are added at once.'],
+    noAidsLeft: ['لا توجد مساعدات متبقية', 'No helpers left'], getOneAid: ['احصل على مساعدة واحدة', 'Get one more'],
+    buyFor: ['اشترِ بـ {n} عملة', 'Buy for {n} coins'], inBag: ['في حقيبتك {n}', '{n} in your bag'], bag: ['الحقيبة', 'Bag'],
+    starGate: ['اجمع {need} نجمة من المراحل {from}–{to} لفتح المرحلة {next}', 'Collect {need} stars in stages {from}–{to} to open stage {next}'],
+    improveStars: ['حسّن نجومك', 'Earn more stars'], totalStars: ['النجوم', 'Stars'], stagesCleared: ['المراحل المكتملة', 'Stages cleared'],
+    createdStages: ['مراحل المجتمع', 'Community stages'], blockStars: ['نجوم المراحل {from}–{to}', 'Stars in stages {from}–{to}'],
+    allCleared: ['أنهيت كل المراحل', 'Every stage cleared'], stageDone: ['اكتملت المرحلة {n}', 'Stage {n} complete'],
     imageStep: ['1 · الصورة','1 · Artwork'], setupStep: ['2 · إعداد الجولة','2 · Round settings'],
     titleScreen: ['الرئيسية', 'Home'], startGame: ['العب الآن', 'Play now'], playStage: ['العب المرحلة {n}', 'Play stage {n}'],
     currentStage: ['المرحلة الحالية', 'Current stage'],
@@ -189,6 +247,12 @@
   const icons = {
     house: '<path class="s" d="M12 3.4 3 11.3h2.6V20h4.9v-5.1h3V20h4.9v-8.7H21z"/>',
     back: '<path d="M14.8 4.8 7.6 12l7.2 7.2"/>',
+    // The top bars follow the owner's references in both languages: back sits on the left and points left.
+    left: '<path d="M14.8 4.8 7.6 12l7.2 7.2"/>',
+    next: '<path class="s" d="M5.2 4.9v14.2L15.4 12z"/><path class="s" d="M16.4 5h3.4v14h-3.4z"/>',
+    cart: '<path d="M2.8 4.2h2.6l2.3 10.3h10.1l2-7.4H6.6"/><circle class="s" cx="9.4" cy="18.7" r="1.8"/><circle class="s" cx="16.6" cy="18.7" r="1.8"/>',
+    bag: '<path class="s" d="M5 8.4h14l-1 11.4H6z"/><path d="M8.6 8.4V7a3.4 3.4 0 0 1 6.8 0v1.4"/>',
+    user: '<circle class="s" cx="12" cy="8.4" r="4.1"/><path class="s" d="M4.3 20.4c0-4.3 3.4-7 7.7-7s7.7 2.7 7.7 7z"/>',
     gear: '<path class="s" d="M19 13.3 21.3 14.5 20.3 16.8 17.8 16 16 17.8 16.8 20.3 14.5 21.3 13.3 19 10.7 19 9.5 21.3 7.2 20.3 8 17.8 6.2 16 3.7 16.8 2.7 14.5 5 13.3 5 10.7 2.7 9.5 3.7 7.2 6.2 8 8 6.2 7.2 3.7 9.5 2.7 10.7 5 13.3 5 14.5 2.7 16.8 3.7 16 6.2 17.8 8 20.3 7.2 21.3 9.5 19 10.7z"/><circle class="kf" cx="12" cy="12" r="2.6"/>',
     play: '<path class="s" d="M7.8 4.9v14.2L19.3 12z"/>',
     pause: '<path class="s" d="M6.3 4.9h3.9v14.2H6.3zm7.5 0h3.9v14.2h-3.9z"/>',
@@ -239,16 +303,43 @@
   const btn = (id, label, glyph, tone = 'cream', size = 'm', extra = '') =>
     '<button type="button"' + (id ? ' id="' + id + '"' : '') + ' class="btn b-' + tone + ' btn-' + size + '" aria-label="' +
     escapeHTML(label) + '" title="' + escapeHTML(label) + '"' + extra + '>' + icon(glyph, glyph === 'back' ? 'flip' : '') + '</button>';
-  // Labelled pills carry the main action of a screen or dialog: gold for the first choice, soft for the others.
-  const pill = (id, label, glyph, tone = 'gold', extra = '') =>
-    '<button type="button"' + (id ? ' id="' + id + '"' : '') + ' class="pill pill-' + tone + (tone === 'gold' ? ' btn-xl' : '') + '"' + extra +
-    '><span>' + escapeHTML(label) + '</span>' + (glyph ? icon(glyph, glyph === 'back' ? 'flip' : '') : '') + '</button>';
+  const art = (file, extra = '') => '<img src="assets/interface/ui/' + file + '" alt="" draggable="false"' + extra + '>';
+  // Every action is an icon-only key, set side by side. In a dialog the gold main action sits in the middle and is the largest;
+  // a key can carry a 3D picture instead of a glyph (the extra-dock rescue shows the dock itself).
+  const act = (id, label, glyph, main = false, extra = '') =>
+    '<button type="button" id="' + id + '" class="btn act ' + (main ? 'b-gold btn-xl act-main' : 'btn-l') + '" aria-label="' +
+    escapeHTML(label) + '" title="' + escapeHTML(label) + '"' + extra + '>' + (glyph.includes('.') ? art(glyph) : icon(glyph, glyph === 'back' ? 'flip' : '')) + '</button>';
+  // The wide gold play key of the title and the stage map: one big triangle, no words.
+  const playKey = (id, label) => '<button type="button" id="' + id + '" class="pill pill-gold play-key" aria-label="' + escapeHTML(label) +
+    '" title="' + escapeHTML(label) + '">' + icon('play') + '</button>';
+  const formatCoins = value => new Intl.NumberFormat('en-US').format(value);
+  const coinLabel = () => t('coins') + ' ' + formatCoins(coins) + sep() + t('openStore');
+  // The coin counter opens the store; inside the store it is a plain counter.
+  const coinPill = (id, button = true) => (button ? '<button type="button" id="' + id + '" class="coins" aria-label="' + escapeHTML(coinLabel()) +
+    '" title="' + escapeHTML(t('store')) + '">' : '<span class="coins" id="' + id + '">') + art('coin.webp', ' class="coin-img"') +
+    '<b class="coins-num" dir="ltr">' + formatCoins(coins) + '</b>' + (button ? '<i class="coins-plus" aria-hidden="true">' + icon('plus') + '</i></button>' : '</span>');
+  function refreshCoins() {
+    for (const number of document.querySelectorAll('.coins-num')) number.textContent = formatCoins(coins);
+    for (const pill of document.querySelectorAll('button.coins')) pill.ariaLabel = coinLabel();
+  }
+  function addCoins(amount) {
+    coins = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, coins + amount));
+    saveLocal(coinsKey, String(coins));
+    refreshCoins();
+    if (settings.effects && amount > 0) {
+      for (const pill of document.querySelectorAll('.coins')) pill.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
+    }
+  }
   const categories = ['nature', 'food', 'places', 'objects', 'activities', 'faces', 'fantasy', 'shapes'];
   const aidLimits = { slot: 1, shuffle: 1, pick: 2, hint: 3 };
   // Every aid has its own 3D picture; the pick shows the mascot inside gold corner marks.
   const aidPictures = { slot: 'aid-slot.webp', shuffle: 'aid-shuffle.svg', hint: 'aid-hint.webp', boost: 'aid-boost.svg' };
   const aidArt = key => key === 'pick' ? '<span class="pick-art"><img src="assets/interface/ui/mascot-happy.webp" alt="" draggable="false"></span>' :
     '<img src="assets/interface/ui/' + aidPictures[key] + '" alt="" draggable="false">';
+  // Helpers a player may buy once a round's own supply runs out. The sixth dock is one per round, so it is never sold.
+  const aidPrice = 100;
+  const stageReward = 50;
+  const bagAids = ['hint', 'pick', 'shuffle'];
   const boostDuration = 20_000;
   const image = level => 'data:image/png;base64,' + level.thumb;
   const grade = level => '<span class="grade" style="--grade:' + level.difficulty + '" aria-label="' +
@@ -311,7 +402,8 @@
     if (key === 'full') toast.insertAdjacentHTML('beforeend', icon('alert'));
     toast.append(t(key));
     if (key === 'full') audio.play('blocked');
-    if (settings.effects) toast.animate([{ opacity: 0, translate: '0 7px' }, { opacity: 1, translate: '0' }],
+    // The notice is centred with translate, so its rise keeps the -50% while it lifts.
+    if (settings.effects) toast.animate([{ opacity: 0, translate: '-50% 7px' }, { opacity: 1, translate: '-50% 0' }],
       { duration: 180, easing: 'ease-out' });
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.textContent = ''; }, 3100);
@@ -347,6 +439,9 @@
     return ratings.get(index) || (solved.has(index) ? 3 : 0);
   }
 
+  const gateText = gate => t('starGate').replace('{need}', gate.need).replace('{from}', gate.from + 1)
+    .replace('{to}', gate.from + gateSize).replace('{next}', gate.at + 1);
+
   function cardState(index, campaign) {
     const stars = campaign ? campaignRatings[index] : bestStars(index);
     const gated = campaign ? index > nextCampaign() : !canPlay(index);
@@ -362,7 +457,8 @@
       const { stars, locked, state } = cardState(index, campaign);
       const name = campaign ? campaignName(index) : challengeName(index);
       const [symbol, action] = cardAction[state];
-      const hint = state === 'locked' ? t('lockedHint').replace('{n}', index) : t(action);
+      const gate = campaign && state === 'locked' ? starGate() : null;
+      const hint = state === 'locked' ? gate?.at === index ? gateText(gate) : t('lockedHint').replace('{n}', index) : t(action);
       return '<button type="button" class="level-card card is-' + state + '" data-' + (campaign ? 'campaign' : 'level') + '="' + index +
         '" title="' + escapeHTML(name) + '" aria-label="' + escapeHTML(t('mapRound') + ' ' + (index + 1) + sep() + name + sep() +
         (stars ? t('rating') + ' ' + stars + ' / 3' + sep() : '') + hint) + '"' + (locked ? ' disabled' : '') + '>' +
@@ -374,27 +470,39 @@
     }).join('');
   }
 
+  // Campaign totals shown on the profile card and in the profile sheet.
+  const campaignTotals = () => ({
+    cleared: campaignRatings.filter(Boolean).length,
+    stars: campaignRatings.reduce((sum, stars) => sum + (stars || 0), 0),
+  });
+  const playerName = () => profile.name || t('defaultPlayer');
+
+  function profileCard() {
+    const { cleared, stars } = campaignTotals();
+    return art('avatar.webp', ' class="profile-avatar"') + '<span class="profile-text"><b class="profile-name" dir="auto">' +
+      escapeHTML(playerName()) + '</b><span class="profile-line"><span class="profile-stars">' + icon('star') + '<b dir="ltr">' + stars +
+      '</b></span><span class="profile-bar" aria-hidden="true"><i style="width:' + cleared + '%"></i><b dir="ltr">' + cleared + ' / ' +
+      campaignLevels.length + '</b></span></span></span>';
+  }
+
   function titleScreen() {
     app.replaceChildren(document.getElementById('title-template').content.cloneNode(true));
-    // Three kinds of control: a labelled gold pill, an illustrated tile and an icon-only button.
+    // Every control is icon-only: a glyph or a 3D picture, named for assistive technology and in the tooltip.
     for (const control of app.querySelectorAll('[data-label]')) {
       const label = t(control.dataset.label);
-      if ('pill' in control.dataset) control.innerHTML = '<span>' + escapeHTML(label) + '</span>' + icon(control.dataset.icon);
-      else if (control.dataset.art) control.innerHTML = '<img src="assets/interface/ui/' + control.dataset.art + '" alt="" draggable="false"><span>' + escapeHTML(label) + '</span>';
-      else {
-        control.innerHTML = icon(control.dataset.icon);
-        control.setAttribute('aria-label', label);
-        control.title = label;
-      }
+      control.innerHTML = control.dataset.art ? art(control.dataset.art) : icon(control.dataset.icon);
+      control.setAttribute('aria-label', label);
+      control.title = label;
     }
+    const card = document.getElementById('title-profile');
+    card.innerHTML = profileCard();
+    card.ariaLabel = card.title = t('profile') + sep() + playerName();
+    document.getElementById('title-coins').outerHTML = coinPill('title-coins');
     click('title-play', () => showCustomMap(false));
     click('title-settings', openSettings);
     click('title-community', () => showCustomMap(true));
-    click('title-challenges', () => {
-      campaignMap = false;
-      customMap = false;
-      navigate('home');
-    });
+    click('title-store', () => openStore());
+    click('title-profile', openProfile);
     click('title-logo', tapHomeLogo);
   }
 
@@ -433,20 +541,22 @@
     };
   }
 
-  // The pixel band over the unexplored road: soft squares of several sizes and tints, packed tight at the top
-  // and thinning out along a ragged lower edge. A veil of the page background behind them hides the road's end.
-  function pixelFog(width, band, seed) {
+  // The pixel band over the unexplored road: soft squares of several sizes and tints. It is solid from the top of the
+  // screen, behind the header and the title plaque, and thins out along a ragged lower edge. A veil of the page
+  // background behind the squares hides the far end of the road.
+  function pixelFog(width, band, seed, head) {
     const rand = seeded(seed);
     const cell = width < 520 ? 12 : 14;
+    const lip = Math.max(cell * 2, band - head);
     const phases = [rand() * 6.3, rand() * 6.3, rand() * 6.3];
-    const edge = x => band * (.6 + .1 * Math.sin(x / cell * .23 + phases[0]) + .06 * Math.sin(x / cell * .61 + phases[1]) +
-      .04 * Math.sin(x / cell * 1.37 + phases[2]));
+    const edge = x => head + lip * (.54 + .16 * Math.sin(x / cell * .23 + phases[0]) + .1 * Math.sin(x / cell * .61 + phases[1]) +
+      .06 * Math.sin(x / cell * 1.37 + phases[2]));
     const squares = [];
-    for (let n = Math.round(width * band / (cell * cell) * 1.5); n > 0; n--) {
+    for (let n = Math.round(width * band / (cell * cell) * 1.6); n > 0; n--) {
       const x = rand() * width, y = rand() * band, depth = (y - edge(x)) / cell;
-      if (rand() > (depth < 0 ? .94 : .72 * Math.exp(-depth * .62))) continue;
-      const size = cell * (depth < -1.2 ? .45 + rand() * .8 : .28 + rand() * .55);
-      squares.push([size, x - size / 2, y - size / 2, 'abcde'[Math.floor(rand() * 5)], depth < -1.2 ? .62 + rand() * .38 : .35 + rand() * .5, rand() < .05]);
+      if (rand() > (depth < 0 ? .95 : .78 * Math.exp(-depth * .7))) continue;
+      const size = cell * (depth < -1.2 ? .45 + rand() * .85 : .26 + rand() * .55);
+      squares.push([size, x - size / 2, y - size / 2, 'abcde'[Math.floor(rand() * 5)], depth < -1.2 ? .7 + rand() * .3 : .35 + rand() * .5, rand() < .05]);
     }
     // Larger squares sit behind the small ones, which keeps the band deep rather than flat.
     squares.sort((a, b) => b[0] - a[0]);
@@ -468,24 +578,24 @@
     const entries = assignedRounds();
     const total = campaign ? campaignLevels.length : levels.length;
     const available = campaign ? nextCampaign() : nextLevel;
-    const target = personal ? Math.max(0, Math.floor(personalAnchor ?? personalStart)) : Math.min(available, total - 1);
-    const title = t(personal ? 'myLevels' : campaign ? 'campaignTrail' : 'challenges');
-    const pressed = value => ' aria-pressed="' + value + '"';
+    const gate = campaign ? starGate() : null;
+    const target = personal ? Math.max(0, Math.floor(personalAnchor ?? personalStart)) :
+      gate ? weakestRound(gate.from) : Math.min(available, total - 1);
+    const title = t(personal ? 'community' : campaign ? 'stages' : 'challenges');
     app.innerHTML =
-      '<section class="map map-' + kind + '" id="map-screen" aria-labelledby="map-heading"><header class="map-head">' +
-      btn('map-title', t('titleScreen'), 'back') +
-      '<div class="plaque map-plaque"><button type="button" id="home-logo" class="map-logo" aria-label="Pixel Eaters">' +
-      '<img src="assets/interface/ui/peek.webp" alt="" width="243" height="168" draggable="false"></button><h1 id="map-heading">' + title + '</h1></div>' +
-      btn('map-settings', t('settings'), 'gear') + '</header>' +
+      '<section class="map map-' + kind + '" id="map-screen" aria-labelledby="map-heading">' +
       '<div class="map-stage"><div class="map-view"><div class="trail-scroll" tabindex="0" role="region" aria-label="' + title + '">' +
-      '<div class="trail-road"></div></div><div class="trail-mist map-fog" aria-hidden="true"></div></div></div>' +
-      '<footer class="map-foot">' +
-      btn('home-gallery', t(personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery'), 'grid', 'cream', 'l') +
-      btn('home-challenges', t('challenges'), 'cup', 'cream', 'l', pressed(!campaign && !personal)) +
-      (personal ? '' : pill('play-now', t('playStage').replace('{n}', target + 1), 'play')) +
-      btn('home-map-toggle', t('myLevels'), 'people', 'cream', 'l', pressed(personal)) + '</footer></section>';
-    const view = app.querySelector('.map-view'), mist = app.querySelector('.map-fog');
-    const scroller = app.querySelector('.trail-scroll'), road = scroller.firstElementChild;
+      '<div class="trail-road"></div></div></div><div class="trail-mist map-fog" aria-hidden="true"></div></div>' +
+      '<header class="map-head"><div class="top-bar">' + btn('map-title', t('titleScreen'), 'left') + '<span class="bar-gap"></span>' +
+      coinPill('map-coins') + btn('map-settings', t('settings'), 'gear') + '</div>' +
+      '<div class="plaque map-plaque"><button type="button" id="home-logo" class="map-logo" aria-label="Pixel Eaters">' +
+      '<img src="assets/interface/ui/peek.webp" alt="" width="243" height="168" draggable="false"></button><h1 id="map-heading">' + title + '</h1></div></header>' +
+      '<footer class="map-foot">' + (personal ? btn('home-gallery', t('communityGallery'), 'grid', 'cream', 'l') +
+        btn('create-here', t('createRound'), 'plus', 'gold', 'xl') : playKey('play-now', t('playStage').replace('{n}', target + 1))) +
+      '</footer></section>';
+    const map = app.querySelector('.map'), head = map.querySelector('.map-head'), foot = map.querySelector('.map-foot');
+    const view = map.querySelector('.map-view'), mist = map.querySelector('.map-fog');
+    const scroller = map.querySelector('.trail-scroll'), road = scroller.firstElementChild;
     const limit = personalLimit;
     let low = personal ? Math.max(0, target - 36) : 0;
     let high = personal ? Math.min(limit, target + 36) : Math.min(total - 1, available + 5);
@@ -493,25 +603,37 @@
     // The road zig-zags: every round sits on the other side of the one before it, a little further in or out.
     const zig = [-15, 17, -18, 14, -13, 18, -17, 15];
     const x = i => 50 + zig[i % zig.length];
-    let step = 80, sky = 0, pad = 0, fogKey = '';
+    let step = 80, sky = 0, pad = 0, floor = 0, fogKey = '';
 
-    // Spacing follows the board: six rounds fit under the pixel band whatever the screen.
+    // The road fills the screen. The header floats inside the pixel band and the footer over the foot of the road,
+    // so spacing follows the room left between them: six rounds always fit under the band whatever the screen.
     function geometry() {
-      const height = scroller.clientHeight, width = scroller.clientWidth;
-      const short = height < 420;
-      const band = Math.round(Math.min(190, Math.max(short ? 62 : 104, height * .2)));
+      const height = scroller.clientHeight;
+      const short = height < 460;
+      const top = map.getBoundingClientRect().top;
+      const headBottom = Math.round(head.getBoundingClientRect().bottom - top);
+      // Notices on the map appear under the plaque, never over the coins or the settings key.
+      document.documentElement.style.setProperty('--map-head', Math.round(top + headBottom) + 'px');
+      // On short landscape screens the footer becomes a rail at the side and leaves the whole height to the road.
+      const rail = getComputedStyle(foot).flexDirection === 'column';
+      floor = rail ? height : Math.round(foot.getBoundingClientRect().top - top);
+      // The band runs from the top of the screen to well below the title plaque, so it reads as one whole cloud of pixels.
+      const band = headBottom + Math.round(Math.min(132, Math.max(short ? 26 : 66, height * .1)));
       // The highest visible round must clear the band completely, so the band never covers a number.
       const puck = short ? 42 : innerWidth >= 1000 && innerHeight >= 760 ? 68 : Math.min(66, Math.max(54, innerWidth * .146));
       const finish = finished ? 78 : 0;
-      step = personal ? Math.min(112, Math.max(short ? 56 : 74, Math.floor(height / 6.6))) :
-        Math.min(120, Math.max(short ? 48 : 66, Math.floor((height - band - 6 - finish) / 6.55)));
+      step = personal ? Math.min(112, Math.max(short ? 50 : 62, Math.floor((floor - headBottom) / 6.6))) :
+        Math.min(120, Math.max(short ? 40 : 50, Math.floor((floor - band - 6 - finish) / 6.55)));
       sky = Math.round(band + Math.max(6, puck * .62 - step / 2)) + finish;
-      pad = Math.round(step * .55);
+      pad = Math.round(height - floor + step * .55);
       view.classList.toggle('is-short', short);
       mist.style.height = band + 'px';
+      // The veil behind the squares is solid down past the plaque, then fades, so the road sinks into the pixels.
+      mist.style.setProperty('--veil-solid', Math.round(headBottom + (band - headBottom) * .42) + 'px');
+      const width = Math.ceil(mist.clientWidth);
       if (fogKey !== width + ':' + band) {
         fogKey = width + ':' + band;
-        mist.innerHTML = pixelFog(width, band, fogSeeds[kind]);
+        mist.innerHTML = pixelFog(width, band, fogSeeds[kind], headBottom);
       }
     }
 
@@ -522,7 +644,7 @@
       for (let i = low; i <= high + ghost; i++) {
         const pos = x(i), y = height - pad - (i - low + .5) * step;
         path += i === low ? 'M' + pos + ' ' + (low ? height : y + pad) + ' L' + pos + ' ' + y : ' L' + pos + ' ' + y;
-        // Past the last visible round the road keeps climbing into the fog.
+        // Past the last visible round the road keeps climbing into the band.
         if (i > high) {
           path += ' L' + pos + ' 0';
           break;
@@ -530,20 +652,22 @@
         const entry = personal && entries.get(i);
         const stars = personal ? entry?.stars : campaign ? campaignRatings[i] : bestStars(i);
         const state = personal ? entry ? stars ? 'cleared' : 'open' : 'empty' : i > available ? 'locked' : stars ? 'cleared' : 'open';
-        const here = !personal && i === available;
+        const here = !personal && i === target;
+        const gated = gate?.at === i;
         const attr = personal ? entry ? 'data-map-round data-custom-id="' + escapeHTML(entry.id) + '"' : 'data-create-round="' + i + '"' :
           (campaign ? 'data-campaign' : 'data-level') + '="' + i + '"';
-        const status = t(state === 'empty' ? 'createRound' : state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
+        const status = gated ? gateText(gate) : t(state === 'empty' ? 'createRound' : state === 'locked' ? 'lockedRound' : state === 'cleared' ? 'completed' : 'openRound');
         const name = personal ? entry?.name || '' : campaign ? campaignName(i) : challengeName(i);
         const side = pos > 50 ? 'on-left' : 'on-right';
-        rows += '<div class="trail-stop is-' + state + (here ? ' is-here' : '') + '" style="left:' + pos + '%;top:' + y + 'px">' +
+        rows += '<div class="trail-stop is-' + state + (here ? ' is-here' : '') + (gated ? ' is-gate' : '') + '" style="left:' + pos + '%;top:' + y + 'px">' +
           '<button type="button" class="stop-token" ' + attr + ' data-slot="' + i + '" aria-label="' +
           escapeHTML(t('mapRound') + ' ' + (i + 1) + (name ? sep() + name : '') + sep() + status) + '"' +
           (name ? ' title="' + escapeHTML(name) + '"' : '') + (state === 'locked' ? ' disabled' : '') +
           '><b class="stop-num" dir="ltr">' + (i + 1) + '</b>' +
           (state === 'open' ? '' : '<i class="stop-badge">' + icon({ locked: 'lock', empty: 'plus', cleared: 'check' }[state]) + '</i>') +
           '</button>' + (stars ? starRating(stars, 'trail-stars') : '') +
-          (here ? '<span class="stop-here" aria-hidden="true">' + t('currentStage') + '</span>' : '') +
+          (gated ? '<span class="stop-gate" aria-hidden="true">' + icon('star') + '<b dir="ltr">' + gate.have + ' / ' + gate.need + '</b></span>' : '') +
+          (here ? '<span class="stop-here" aria-hidden="true">' + t(gate ? 'improveStars' : 'currentStage') + '</span>' : '') +
           (name ? '<span class="stop-name ' + side + '" aria-hidden="true">' + escapeHTML(name) + '</span>' : '') +
           (entry ? '<button type="button" class="trail-edit ' + (side === 'on-left' ? 'on-right' : 'on-left') + '" data-edit-id="' +
             escapeHTML(entry.id) + '" aria-label="' + escapeHTML(t('editRound') + sep() + entry.name) + '" title="' +
@@ -561,8 +685,10 @@
     draw();
     const bottomOffset = () => (road.offsetHeight - scroller.clientHeight - scroller.scrollTop) / step + low;
     const position = n => { scroller.scrollTop = road.offsetHeight - scroller.clientHeight - (n - low) * step; };
-    // The first view shows the fog and the rounds below it, with the open round low on the board.
-    const frontier = () => Math.max(0, road.offsetHeight - pad - (target - low + .5) * step + step * .85 - scroller.clientHeight);
+    const yOf = i => road.offsetHeight - pad - (i - low + .5) * step;
+    // The first view shows the band and the rounds below it, with the frontier round low on the board above the footer.
+    const focus = personal ? target : Math.min(available, total - 1);
+    const frontier = () => Math.max(0, yOf(focus) + step * .85 - floor);
     const previous = revealedRounds[kind], previousView = trailOffset[kind];
     const revealing = !personal && previous !== undefined && available > previous;
     if (personal) position(personalAnchor ?? target);
@@ -587,7 +713,7 @@
         }
         announce('roadAhead');
         if (settings.effects && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          // The road rolls toward the player by the rounds just won, and the next stretch leaves the fog.
+          // The road rolls toward the player by the rounds just won, and the next stretch leaves the band.
           const same = road.offsetHeight - scroller.clientHeight - (previousView - low) * step;
           const shift = Math.max(0, same - scroller.scrollTop);
           if (shift) road.animate([{ transform: 'translateY(' + -shift + 'px)' }, { transform: 'none' }],
@@ -599,7 +725,7 @@
         }
       }
       trailOffset[kind] = bottomOffset();
-      app.querySelector('.map').addEventListener('click', () => { trailOffset[kind] = bottomOffset(); }, true);
+      map.addEventListener('click', () => { trailOffset[kind] = bottomOffset(); }, true);
       // Back from a round, focus the stop just played; if it is out of view, focus the open round instead.
       if (lastPlayed[kind] !== undefined) {
         const box = scroller.getBoundingClientRect(), shown = element => {
@@ -632,17 +758,38 @@
         if (stop) rememberPersonal(bottomOffset(), stop.querySelector('[data-slot]').dataset.slot);
       }, true);
       if (personalFocus !== null) road.querySelector('[data-slot="' + personalFocus + '"]')?.focus({ preventScroll: true });
+      click('home-gallery', () => navigate('my-levels'));
+      // The footer key creates a round in the lowest free slot on screen.
+      click('create-here', () => {
+        let slot = Math.max(0, Math.ceil(bottomOffset() - .3));
+        while (entries.has(slot) && slot < limit) slot++;
+        rememberPersonal(bottomOffset(), slot);
+        openCustomLevel(slot);
+      });
     }
     click('map-title', () => navigate('title'));
     click('map-settings', openSettings);
     click('home-logo', tapHomeLogo);
-    click('home-gallery', () => navigate(personal ? 'my-levels' : campaign ? 'campaign-gallery' : 'levels'));
-    click('home-map-toggle', () => showCustomMap(!personal));
-    click('home-challenges', () => {
-      campaignMap = !campaign && !personal;
-      customMap = false;
-      navigate('home');
-    });
+  }
+
+  // The lift that ends a long press must not land on the editor it has just opened. Only the one click that the lift
+  // itself produces is dropped: a fresh press, or a moment without a click, stands the guard down.
+  function swallowLift() {
+    const disarm = () => {
+      document.removeEventListener('click', swallow, true);
+      document.removeEventListener('pointerdown', disarm, true);
+    };
+    const swallow = event => {
+      if (!event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      disarm();
+    };
+    const later = () => setTimeout(disarm, 350);
+    document.addEventListener('click', swallow, true);
+    document.addEventListener('pointerdown', disarm, true);
+    document.addEventListener('pointerup', later, { capture: true, once: true });
+    document.addEventListener('pointercancel', later, { capture: true, once: true });
   }
 
   function bindTrailGestures(scroller, edit) {
@@ -653,7 +800,7 @@
       if(!e.isPrimary || e.button!==0)return;
       const node=e.target.closest('[data-map-round]');
       press={id:e.pointerId,x:e.clientX,y:e.clientY,top:scroller.scrollTop};
-      if(node) timer=setTimeout(()=>{suppress=true;clear();edit(node);},550);
+      if(node) timer=setTimeout(()=>{suppress=true;clear();edit(node);swallowLift();},550);
     });
     scroller.addEventListener('pointermove',e=>{
       if(!press || e.pointerId!==press.id)return;
@@ -704,8 +851,8 @@
     return '<span class="sheet-close">' + btn(id, t('close'), 'close', 'red', 's') + '</span>';
   }
   function submitButton(id, label) {
-    return '<button' + (id ? ' id="' + id + '"' : '') + ' type="submit" class="pill pill-gold btn-xl"><span>' + escapeHTML(label) + '</span>' +
-      icon('check') + '</button>';
+    return '<button' + (id ? ' id="' + id + '"' : '') + ' type="submit" class="btn act b-gold btn-xl act-main" aria-label="' + escapeHTML(label) +
+      '" title="' + escapeHTML(label) + '">' + icon('check') + '</button>';
   }
 
   function openRoundPlacement(entry) {
@@ -714,7 +861,7 @@
       '<form class="sheet-form"><p class="sheet-round">' + escapeHTML(entry.name) + '</p><label class="field">' + t('roundNumber') +
       '<input type="number" dir="ltr" name="mapRound" inputmode="numeric" min="1" max="' + (personalLimit + 1) + '" step="1" value="' +
       (assigned ? entry.slot + 1 : 1) + '" required></label><p class="status-line" role="status"></p><div class="sheet-actions">' +
-      submitButton('', t('save')) + (assigned ? pill('remove-placement', t('unplaceLevel'), 'unpin', 'soft') : '') + '</div></form></div>');
+      (assigned ? act('remove-placement', t('unplaceLevel'), 'unpin') : '') + submitButton('save-placement', t('save')) + '</div></form></div>');
     click('close-placement', closeDialog);
     const form = dialog.querySelector('form');
     const status = form.querySelector('[role=status]');
@@ -755,14 +902,23 @@
       campaign ? campaignLevels : levels;
     const orders = ['numberUp', 'numberDown', 'gradeUp', 'gradeDown'];
     const ranges = Array.from({ length: 10 }, (_, i) => (i * 10 + 1) + '–' + (i * 10 + 10));
-    const title = t(personal ? 'myGallery' : campaign ? 'originalGallery' : 'challengeGallery');
+    const title = t(personal ? 'community' : campaign ? 'stageGallery' : 'challengeGallery');
     const select = (id, label, options) => '<label class="field"><span>' + t(label) + '</span><select id="' + id +
       '" class="field-select">' + options + '</select></label>';
+    const pressed = value => ' aria-pressed="' + value + '"';
     app.innerHTML = '<section class="gallery gallery-' + kind + (allStages ? ' is-full' : '') + '" aria-labelledby="gallery-title">' +
-      '<header class="gal-head">' + btn('gallery-home', t('titleScreen'), 'back') +
+      '<header class="gal-head"><div class="top-bar">' + btn('gallery-home', t('titleScreen'), 'left') + '<span class="bar-gap"></span>' +
+      btn('gallery-settings', t('settings'), 'gear') + '</div>' +
       '<div class="gal-title"><h1 id="gallery-title" class="plaque"><span>' + title + '</span></h1>' +
-      '<p id="results-count" class="gal-count" aria-live="polite"></p></div>' + btn('gallery-settings', t('settings'), 'gear') + '</header>' +
+      // The hidden gallery holds the stages and the challenges side by side; two icon keys switch between them.
+      (allStages ? '<div class="gal-tabs" role="group" aria-label="' + t('stageGallery') + '">' +
+        btn('tab-campaign', t('stages'), 'map', 'cream', 'm', pressed(campaign)) +
+        btn('tab-challenges', t('challenges'), 'cup', 'cream', 'm', pressed(!campaign)) + '</div>' : '') +
+      '<p id="results-count" class="gal-count" aria-live="polite"></p></div></header>' +
       (allStages ? '<p class="gal-note" role="note">' + icon('sparkle') + '<span>' + t('fullGalleryNote') + '</span></p>' : '') +
+      // Community: the studio card leads to the editor.
+      (personal ? '<div class="studio panel">' + art('pencil.webp', ' class="studio-art"') + '<p class="studio-text"><b>' + t('studio') +
+        '</b><span>' + t('studioNote') + '</span></p>' + btn('create-level', t('createStage'), 'plus', 'gold', 'l') + '</div>' : '') +
       '<div class="gal-dock"><div class="gal-filters panel" id="catalog-filters">' +
       select('category', personal ? 'placement' : 'typeLabel', '<option value="">' + t(personal ? 'allPlacements' : 'category') + '</option>' +
         (personal ? ['assignedOnly', 'unassigned'] : categories).map(key => '<option value="' + key + '">' + t(key) + '</option>').join('')) +
@@ -776,8 +932,7 @@
       '<input id="level-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + t('searchCustom') +
       '" aria-label="' + t('searchLabel') + '"></label>' +
       btn('filter-toggle', t('filters'), 'filter', 'cream', 'm', ' aria-controls="catalog-filters" aria-expanded="false"')
-        .replace('</button>', '<b id="filter-dot" class="gal-dot" hidden></b></button>') +
-      (personal ? btn('create-level', t('createStage'), 'plus', 'green') : '') + '</div></div>' +
+        .replace('</button>', '<b id="filter-dot" class="gal-dot" hidden></b></button>') + '</div></div>' +
       '<div class="gal-grid" id="level-cards"></div><div class="gal-more" aria-hidden="true"></div></section>';
     const controls = { query: document.getElementById('level-search'), category: document.getElementById('category'),
       difficulty: document.getElementById('difficulty'), order: document.getElementById('order') };
@@ -788,6 +943,10 @@
     click('gallery-home', () => navigate('title'));
     click('gallery-settings', openSettings);
     if (personal) click('create-level', () => openCustomLevel());
+    if (allStages) {
+      click('tab-campaign', () => { if (!campaign) navigate('campaign-gallery', true); });
+      click('tab-challenges', () => { if (campaign) navigate('levels', true); });
+    }
 
     const playable = index => personal || allStages || (campaign ? index <= nextCampaign() : canPlay(index));
 
@@ -1108,7 +1267,7 @@
     if (button && !button.disabled) start(Number(button.dataset.level));
   });
 
-  const gameDialogs = ['pause', 'settings', 'advanced-settings', 'loss', 'win'];
+  const gameDialogs = ['pause', 'settings', 'advanced-settings', 'loss', 'win', 'store', 'profile', 'aid-offer'];
   let dialogReturnFocus = null;
   let settingsFromPause = false;
 
@@ -1153,6 +1312,8 @@
   }
 
   dialog.addEventListener('cancel', event => {
+    // A file picker inside the editor fires its own cancel event, which bubbles here; only the dialog's own Escape counts.
+    if (event.target !== dialog) return;
     event.preventDefault();
     if (modal === 'win') navigate('home');
     else if (modal === 'loss') return;
@@ -1171,15 +1332,153 @@
     if (!current || current.finished || current.failed) return;
     showDialog('pause', '<div class="sheet panel sheet-pause">' + mascot() + sheetTitle(t('pause')) + closeButton('close-pause') +
       '<span class="sheet-corner">' + btn('pause-settings', t('settings'), 'gear', 'cream', 's') + '</span>' +
-      '<p class="sheet-round">' + escapeHTML(current.title) + '</p><p class="sheet-note">' + t('pausedNote') + '</p>' +
-      '<div class="sheet-actions">' + pill('resume', t('resume'), 'play', 'gold', ' data-autofocus') +
-      pill('pause-restart', t('restart'), 'restart', 'soft') +
-      pill('pause-map', t(returnLabel() === 'backToGallery' ? 'returnGallery' : 'returnMap'), returnGlyph(), 'soft') + '</div></div>');
+      '<p class="sheet-round">' + escapeHTML(current.title) + '</p>' +
+      '<div class="sheet-actions">' + act('pause-restart', t('restart'), 'restart') + act('resume', t('resume'), 'play', true, ' data-autofocus') +
+      act('pause-map', t(returnLabel() === 'backToGallery' ? 'returnGallery' : 'returnMap'), returnGlyph()) + '</div></div>');
     click('resume', closeDialog);
     click('close-pause', closeDialog);
     click('pause-restart', () => start(current.index));
     click('pause-settings', () => { settingsFromPause = true; openArtworkSettings(); });
     click('pause-map', () => navigate('home'));
+  }
+
+  // A spent helper: one more for coins, as in the owner's reference. The round stays frozen while the sheet is open.
+  function openAidOffer(key) {
+    if (!current || current.finished || current.failed) return;
+    const affordable = coins >= aidPrice;
+    const price = t('buyFor').replace('{n}', aidPrice);
+    showDialog('aid-offer', '<div class="sheet panel sheet-offer">' + mascot() + sheetTitle(t(key)) + closeButton('close-offer') +
+      '<span class="offer-art">' + aidArt(key) + '</span><p class="sheet-round">' + t('noAidsLeft') + '</p>' +
+      '<p class="sheet-note">' + t('getOneAid') + '</p><div class="sheet-actions">' +
+      act('offer-store', t('openStore'), 'cart', false, affordable ? '' : ' data-autofocus') +
+      '<button type="button" id="offer-buy" class="btn act b-gold btn-xl act-main act-price" aria-label="' + escapeHTML(price) + '" title="' +
+      escapeHTML(price) + '"' + (affordable ? ' data-autofocus' : ' disabled') + '>' + art('coin.webp') + '<b dir="ltr">' + aidPrice + '</b></button></div>' +
+      (affordable ? '' : '<p class="sheet-tip">' + t('notEnoughCoins') + '</p>') + '</div>');
+    click('close-offer', closeDialog);
+    click('offer-store', () => openStore());
+    click('offer-buy', () => {
+      const game = current;
+      if (coins < aidPrice || !game) return;
+      addCoins(-aidPrice);
+      game.aids[key]++;
+      game.bought[key] = (game.bought[key] || 0) + 1;
+      audio.play('help');
+      closeDialog();
+      game.use(key);
+    });
+  }
+
+  // The store. Coin packs and bundles are open in this build: a tap adds them at once and nothing is charged.
+  // Helper packs cost coins and go to the bag, which refills a helper once a round's own supply is spent.
+  const storeCatalog = {
+    coins: [
+      { id: 'coins-10k', coins: 10000, art: 'coins-s.webp' },
+      { id: 'coins-50k', coins: 50000, art: 'coins-m.webp' },
+      { id: 'coins-100k', coins: 100000, art: 'coins-pot.webp' },
+    ],
+    aids: [
+      { id: 'aid-pick', aid: 'pick', count: 3, price: 300 },
+      { id: 'aid-hint', aid: 'hint', count: 5, price: 400 },
+      { id: 'aid-shuffle', aid: 'shuffle', count: 3, price: 300 },
+    ],
+    bundles: [
+      { id: 'pack-basic', name: 'basicPack', coins: 20000, aids: { hint: 1, pick: 1, shuffle: 1 }, art: 'coins-l.webp' },
+      { id: 'pack-plus', name: 'plusPack', coins: 50000, aids: { hint: 2, pick: 2, shuffle: 1 }, art: 'chest-violet.webp' },
+      { id: 'pack-top', name: 'topPack', coins: 100000, aids: { hint: 4, pick: 3, shuffle: 3 }, art: 'chest-gold.webp' },
+    ],
+  };
+
+  function buyItem(id) {
+    const item = Object.values(storeCatalog).flat().find(entry => entry.id === id);
+    if (!item) return false;
+    if (item.price) {
+      if (coins < item.price) {
+        announce('notEnoughCoins');
+        return false;
+      }
+      addCoins(-item.price);
+    }
+    if (item.coins) addCoins(item.coins);
+    for (const [key, count] of Object.entries(item.aid ? { [item.aid]: item.count } : item.aids || {})) bag[key] += count;
+    saveBag();
+    purchases[id] = (purchases[id] || 0) + 1;
+    saveLocal(purchasesKey, JSON.stringify(purchases));
+    audio.play('help');
+    announce('bought');
+    current?.refreshAids();
+    return true;
+  }
+
+  const bagStrip = () => '<div class="bag-strip" role="group" aria-label="' + t('bag') + '">' + icon('bag', 'bag-glyph') +
+    bagAids.map(key => '<span class="bag-item" title="' + t(key) + '" aria-label="' + escapeHTML(t(key) + ' ' + bag[key]) + '">' + aidArt(key) +
+      '<b dir="ltr">' + bag[key] + '</b></span>').join('') + '</div>';
+
+  function openStore() {
+    const section = (key, picture, cards) => '<section class="shop-section"><h3 class="shop-head">' + picture + '<span>' + t(key) +
+      '</span></h3><div class="shop-row">' + cards + '</div></section>';
+    const free = (id, label) => '<button type="button" class="btn act b-green shop-buy" data-buy="' + id + '" aria-label="' +
+      escapeHTML(t('buy') + sep() + label) + '" title="' + escapeHTML(t('buy')) + '">' + icon('cart') + '</button>';
+    const priced = (item, label) => '<button type="button" class="btn act b-gold shop-buy act-price" data-buy="' + item.id + '" aria-label="' +
+      escapeHTML(t('buyFor').replace('{n}', formatCoins(item.price)) + sep() + label) + '" title="' + escapeHTML(t('buy')) + '"' +
+      (coins < item.price ? ' disabled' : '') + '>' + art('coin.webp') + '<b dir="ltr">' + formatCoins(item.price) + '</b></button>';
+    const coinCards = storeCatalog.coins.map(item => '<div class="shop-card">' + art(item.art, ' class="shop-art"') +
+      '<b class="shop-amount" dir="ltr">' + formatCoins(item.coins) + '</b>' + free(item.id, t('coinAmount').replace('{n}', formatCoins(item.coins))) + '</div>').join('');
+    const aidCards = storeCatalog.aids.map(item => '<div class="shop-card"><span class="shop-art aid-art">' + aidArt(item.aid) +
+      '<b class="shop-times" dir="ltr">×' + item.count + '</b></span><span class="shop-name">' + t(item.aid) + '</span>' +
+      priced(item, t(item.aid) + ' ×' + item.count) + '</div>').join('');
+    // A bundle lists its coins and each helper it holds as pictures and numbers.
+    const bundleCards = storeCatalog.bundles.map(item => '<div class="shop-card shop-bundle">' + art(item.art, ' class="shop-art"') +
+      '<span class="shop-name">' + t(item.name) + '</span><span class="shop-lines"><span class="shop-line" title="' +
+      escapeHTML(t('coinAmount').replace('{n}', formatCoins(item.coins))) + '">' + art('coin.webp') + '<b dir="ltr">' + formatCoins(item.coins) +
+      '</b></span><span class="shop-line shop-aids" title="' + escapeHTML(t('aidAmount').replace('{n}', Object.values(item.aids).reduce((sum, count) => sum + count, 0))) +
+      '">' + bagAids.map(key => '<span>' + aidArt(key) + '<b dir="ltr">' + item.aids[key] + '</b></span>').join('') + '</span></span>' +
+      free(item.id, t(item.name) + sep() + t('coinAmount').replace('{n}', formatCoins(item.coins)) + sep() +
+        bagAids.map(key => t(key) + ' ' + item.aids[key]).join(sep())) + '</div>').join('');
+    showDialog('store', '<div class="sheet panel sheet-store">' + closeButton('close-store') + '<span class="store-coins">' +
+      coinPill('store-coins', false) + '</span><div class="store-hero">' + art('store.webp', ' class="store-art"') + sheetTitle(t('store')) +
+      '</div><p class="store-note">' + t('storeFree') + '</p>' + bagStrip() +
+      section('coinPacks', art('coin.webp'), coinCards) + section('aidPacks', art('aid-hint.webp'), aidCards) +
+      section('bundles', art('chest-gold.webp'), bundleCards) + '</div>');
+    click('close-store', closeDialog);
+    dialog.querySelector('.sheet-store').addEventListener('click', event => {
+      const key = event.target.closest('[data-buy]');
+      if (!key || key.disabled || !buyItem(key.dataset.buy)) return;
+      const top = dialog.scrollTop;
+      openStore();
+      dialog.scrollTop = top;
+      dialog.querySelector('[data-buy="' + key.dataset.buy + '"]')?.focus({ preventScroll: true });
+    });
+  }
+
+  // The player's profile: an editable name and the numbers that matter, from the campaign to the bag.
+  function openProfile() {
+    const { cleared, stars } = campaignTotals();
+    const total = campaignLevels.length, frontier = campaignFrontier();
+    const block = Math.min(Math.floor(frontier / gateSize), total / gateSize - 1) * gateSize;
+    const tile = (picture, value, label) => '<div class="stat-tile">' + picture + '<b dir="ltr">' + value + '</b><span>' + label + '</span></div>';
+    showDialog('profile', '<div class="sheet panel sheet-profile">' + sheetTitle(t('profile')) + closeButton('close-profile') +
+      '<div class="profile-head">' + art('avatar.webp', ' class="profile-photo"') + '<label class="field profile-field"><span>' + t('playerName') +
+      '</span><input id="profile-name" maxlength="24" autocomplete="nickname" dir="auto" value="' + escapeHTML(profile.name) + '" placeholder="' +
+      escapeHTML(t('defaultPlayer')) + '"></label></div><div class="stat-tiles">' +
+      tile(icon('star'), stars + ' / ' + total * 3, t('totalStars')) +
+      tile(icon('check'), cleared + ' / ' + total, t('stagesCleared')) +
+      tile(icon('play'), frontier >= total ? total : frontier + 1, t(frontier >= total ? 'allCleared' : 'currentStage')) +
+      tile(icon('star'), blockStars(block) + ' / ' + gateSize * 3, t('blockStars').replace('{from}', block + 1).replace('{to}', block + gateSize)) +
+      tile(art('coin.webp'), formatCoins(coins), t('coins')) +
+      tile(art('community.webp'), customLevels.size, t('createdStages')) + '</div>' + bagStrip() +
+      '<div class="sheet-actions">' + act('profile-done', t('done'), 'check', true, ' data-autofocus') + '</div></div>');
+    const name = document.getElementById('profile-name');
+    name.oninput = () => {
+      profile.name = name.value.trim().slice(0, 24);
+      saveLocal(profileKey, JSON.stringify(profile));
+      const card = document.getElementById('title-profile');
+      if (card) {
+        card.innerHTML = profileCard();
+        card.ariaLabel = card.title = t('profile') + sep() + playerName();
+      }
+    };
+    click('profile-done', closeDialog);
+    click('close-profile', closeDialog);
   }
 
   function settingOptions(key, values) {
@@ -1220,8 +1519,8 @@
       settingsRow('shape', 'shapes', '<select data-setting="shape">' + settingOptions('shape', shapes) + '</select>') +
       '<button id="advanced-settings" type="button" class="set-row">' + setArt('speed') +
       '<span class="set-name">' + t('advancedSettings') + '</span>' + icon('chevron', 'flip set-go') + '</button></div>' +
-      '<div class="sheet-actions">' + pill('settings-done', t(back ? 'done' : 'save'), 'check', 'gold') +
-      pill('settings-reset', t('reset'), 'restart', 'soft') + '</div></div>');
+      '<div class="sheet-actions">' + act('settings-reset', t('reset'), 'restart') + act('settings-done', t(back ? 'done' : 'save'), 'check', true) +
+      '</div></div>');
     settingsFromPause = back;
     const leave = () => back ? openPause() : closeDialog();
     click('close-settings', leave);
@@ -1271,8 +1570,7 @@
     showDialog('advanced-settings', '<div class="sheet panel">' + sheetTitle(t('advancedSettings')) + closeButton('close-settings') +
       '<div class="set-rows">' + settingsRow('speed', 'speed', '<select data-setting="speed">' + settingOptions('speed', ['normal', 'fast']) + '</select>') +
       settingsRow('effects', 'sparkle', switchControl('effects')) + '</div>' +
-      '<div class="sheet-actions">' + pill('settings-done', t('done'), 'check', 'gold') +
-      pill('settings-back', t('settings'), 'back', 'soft') + '</div></div>');
+      '<div class="sheet-actions">' + act('settings-back', t('settings'), 'back') + act('settings-done', t('done'), 'check', true) + '</div></div>');
     for (const id of ['close-settings', 'settings-done', 'settings-back']) click(id, () => { settingsFromPause = back; openArtworkSettings(); });
     dialog.querySelectorAll('[data-setting]').forEach(control => {
       control.onchange = () => updateSetting(control.dataset.setting,
@@ -1307,16 +1605,17 @@
     logoTaps.push(now);
     if (logoTaps.length < 10) return;
     logoTaps = [];
-    if (screen === 'title') {
-      campaignMap = true;
-      customMap = false;
-    }
-    navigate(campaignMap ? 'campaign-gallery' : 'levels', true);
+    // The hidden gallery opens on its stages; the challenges sit beside them.
+    navigate('campaign-gallery', true);
   }
 
   document.addEventListener('click', event => {
     if (!event.target.closest('#title-logo, #home-logo')) logoTaps = [];
   }, { capture: true });
+  // Every coin counter opens the store.
+  document.addEventListener('click', event => {
+    if (event.target.closest('button.coins')) openStore();
+  });
   document.addEventListener('keydown', event => {
     if (dialog.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         event.target.matches?.('input, select, textarea')) return;
@@ -1350,6 +1649,7 @@
       this.slots = Array(6).fill(null);
       this.unlocked = false;
       this.aids = this.strict ? {} : { ...aidLimits };
+      this.bought = {};
       this.moves = 0;
       this.mode = '';
       this.highlighted = null;
@@ -1379,17 +1679,16 @@
       const lanesMarkup = this.queues.map((_, index) => '<div class="lane"><span class="lane-gate" aria-hidden="true"></span>' +
         '<div class="line"></div><div class="lane-footer"><kbd>' + (index + 1) + '</kbd><small class="lane-count"></small></div></div>').join('');
       app.innerHTML = colorFilters(this.level.colors) + '<section class="arena' + (this.strict ? ' strict-mode' : '') +
-        '" style="--scene-accent:' + this.level.colors[0] + '"><header class="arena-hud">' +
+        '" style="--scene-accent:' + this.level.colors[0] + '"><header class="arena-hud"><div class="top-bar hud-bar">' +
         '<button id="back" type="button" class="btn btn-m"></button>' +
-        '<div class="hud-main"><div class="hud-title"><span class="hud-art" aria-hidden="true"><img src="' + image(this.level) + '" alt=""></span>' +
-        '<h1 id="stage-title"></h1><span id="stage-grade"></span></div>' +
+        '<button id="play-pause" type="button" class="btn btn-m" aria-keyshortcuts="P Escape"></button>' +
+        '<div class="hud-title"><span class="hud-art" aria-hidden="true"><img src="' + image(this.level) + '" alt=""></span>' +
+        '<h1 id="stage-title"></h1><span id="stage-grade"></span></div>' + coinPill('hud-coins') + '</div>' +
         '<div class="progress-box"><span class="percent" dir="ltr"></span><div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">' +
         '<div class="progress-fill"></div></div><div class="arena-stats">' +
         '<div class="stat stat-docks"><span id="occupied-label" class="stat-label"></span><span id="slot-pips" aria-hidden="true"></span><strong id="occupied-count" dir="ltr"></strong></div>' +
         '<div class="stat">' + icon('pixel') + '<span id="remaining-label" class="stat-label"></span><strong id="remaining-count" dir="ltr"></strong></div>' +
-        '<div class="stat">' + icon('moves') + '<span id="move-label" class="stat-label"></span><strong id="move-count" dir="ltr"></strong></div></div></div></div>' +
-        '<div class="hud-tools"><button id="game-sound" type="button" class="btn btn-m"></button>' +
-        '<button id="play-pause" type="button" class="btn btn-m" aria-keyshortcuts="P Escape"></button></div></header>' +
+        '<div class="stat">' + icon('moves') + '<span id="move-label" class="stat-label"></span><strong id="move-count" dir="ltr"></strong></div></div></div></header>' +
         '<div class="arena-field"><div class="game"><div class="game-stage">' +
         '<div class="board"><canvas id="board" role="img"></canvas></div>' +
         '<div class="platforms">' + this.slots.map((_, index) => '<div class="platform-space"' + (this.strict && index ? ' hidden' : '') +
@@ -1415,7 +1714,6 @@
       this.progress();
       click('back', () => navigate('home'));
       click('play-pause', openPause);
-      click('game-sound', () => updateSetting('sound', settings.sound ? 'off' : 'on'));
       this.boostButton.onclick = () => this.extendBoost();
       this.stage.querySelector('.lanes').onclick = event => {
         const button = event.target.closest('[data-eater]');
@@ -1481,7 +1779,7 @@
       this.refreshSoundControl();
       this.stage.querySelector('#board').ariaLabel = this.title + ' · ' + t(this.level.category) + ' · ' + t('guidance');
       const back = document.getElementById('back');
-      back.innerHTML = icon('back', 'flip');
+      back.innerHTML = icon('left');
       back.ariaLabel = t(returnLabel());
       back.title = t(returnLabel());
       html('play-pause', icon('pause'));
@@ -1493,6 +1791,7 @@
 
     refreshSoundControl() {
       const button = document.getElementById('game-sound');
+      if (!button) return;
       button.innerHTML = icon(settings.sound ? 'speaker' : 'mute');
       button.ariaLabel = button.title = t(settings.sound ? 'unmuted' : 'muted');
       button.setAttribute('aria-pressed', String(!settings.sound));
@@ -1526,6 +1825,13 @@
     }
 
     destroy() {
+      // Helpers taken from the bag or bought during the round but never spent go back to the bag.
+      for (const key of bagAids) {
+        const spare = Math.min(this.bought[key] || 0, this.aids[key] || 0);
+        if (spare > 0) bag[key] += spare;
+      }
+      this.bought = {};
+      saveBag();
       if (this.originalURL) URL.revokeObjectURL(this.originalURL);
       cancelAnimationFrame(this.animation);
       this.observer?.disconnect();
@@ -1626,16 +1932,25 @@
           button.disabled = full || (!button.classList.contains('front') && this.mode !== 'pick');
         }
       }
+      // A helper shows what is left this round. Once that runs out it offers the player's bag (a green count) or,
+      // with an empty bag, a green plus that sells one more for coins. The sixth dock is one per round and is never sold.
       app.querySelector('.aid-buttons').innerHTML = Object.keys(this.aids).map(key => {
         const left = this.aids[key];
-        let disabled = !left || busy || this.finished;
-        if (key === 'slot') disabled ||= this.unlocked;
-        if (['pick', 'shuffle', 'hint'].includes(key)) disabled ||= !actionsAvailable || full;
-        const spent = !left || (key === 'slot' && this.unlocked);
-        return '<button class="aid' + (spent ? ' is-empty' : '') + '" type="button" data-aid="' + key + '" data-count="' + left +
-          '" aria-label="' + t(key) + sep() + (spent ? t('aidSpent') : t('aidRemaining') + ' ' + left) + '" title="' + t(key) +
+        const sold = bagAids.includes(key);
+        const spare = !left && sold ? bag[key] : 0;
+        let disabled = busy || this.finished;
+        if (key === 'slot') disabled ||= this.unlocked || !left;
+        if (sold) disabled ||= !actionsAvailable || full;
+        const spent = !left && !spare;
+        const badge = left ? '<b class="aid-count" dir="ltr" aria-hidden="true">' + left + '</b>' :
+          spare ? '<b class="aid-count is-bag" dir="ltr" aria-hidden="true">' + spare + '</b>' :
+          sold ? '<b class="aid-count is-buy" aria-hidden="true">' + icon('plus') + '</b>' : '<b class="aid-count" dir="ltr" aria-hidden="true">0</b>';
+        const status = left ? t('aidRemaining') + ' ' + left : spare ? t('inBag').replace('{n}', spare) :
+          sold ? t('noAidsLeft') + sep() + t('buyFor').replace('{n}', aidPrice) : t('aidSpent');
+        return '<button class="aid' + (spent ? ' is-empty' : '') + (spare ? ' from-bag' : '') + '" type="button" data-aid="' + key +
+          '" data-count="' + left + '" aria-label="' + t(key) + sep() + status + '" title="' + t(key) +
           '" aria-pressed="' + (this.mode === key) + '"' + (disabled ? ' disabled' : '') + '><span class="aid-icon">' + aidArt(key) +
-          '</span><b class="aid-count" dir="ltr" aria-hidden="true">' + left + '</b></button>';
+          '</span>' + badge + '</button>';
       }).join('');
       html('guidance', t(this.strict ? 'strictRules' : this.mode ? this.mode + 'Mode' : 'guidance'));
       html('move-count', this.moves);
@@ -1718,7 +2033,16 @@
     }
 
     use(key) {
-      if (!this.aids[key] || this.launching || this.finished) return;
+      if (this.launching || this.finished || !(key in this.aids)) return;
+      if (!this.aids[key]) {
+        if (!bagAids.includes(key)) return;
+        // A spent helper first draws on the bag, then offers one more for coins.
+        if (!bag[key]) return openAidOffer(key);
+        bag[key]--;
+        saveBag();
+        this.aids[key]++;
+        this.bought[key] = (this.bought[key] || 0) + 1;
+      }
       if (key === 'pick') {
         if (this.openSlot() < 0 || !this.queues.some(queue => queue.length)) return;
         this.mode = this.mode === key ? '' : key;
@@ -1904,7 +2228,8 @@
 
     win() {
       this.finished = true;
-      const used = Object.entries(this.aids).reduce((total, [aid, remaining]) => total + aidLimits[aid] - remaining, 0);
+      // Bought helpers count like the round's own: every helper used costs a star, down to one.
+      const used = Object.entries(this.aids).reduce((total, [aid, remaining]) => total + aidLimits[aid] + (this.bought[aid] || 0) - remaining, 0);
       const stars = Math.max(1, 3 - used);
       if (this.custom) {
         if (stars > this.entry.stars) {
@@ -1939,15 +2264,23 @@
       const back = returnLabel() === 'backToGallery' ? 'returnGallery' : 'returnMap';
       const practice = this.gallery && !this.custom && allStagesReturn();
       const onward = nextAllowed || nextCustom;
+      // Every real win pays the stage reward; practice rounds from the hidden gallery change nothing.
+      const reward = practice ? 0 : stageReward;
+      if (reward) addCoins(reward);
+      // Winning the tenth round of a block without enough stars explains the gate in front of the next one.
+      const gate = this.campaign && !this.gallery ? starGate() : null;
       showDialog('win', '<div class="sheet panel sheet-win">' + confetti + mascot('cheer') + sheetTitle(t('won')) +
         '<p class="sheet-round">' + escapeHTML(this.title) + '</p>' + starRating(stars, 'outcome-stars') +
+        (reward ? '<p class="win-reward"><span class="chip chip-coins">' + art('coin.webp') + '<b dir="ltr">+' + reward + '</b></span><small>' +
+          t('stageReward') + '</small></p>' : '') +
         '<p class="sheet-meta"><span class="chip">' + icon('moves') + t('moves') + ' <b dir="ltr">' + this.moves + '</b></span>' +
         (practice ? '<span class="chip chip-practice">' + icon('sparkle') + t('practiceNote') + '</span>' : '') + '</p>' +
+        (gate?.at === this.index + 1 ? '<p class="sheet-tip gate-tip">' + icon('star') + '<span>' + gateText(gate) + ' <b dir="ltr">' +
+          gate.have + ' / ' + gate.need + '</b></span></p>' : '') +
         '<figure class="win-preview"><a target="_blank" rel="noopener"><img id="win-image" alt="' + t('originalImage') +
         '"></a><figcaption>' + t('originalImage') + '</figcaption></figure><div class="sheet-actions">' +
-        (onward ? pill('next', t('next'), 'play', 'gold', ' data-autofocus') + '<div class="sheet-row">' +
-          pill('replay', t('replay'), 'restart', 'soft') + pill('quit', t(back), returnGlyph(), 'soft') + '</div>' :
-          pill('quit', t(back), returnGlyph(), 'gold', ' data-autofocus') + pill('replay', t('replay'), 'restart', 'soft')) + '</div></div>');
+        act('replay', t('replay'), 'restart') + (onward ? act('next', t('next'), 'next', true, ' data-autofocus') + act('quit', t(back), returnGlyph()) :
+          act('quit', t(back), returnGlyph(), true, ' data-autofocus')) + '</div></div>');
       const preview = document.getElementById('win-image');
       const original = this.custom ? (this.originalURL ??= URL.createObjectURL(this.entry.original)) : 'assets/' + this.level.source + '/' + this.level.code + '.png';
       preview.onerror = () => {
@@ -1977,9 +2310,8 @@
         t(this.strict ? 'strictBlocked' : 'blocked') + '</p><p class="sheet-meta"><span class="chip chip-progress">' + t('progressLabel') +
         ' <b dir="ltr">' + percent + '%</b></span></p>' + (recover ? '<p class="sheet-tip rescue-tip">' + aidArt('slot') + '<span>' +
         t('rescueNote') + '</span></p>' : '') + '<div class="sheet-actions">' +
-        (recover ? pill('recover', t('rescueAction'), 'slot', 'gold', ' data-autofocus') + '<div class="sheet-row">' +
-          pill('retry', t('retry'), 'restart', 'soft') + pill('quit', t(back), returnGlyph(), 'soft') + '</div>' :
-          pill('retry', t('retry'), 'restart', 'gold', ' data-autofocus') + pill('quit', t(back), returnGlyph(), 'soft')) + '</div></div>');
+        (recover ? act('retry', t('retry'), 'restart') + act('recover', t('rescueAction'), 'aid-slot.webp', true, ' data-autofocus') :
+          act('retry', t('retry'), 'restart', true, ' data-autofocus')) + act('quit', t(back), returnGlyph()) + '</div></div>');
       click('retry', () => start(this.index));
       if (recover) click('recover', () => {
         closeDialog();

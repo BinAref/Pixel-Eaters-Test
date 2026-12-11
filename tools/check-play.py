@@ -3,7 +3,10 @@
 Covers helper counts and depletion, boost timing, pause freezing, the 1-4 and P/Escape keys,
 focus return after each dialog, rescue and loss, the one-platform finale, launch geometry after
 rotation and resizing, the map reveal after a win, gallery return position and the logo gate.
+Also covers the coin reward, the simulated store, the helper bag and its offer, the profile name
+and the 25-star gate in front of every tenth round.
 """
+import json
 import os
 import re
 import sys
@@ -39,11 +42,19 @@ def centre(box):
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
-def session(browser, mobile, stars=0, **options):
+def session(browser, mobile, stars=0, seed=None, **options):
     context = browser.new_context(viewport={"width": 390, "height": 844} if mobile else {"width": 1280, "height": 900},
                                   is_mobile=mobile, has_touch=mobile, service_workers="block", **options)
+    seed = dict(seed or {})
     if stars:
-        context.add_init_script(f"localStorage.setItem('pixel-eaters-campaign-stars', JSON.stringify(Array({stars}).fill(3)))")
+        seed["pixel-eaters-campaign-stars"] = json.dumps([3] * stars)
+    if seed:
+        # Seed storage once per tab, so a reload shows what the game itself saved.
+        context.add_init_script("""(seed => {
+          if (sessionStorage.getItem('check-seeded')) return;
+          for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
+          sessionStorage.setItem('check-seeded', '1');
+        })(%s)""" % json.dumps(seed))
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -102,11 +113,25 @@ def helpers_and_pause(browser):
     expect(page.locator("dialog[data-kind=pause]")).to_be_visible()
     click("#resume")
     page.clock.run_for(300)
-    # Shuffle runs out after one use, key 1 launches the first queue, the sixth dock opens once.
+    # Shuffle runs out after one use. With an empty bag and no coins it offers one more, and the round stays frozen.
     click('[data-aid="shuffle"]')
     assert count("shuffle") == "0"
-    expect(page.locator('[data-aid="shuffle"]')).to_have_class(empty)
-    expect(page.locator('[data-aid="shuffle"]')).to_be_disabled()
+    shuffle = page.locator('[data-aid="shuffle"]')
+    expect(shuffle).to_have_class(empty)
+    expect(shuffle.locator(".aid-count.is-buy")).to_have_count(1)
+    expect(shuffle).to_be_enabled()
+    page.clock.run_for(300)
+    click('[data-aid="shuffle"]')
+    expect(page.locator("dialog[data-kind=aid-offer]")).to_be_visible()
+    expect(page.locator("#offer-buy")).to_be_disabled()
+    expect(page.locator("#offer-store")).to_be_focused()
+    left = page.locator("#feed-boost .boost-time").inner_text()
+    page.clock.run_for(4000)
+    expect(page.locator("#feed-boost .boost-time")).to_have_text(left)
+    click("#close-offer")
+    expect(page.locator("dialog[data-kind=aid-offer]")).to_be_hidden()
+    assert count("shuffle") == "0"
+    # Key 1 launches the first queue and the sixth dock opens once.
     moves = int(page.locator("#move-count").inner_text())
     page.keyboard.press("1")
     expect(page.locator("#move-count")).to_have_text(str(moves + 1))
@@ -216,12 +241,9 @@ def finale_geometry_and_gallery(browser):
     expect(page.locator(f'[data-campaign="{stage}"]')).to_be_focused()
     expect(page.locator(f'[data-campaign="{stage}"]')).to_be_in_viewport()
     assert abs(page.evaluate("scrollY") - scroll) < 4
-    # The finale keeps one platform, no helpers and its sudden-death loss.
-    click("#gallery-home")
-    click("#title-play")
-    click("#home-challenges")
-    for _ in range(10):
-        click("#home-logo")
+    # The finale keeps one platform, no helpers and its sudden-death loss. The gallery's challenges tab reaches it.
+    click("#tab-challenges")
+    expect(page.locator("html")).to_have_attribute("data-screen", "levels")
     last = page.evaluate("PIXEL_LEVELS.length")
     page.locator("#level-search").fill(str(last))
     click(".level-card")
@@ -262,7 +284,10 @@ def win_and_reveal(browser, motion):
     expect(page.locator("dialog[data-kind=win]")).to_be_visible()
     expect(page.locator("#win-image")).to_have_attribute("src", re.compile(r"assets/campaign/01-"))
     expect(page.locator("#next")).to_be_focused()
+    expect(page.locator(".win-reward")).to_contain_text("+50")
     click("#quit")
+    expect(page.locator("#map-coins .coins-num")).to_have_text("50")
+    assert page.evaluate("localStorage.getItem('pixel-eaters-coins')") == "50"
     # Back on the map round 7 comes out of the fog, animated only when motion is allowed; the fog itself stays put.
     expect(page.locator('[data-campaign="6"]')).to_be_disabled()
     expect(page.locator('[data-campaign="1"]')).to_be_enabled()
@@ -277,6 +302,93 @@ def win_and_reveal(browser, motion):
     context.close()
 
 
+def economy(browser):
+    context, page, errors = session(browser, True, seed={"pixel-eaters-coins": "1000"})
+    click = lambda selector: page.locator(selector).first.dispatch_event("click")
+    bag = lambda: json.loads(page.evaluate("localStorage.getItem('pixel-eaters-aid-bag')") or "{}")
+    expect(page.locator("#title-coins .coins-num")).to_have_text("1,000")
+    # The profile keeps the player's name.
+    click("#title-profile")
+    expect(page.locator("dialog[data-kind=profile]")).to_be_visible()
+    page.locator("#profile-name").fill("سارة الطويلة")
+    click("#profile-done")
+    expect(page.locator("#title-profile")).to_contain_text("سارة الطويلة")
+    # Coin packs are free in this build; helper packs cost coins and fill the bag.
+    click("#title-coins")
+    expect(page.locator("dialog[data-kind=store]")).to_be_visible()
+    click('[data-buy="aid-pick"]')
+    expect(page.locator("#store-coins .coins-num")).to_have_text("700")
+    click('[data-buy="coins-10k"]')
+    expect(page.locator("#store-coins .coins-num")).to_have_text("10,700")
+    assert bag()["pick"] == 3, bag()
+    click("#close-store")
+    expect(page.locator("#title-coins .coins-num")).to_have_text("10,700")
+    # The round's own picks go first, then the bag. A pick taken from the bag but never launched goes back to it.
+    click("#title-play")
+    click("#play-now")
+    pick = page.locator('[data-aid="pick"]')
+    for left in ("1", "0"):
+        click('[data-aid="pick"]')
+        page.locator(".eater-button:not(.front):enabled").first.dispatch_event("click")
+        expect(pick).to_have_attribute("data-count", left)
+        page.clock.run_for(1500)
+    expect(pick.locator(".aid-count.is-bag")).to_have_text("3")
+    click('[data-aid="pick"]')
+    expect(pick).to_have_attribute("aria-pressed", "true")
+    assert bag()["pick"] == 2, bag()
+    click("#back")
+    expect(page.locator("#map-screen")).to_be_visible()
+    assert bag()["pick"] == 3, bag()
+    # With the bag empty, a spent helper sells one more for 100 coins and is used at once.
+    click("#play-now")
+    click('[data-aid="shuffle"]')
+    page.clock.run_for(300)
+    shuffle = page.locator('[data-aid="shuffle"]')
+    expect(shuffle.locator(".aid-count.is-buy")).to_have_count(1)
+    moves = page.locator("#move-count").inner_text()
+    click('[data-aid="shuffle"]')
+    expect(page.locator("dialog[data-kind=aid-offer]")).to_be_visible()
+    expect(page.locator("#offer-buy")).to_be_focused()
+    click("#offer-buy")
+    expect(page.locator("dialog[data-kind=aid-offer]")).to_be_hidden()
+    expect(page.locator("#hud-coins .coins-num")).to_have_text("10,600")
+    expect(shuffle).to_have_attribute("data-count", "0")
+    expect(page.locator("#move-count")).to_have_text(moves)
+    assert page.evaluate("localStorage.getItem('pixel-eaters-coins')") == "10600"
+    click("#back")
+    page.reload()
+    expect(page.locator("#title-coins .coins-num")).to_have_text("10,600")
+    expect(page.locator("#title-profile")).to_contain_text("سارة الطويلة")
+    assert bag() == {"hint": 0, "pick": 3, "shuffle": 0}, bag()
+    assert not errors, errors
+    context.close()
+
+
+def star_gate(browser):
+    # Round 11 opens only once rounds 1-10 hold 25 of their 30 stars. Until then the play key replays the weakest of them.
+    context, page, errors = session(browser, False, seed={"pixel-eaters-campaign-stars": json.dumps([2] * 10)})
+    click = lambda selector: page.locator(selector).first.dispatch_event("click")
+    click("#title-play")
+    expect(page.locator('[data-campaign="10"]')).to_be_disabled()
+    gate = page.locator(".trail-stop.is-gate")
+    expect(gate).to_have_count(1)
+    expect(gate.locator('[data-campaign="10"]')).to_have_count(1)
+    expect(gate.locator(".stop-gate")).to_contain_text("20 / 25")
+    expect(page.locator('[data-campaign="9"]')).to_be_enabled()
+    click("#play-now")
+    expect(page.locator("#stage-title")).to_contain_text("10")
+    click("#back")
+    page.evaluate("localStorage.setItem('pixel-eaters-campaign-stars', JSON.stringify([3, 3, 3, 3, 3, 2, 2, 2, 2, 2]))")
+    page.reload()
+    click("#title-play")
+    expect(page.locator('[data-campaign="10"]')).to_be_enabled()
+    expect(page.locator(".trail-stop.is-gate")).to_have_count(0)
+    click("#play-now")
+    expect(page.locator("#stage-title")).to_contain_text("11")
+    assert not errors, errors
+    context.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
     helpers_and_pause(browser)
@@ -284,6 +396,9 @@ with sync_playwright() as playwright:
     finale_geometry_and_gallery(browser)
     win_and_reveal(browser, True)
     win_and_reveal(browser, False)
+    economy(browser)
+    star_gate(browser)
     version = browser.version
     browser.close()
-print("Helpers, boost, pause, keys, focus return, rescue, finale, launch geometry, reveal and gallery return passed", version)
+print("Helpers, boost, pause, keys, focus return, rescue, finale, launch geometry, reveal, gallery return, coins, store, bag,"
+      " profile and star gate passed", version)

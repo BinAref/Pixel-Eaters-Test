@@ -1,14 +1,14 @@
 """Walk the five release journeys end to end with real touch, mouse and keyboard input.
 
-1. New player: rounds 1-6 sit below the pixel fog, round 1 is won, round 7 comes out of the fog.
+1. New player: rounds 1-6 sit below the pixel fog, round 1 is won for 50 coins, round 7 comes out of the fog.
 2. Returning player: round 54 resumes, a helper is used, pause freezes play and resume continues it,
    and leaving lands back on round 54.
-3. Gallery: a search, the ten-tap logo gate, a win in a locked round, then the same search again
-   with campaign stars untouched.
+3. Gallery: the ten-tap logo gate (nine taps do nothing), a search, a win in a locked round, then the
+   same search again with campaign stars and coins untouched.
 4. My rounds: a round is created in slot 41, played, renamed with a long press, a second edit is
    cancelled, and the round survives a reload with its name, picture and slot.
 5. Offline: the game loads online, finishes its offline cache, is reopened without a network and
-   still opens the map, the gallery and a round.
+   still opens the map, the hidden gallery, the community map and a round.
 
 Every journey runs on a 390 x 844 touch phone and on a 1280 x 900 desktop driven by mouse and keys.
 Run it from the repository root with the local server up. --previews also saves the screens in previews/.
@@ -30,6 +30,7 @@ parser.add_argument("url", nargs="?", default="http://127.0.0.1:3000/")
 parser.add_argument("--previews", action="store_true", help="save journey screenshots as previews/*.webp")
 args = parser.parse_args()
 STARS = "pixel-eaters-campaign-stars"
+COINS = "localStorage.getItem('pixel-eaters-coins')"
 CENTRE = "([x, y]) => document.elementFromPoint(x, y)?.closest('[data-campaign]')?.dataset.campaign ?? null"
 
 
@@ -158,9 +159,11 @@ def new_player(browser, mobile):
     player.clear_round(0)
     expect(page.locator("#win-image")).to_have_attribute("src", re.compile(r"assets/campaign/01-"))
     expect(page.locator("#next")).to_be_focused()
+    expect(page.locator(".win-reward")).to_contain_text("+50")
     page.wait_for_timeout(900)
     player.snap("win")
     player.press("#quit")
+    expect(page.locator("#map-coins .coins-num")).to_have_text("50")
     revealed = page.locator(".trail-stop.revealed")
     expect(revealed).to_have_count(1)
     expect(revealed.locator('[data-campaign="6"]')).to_be_disabled()
@@ -250,6 +253,8 @@ def gallery_search(browser, mobile):
     expect(card).to_be_focused()
     assert abs(page.evaluate("scrollY") - position) < 4
     assert player.stars() == before
+    # A practice win in the full gallery pays no coins either.
+    assert page.evaluate(COINS) in (None, "0"), page.evaluate(COINS)
     player.press("#gallery-home")
     player.press("#title-play")
     expect(page.locator(".trail-stop.is-here [data-campaign='1']")).to_be_enabled()
@@ -343,11 +348,17 @@ def offline(browser, mobile):
     expect(page.locator("#title-logo img")).to_be_visible()
     player.press("#title-play")
     expect(page.locator('[data-campaign="0"]')).to_be_in_viewport()
-    player.press("#home-gallery")
+    # The stage gallery is hidden behind ten taps on the logo.
+    for _ in range(10):
+        player.press("#home-logo")
+    expect(page.locator("html")).to_have_attribute("data-screen", "campaign-gallery")
     picture = page.locator('.gal-grid [data-campaign="0"] img')
     expect(picture).to_be_visible()
     page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=picture.element_handle())
     player.press("#gallery-home")
+    player.press("#title-community")
+    expect(page.locator("#create-here")).to_be_visible()
+    player.press("#map-title")
     player.press("#title-play")
     player.press("#play-now")
     expect(page.locator(".arena .board canvas")).to_be_visible()

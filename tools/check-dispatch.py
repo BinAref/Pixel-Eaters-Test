@@ -63,9 +63,10 @@ with sync_playwright() as playwright:
     assert page.locator(".platform-space.reserved").count() == 6
     assert page.locator(".eater-button.front:enabled").count() == 0
     click("#back")
-    click("#home-challenges")
+    # The challenges are reached only through the hidden gallery: ten taps on the logo, then its challenges tab.
     for _ in range(10):
         click("#home-logo")
+    click("#tab-challenges")
     last = page.evaluate("PIXEL_LEVELS.length")
     page.locator("#level-search").fill(str(last))
     click(".level-card")
@@ -73,7 +74,7 @@ with sync_playwright() as playwright:
     assert page.locator(".platform-space.reserved").count() == 1
     assert page.locator(".eater-button.front:enabled").count() == 0
     # Saved stars from either published campaign open the next round on the campaign map.
-    for completed, title in [(20, "الحملة"), (50, "الحملة"), (53, "الحملة")]:
+    for completed, title in [(20, "المراحل"), (50, "المراحل"), (53, "المراحل")]:
         page.evaluate("""n => localStorage.setItem(
             'pixel-eaters-campaign-stars', JSON.stringify(Array(n).fill(3)))""", completed)
         page.reload()

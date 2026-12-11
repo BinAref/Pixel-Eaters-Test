@@ -37,16 +37,18 @@
   <div class="scene" aria-hidden="true"><i style="--x:4%;--y:14%;--s:34px;--c:#d7c3f7;--o:.7;--b:0px;--r:-8deg;--d:0s"></i><i style="--x:88%;--y:9%;--s:26px;--c:#f6cdee;--o:.65;--b:0px;--r:10deg;--d:-2s"></i><i style="--x:92%;--y:33%;--s:40px;--c:#c9daf9;--o:.55;--b:1px;--r:-6deg;--d:-4s"></i><i style="--x:-2%;--y:46%;--s:46px;--c:#ecc9f4;--o:.5;--b:2px;--r:12deg;--d:-1s"></i><i style="--x:7%;--y:72%;--s:28px;--c:#cfe0fa;--o:.6;--b:0px;--r:6deg;--d:-3s"></i><i style="--x:86%;--y:62%;--s:30px;--c:#dcc6f8;--o:.6;--b:0px;--r:-12deg;--d:-5s"></i><i style="--x:90%;--y:86%;--s:52px;--c:#f4d2ec;--o:.45;--b:3px;--r:8deg;--d:-2.5s"></i><i style="--x:15%;--y:91%;--s:22px;--c:#ffe0a8;--o:.55;--b:0px;--r:-4deg;--d:-6s"></i><i style="--x:48%;--y:3%;--s:18px;--c:#ffd6f2;--o:.5;--b:0px;--r:14deg;--d:-1.5s"></i><i style="--x:70%;--y:96%;--s:20px;--c:#c8d8fb;--o:.5;--b:1px;--r:0deg;--d:-3.5s"></i></div>
   <template id="title-template">
     <section class="title" aria-labelledby="title-wordmark">
-      <div class="title-top">
+      <div class="top-bar title-top">
+        <button type="button" id="title-profile" class="profile-card"></button>
+        <span class="bar-gap"></span>
+        <span id="title-coins"></span>
         <button type="button" id="title-settings" class="btn btn-m" data-label="settings" data-icon="gear"></button>
       </div>
       <h1 id="title-wordmark" class="title-mark"><button type="button" id="title-logo" class="wordmark"><img src="assets/interface/ui/logo.webp" alt="Pixel Eaters" width="724" height="791" draggable="false"></button></h1>
-      <div class="title-crew" aria-hidden="true"></div>
       <nav class="title-actions">
-        <button type="button" id="title-play" class="pill pill-gold title-play" data-label="startGame" data-icon="play" data-pill></button>
+        <button type="button" id="title-play" class="pill pill-gold play-key title-play" data-label="startGame" data-icon="play"></button>
         <div class="title-tiles">
-          <button type="button" id="title-challenges" class="tile" data-label="challenges" data-art="cup.svg"></button>
           <button type="button" id="title-community" class="tile" data-label="community" data-art="community.webp"></button>
+          <button type="button" id="title-store" class="tile" data-label="store" data-art="store.webp"></button>
         </div>
       </nav>
     </section>

@@ -1,27 +1,28 @@
-/* Round map: glossy stage tiles on a translucent zig-zag road. A fixed band of floating pixels covers the far end;
-   scrolling moves only the road and its stops. */
+/* Stage map: glossy stage tiles on a translucent zig-zag road that fills the screen. A fixed band of floating pixels
+   covers the top of the screen, behind the header and the title plaque, and hides the far end of the road; scrolling
+   moves only the road and its stops. The header and the footer float over the road and let touches through their gaps. */
 [data-screen=home] body { overflow: hidden; }
 .map {
   --road: clamp(26px, 7vw, 36px);
   --puck: clamp(54px, 14.6vw, 66px);
   --road-rim: rgb(255 255 255 / .72); --road-face: rgb(190 140 240 / .72); --road-tile: rgb(140 84 208 / .78);
-  position: relative; width: 100%; max-width: 760px; height: 100dvh; margin: 0 auto;
-  display: grid; grid-template: "head" auto "stage" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 4px;
-  padding: max(10px, var(--safe-t)) max(12px, var(--safe-r)) max(10px, calc(var(--safe-b) + 6px)) max(12px, var(--safe-l));
+  position: relative; width: 100%; height: 100dvh; overflow: hidden;
 }
 :root[data-theme=dark] .map { --road-rim: rgb(200 160 255 / .28); --road-face: rgb(151 91 211 / .62); --road-tile: rgb(108 52 180 / .9); }
 
-/* Header: back · settings, then the title pill with the mascot peeking over its end */
+/* Header: back, coins and settings, then the title plaque with the mascot peeking over its end. */
 .map-head {
-  grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "back . set" "plaque plaque plaque"; align-items: center; row-gap: 10px;
+  position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: grid; justify-items: center; row-gap: 14px;
+  padding: max(10px, var(--safe-t)) max(12px, var(--safe-r)) 0 max(12px, var(--safe-l));
+  pointer-events: none;
 }
-#map-title { grid-area: back; }
-#map-settings { grid-area: set; }
-.map-plaque { grid-area: plaque; justify-self: center; position: relative; min-width: min(100%, 270px); padding-inline: 96px 30px; margin-top: 8px; }
+.map-head .top-bar { max-width: 1100px; }
+.map-head :is(.btn, .coins, .map-logo) { pointer-events: auto; }
+.map-plaque { position: relative; min-width: min(100% - 28px, 290px); max-width: calc(100% - 28px); padding-inline: 100px 34px; }
 .map-plaque h1 { min-width: 0; margin: 0; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-logo {
   position: absolute; inset-inline-start: -14px; bottom: -8px; width: 108px; padding: 0; border: 0; background: none; border-radius: 30px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .map-logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 8px rgb(70 20 140 / .25)); -webkit-user-drag: none; user-select: none;
   animation: peek 3s ease-in-out infinite alternate; }
@@ -30,11 +31,11 @@
 @keyframes peek { to { translate: 0 -4px; rotate: -2deg; } }
 
 /* Stage: the scrolling road under the fixed pixel band. */
-.map-stage { grid-area: stage; position: relative; min-height: 0; }
-.map-view { position: absolute; inset: 0; overflow: hidden; }
+.map-stage { position: absolute; inset: 0; }
+.map-view { position: absolute; inset: 0; max-width: 820px; margin: 0 auto; overflow: hidden; }
 .trail-scroll {
   position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-  scrollbar-width: none; outline: none; touch-action: pan-y; border-radius: 26px;
+  scrollbar-width: none; outline: none; touch-action: pan-y;
 }
 .trail-scroll::-webkit-scrollbar { display: none; }
 .trail-scroll:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
@@ -139,7 +140,7 @@
 .map-fog::before { /* a veil cut from the page background itself, so the road's end vanishes without a seam */
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(168deg, var(--bg-1) 0%, var(--bg-2) 50%, var(--bg-3) 100%) fixed;
-  -webkit-mask-image: linear-gradient(#000 50%, transparent 94%); mask-image: linear-gradient(#000 50%, transparent 94%);
+  -webkit-mask-image: linear-gradient(#000 var(--veil-solid, 50%), transparent 97%); mask-image: linear-gradient(#000 var(--veil-solid, 50%), transparent 97%);
 }
 .map-fog svg { position: absolute; top: 0; left: 50%; translate: -50% 0; display: block; }
 .map-fog rect { stroke: rgb(255 255 255 / .55); stroke-width: .8px; }
@@ -161,36 +162,57 @@
 .map-view.is-short .stop-name { font-size: 11.5px; padding: 2px 8px 3px; }
 .map-view.is-short .trail-stars, .map-view.is-short .stop-here { display: none; }
 
-/* Footer: gallery · challenges · play pill · my rounds */
-.map-foot { grid-area: foot; display: flex; justify-content: center; align-items: center; gap: clamp(8px, 2.6vw, 14px); padding-top: 6px; }
-.map-foot .btn { --size: clamp(42px, 12vw, 52px); }
-#play-now { --h: 58px; flex: 0 1 auto; min-width: 0; padding-inline: 16px; gap: 6px; font-size: clamp(15px, 4.2vw, 20px); white-space: nowrap; }
-#play-now > span { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 380px) {
-  .map-foot { gap: 6px; }
-  #play-now { --h: 52px; padding-inline: 12px; }
+/* Footer: the gold play key, or in the community the gallery and create keys. */
+.map-foot {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center;
+  gap: clamp(14px, 4.4vw, 22px); padding: 10px max(14px, var(--safe-r)) max(14px, calc(var(--safe-b) + 10px)) max(14px, var(--safe-l));
+  pointer-events: none;
 }
-@media (max-width: 359px) { #play-now .icon { display: none; } }
+.map-foot > * { pointer-events: auto; }
+#play-now { width: min(100% - 28px, 340px); }
+.map-foot .btn.btn-l { --size: 62px; border-radius: 20px; }
+.map-foot .btn.btn-xl { --size: 80px; border-radius: 26px; }
+.map-foot .btn.btn-xl .icon .if { stroke-width: 3.6; }
 
-/* Short landscape screens: the actions move into a rail beside the board and the title pill floats over the band. */
+/* A stop behind the star gate shows how many stars its block still needs. */
+.stop-gate {
+  left: 0; top: calc(var(--puck) * .44 + 12px); translate: -50% 0; z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 10px 3px 6px; white-space: nowrap; pointer-events: none; border-radius: 999px;
+  font: 700 13px/1.2 var(--num); color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / .6), 0 0 0 2px var(--ring), 0 3px 6px rgb(70 20 140 / .25);
+}
+.stop-gate .icon { width: 15px; height: 15px; color: var(--ring); --icon-key: #fff; }
+.is-gate .stop-token { outline: 3px dashed rgb(255 176 21 / .9); outline-offset: 4px; }
+
+/* Short landscape screens: the plaque sits in the top bar and the footer becomes a rail at the side. */
 @media (orientation: landscape) and (max-height: 560px) {
-  .map { max-width: 980px; grid-template: "head head" auto "stage foot" minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 14px; }
-  .map-head { grid-template-areas: "back plaque set"; }
-  .map-plaque { margin-top: 0; min-height: 44px; font-size: 19px; }
+  .map-head { row-gap: 0; }
+  .map-head .top-bar > .btn { --size: 44px; }
+  .map-head .coins { height: 44px; font-size: 17px; }
+  .map-head .coin-img { width: 34px; height: 34px; }
+  .map-head .coins-plus { width: 30px; height: 30px; }
+  .map-plaque { position: absolute; top: max(10px, var(--safe-t)); left: 50%; translate: -50% 0; min-width: 210px; min-height: 44px;
+    padding-inline: 82px 24px; font-size: 19px; }
   .map-logo { width: 84px; }
-  .map-head .btn { --size: 42px; }
-  .map-foot { flex-direction: column; justify-content: center; gap: 8px; }
-  .map-foot .btn { --size: 46px; }
-  #play-now { --h: 48px; padding-inline: 14px; font-size: 16px; }
+  .map-foot { top: 0; left: auto; flex-direction: column; justify-content: center; gap: 12px;
+    padding: 64px max(14px, calc(var(--safe-r) + 8px)) max(12px, var(--safe-b)) 10px; }
+  #play-now { --h: 54px; width: auto; padding-inline: 26px; }
+  .map-foot .btn.btn-l { --size: 52px; }
+  .map-foot .btn.btn-xl { --size: 64px; }
 }
 /* Large screens: everything grows a size. */
 @media (min-width: 1000px) and (min-height: 760px) {
-  .map { max-width: 820px; gap: 8px; padding-top: max(18px, var(--safe-t)); }
-  .map-head .btn { --size: 56px; }
-  .map-plaque { min-height: 60px; font-size: 30px; }
+  .map-head { padding-top: max(18px, var(--safe-t)); row-gap: 18px; }
+  .map-head .top-bar > .btn { --size: 58px; border-radius: 18px; }
+  .map-head .coins { height: 58px; font-size: 21px; }
+  .map-head .coin-img { width: 46px; height: 46px; }
+  .map-head .coins-plus { width: 38px; height: 38px; }
+  .map-plaque { min-height: 62px; min-width: 340px; font-size: 30px; padding-inline: 120px 40px; }
   .map-logo { width: 126px; }
-  .map-foot .btn { --size: 62px; }
-  #play-now { --h: 66px; font-size: 22px; padding-inline: 30px; }
+  .map-foot { padding-bottom: max(22px, var(--safe-b)); }
+  #play-now { --h: 80px; width: 380px; }
+  .map-foot .btn.btn-l { --size: 68px; }
+  .map-foot .btn.btn-xl { --size: 86px; }
   .trail-stop { --puck: 68px; }
   .is-here .stop-token { --puck: 78px; }
   .stop-name { font-size: 14px; padding: 4px 14px 5px; }

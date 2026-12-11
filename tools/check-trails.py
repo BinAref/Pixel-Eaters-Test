@@ -39,6 +39,7 @@ def run(browser, mobile):
             from io import BytesIO
             from PIL import Image
             p.evaluate("document.fonts.ready")
+            p.wait_for_timeout(300)
             Image.open(BytesIO(p.screenshot())).save(root / f"previews/{name}-{'mobile' if mobile else 'desktop'}.webp", quality=90)
     press("#title-settings")
     p.locator('[data-setting=language][value=%s]' % ("ar" if mobile else "en")).check()
@@ -74,10 +75,14 @@ def run(browser, mobile):
         p.reload(); press("#title-play")
         target=min(count,99)
         expect(p.locator(f'[data-campaign="{target}"]')).to_be_in_viewport()
-        press("#play-now"); expect(p.locator("#stage-title")).to_contain_text(str(target+1)); press("#back")
+        snap(f"map-{count}")
+        press("#play-now"); expect(p.locator("#stage-title")).to_contain_text(str(target+1))
+        if count==53: snap("round-54")
+        press("#back")
         press(f'[data-campaign="{target-1}"]'); press("#back")
-        press("#home-challenges"); expect(p.locator('[data-level="1"]')).to_be_disabled()
-        press("#home-challenges"); expect(p.locator(f'[data-campaign="{target}"]')).to_be_enabled()
+        expect(p.locator(f'[data-campaign="{target}"]')).to_be_enabled()
+        # Challenges have no entry on the map for now.
+        expect(p.locator("#home-challenges, #home-map-toggle")).to_have_count(0)
     press("#map-title"); press("#title-community")
     # Scroll past cloud banks and create in a previously unreachable chunk.
     p.locator(".trail-scroll").evaluate("e=>e.scrollTop=0")
@@ -141,7 +146,10 @@ def run(browser, mobile):
     press('[data-edit-id="legacy"]');p.locator("[name=stageName]").fill("Legacy II");press("#save-custom")
     press('[data-place-id="legacy"]');p.locator('[name=mapRound]').fill("81");press("dialog [type=submit]")
     press("#gallery-home");press("#title-community");expect(p.locator('[data-slot="80"]')).to_be_in_viewport()
-    press("#map-title");press("#title-play");press("#home-gallery");snap("gallery")
+    press("#map-title")
+    for _ in range(10): press("#title-logo")
+    expect(p.locator("#tab-campaign")).to_have_attribute("aria-pressed","true");snap("gallery")
+    press("#tab-challenges");expect(p.locator("html")).to_have_attribute("data-screen","levels");snap("challenges")
     assert not errors, errors
     ctx.close()
 

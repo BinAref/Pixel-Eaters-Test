@@ -12,30 +12,47 @@
 }
 .arena :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Top bar: back · round pill · sound and pause, then the progress row. */
-.arena-hud {
-  grid-area: hud; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "back title tools" "progress progress progress"; align-items: center; gap: 8px 10px;
-}
-.arena-hud .btn { --size: 44px; }
-#back { grid-area: back; }
-.hud-main { display: contents; }
-.hud-tools { grid-area: tools; display: flex; gap: 6px; }
+/* Top bar, as in the reference: back and pause on the left, the round pill in the middle, coins on the right;
+   then the progress row. */
+.arena-hud { grid-area: hud; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; }
+.hud-bar { gap: 8px; }
+.hud-bar > .btn { --size: 46px; border-radius: 15px; }
+.hud-bar .coins { height: 46px; font-size: 17px; }
+.hud-bar .coin-img { width: 36px; height: 36px; }
+.hud-bar .coins-plus { width: 30px; height: 30px; }
+.hud-bar .coins-plus .icon { width: 18px; height: 18px; }
 .hud-title {
-  grid-area: title; justify-self: center; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
-  min-height: 44px; padding: 4px 18px 4px 6px; border-radius: 999px;
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0;
+  min-height: 46px; padding: 4px 16px 4px 6px; border-radius: 999px; direction: var(--page-dir, rtl);
   background: linear-gradient(180deg, #fdfaff, #f0e5fd); box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 rgb(140 100 210 / .14), 0 0 0 1.5px rgb(255 255 255 / .9), var(--lift);
 }
 :root[data-theme=dark] .hud-title { background: linear-gradient(180deg, #4e3380, #3c2563); box-shadow: inset 0 2px 0 rgb(255 255 255 / .14), 0 0 0 1.5px rgb(190 150 255 / .3), var(--lift); }
-[dir=rtl] .hud-title { padding: 4px 6px 4px 18px; }
+[dir=ltr] .hud-title { --page-dir: ltr; }
+[dir=rtl] .hud-title { padding: 4px 6px 4px 16px; }
 .hud-art { display: none; }
-#stage-title { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: clamp(15px, 4.2vw, 18px); line-height: 1.2; font-weight: 900; color: var(--ink); }
+#stage-title { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: clamp(14px, 4vw, 18px); line-height: 1.2; font-weight: 900; color: var(--ink); }
 .round-chip { flex: none; min-width: 32px; height: 32px; font-size: 15px; }
-.round-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A long name takes a second line inside the pill rather than losing its end. */
+.round-name { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.12; overflow-wrap: anywhere; }
 #stage-grade { flex: none; }
 @media (max-width: 460px) { #stage-grade { display: none; } }
+@media (max-width: 430px) {
+  .hud-bar { gap: 6px; }
+  .hud-bar > .btn { --size: 44px; }
+  .hud-bar .coins { height: 44px; font-size: 16px; gap: 4px; }
+  .hud-bar .coin-img { width: 32px; height: 32px; }
+  .hud-bar .coins-plus { width: 27px; height: 27px; }
+  .hud-title { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .hud-bar { gap: 6px; }
+  .hud-bar > .btn { --size: 42px; }
+  .hud-bar .coins { height: 42px; font-size: 15px; gap: 4px; }
+  .hud-bar .coin-img { width: 30px; height: 30px; }
+  .hud-bar .coins-plus { width: 26px; height: 26px; }
+}
 .progress-box {
-  grid-area: progress; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; padding: 4px 14px;
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; padding: 4px 14px;
   direction: ltr; border-radius: 999px;
   background: linear-gradient(180deg, var(--glass-hi), var(--glass)); box-shadow: inset 0 0 0 1.5px var(--glass-line), 0 6px 14px rgb(96 52 170 / .1);
 }
@@ -268,6 +285,13 @@
 .arena .aid.is-empty .aid-icon { filter: grayscale(1); opacity: .4; }
 .arena .aid.is-empty .aid-count { color: var(--text-soft); background: var(--well); box-shadow: 0 0 0 2px #fff; }
 :root[data-theme=dark] .arena .aid.is-empty .aid-count { box-shadow: 0 0 0 2px #4e3380; }
+/* Past the round's supply: a green count draws on the bag; a green plus offers one more for coins. */
+.arena .aid .aid-count.is-bag { color: #fff; background: linear-gradient(180deg, #93e870, #2fb33a); box-shadow: 0 0 0 2px #fff, 0 2px 4px rgb(20 90 20 / .35); }
+.arena .aid .aid-count.is-buy { width: 26px; min-width: 26px; height: 26px; padding: 0; color: #fff;
+  background: linear-gradient(180deg, #a6f27c, #2fb33a); box-shadow: 0 0 0 2px #fff, 0 2px 4px rgb(20 90 20 / .35); }
+.arena .aid .aid-count.is-buy .icon { width: 16px; height: 16px; }
+.arena .aid .aid-count.is-buy .icon .if { stroke-width: 4; }
+.arena .aid.is-empty:has(.is-buy):not(:disabled) .aid-icon { filter: grayscale(.55); opacity: .7; }
 .arena #guidance { margin: 2px 4px 0; font-size: 12.5px; font-weight: 800; line-height: 1.4; text-align: center; color: var(--text-soft); }
 .arena:not(.strict-mode) .aid-panel:not(:has([aria-pressed=true])) #guidance { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 /* The finale keeps its rule: one dock and no helpers at all, boost included. */
@@ -281,11 +305,13 @@
 @media (min-aspect-ratio: 5/4) {
   .arena { max-width: 1500px; grid-template: "hud field side" minmax(0, 1fr) / minmax(210px, 300px) minmax(0, 1fr) minmax(210px, 300px); column-gap: clamp(12px, 2.2vw, 30px); }
   .arena-hud {
-    align-self: center; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back . tools" "title title title" "progress progress progress";
-    gap: 12px 8px; padding: 14px; border-radius: 30px;
+    align-self: center; gap: 12px; padding: 14px; border-radius: 30px;
     background: linear-gradient(180deg, var(--glass-hi), var(--glass)); box-shadow: inset 0 0 0 1.5px var(--glass-line), var(--lift);
   }
-  .hud-title, [dir=rtl] .hud-title { flex-wrap: wrap; justify-content: center; row-gap: 10px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .hud-bar { flex-wrap: wrap; row-gap: 12px; }
+  .hud-bar .coins { margin-left: auto; }
+  .hud-title, [dir=rtl] .hud-title { order: 5; flex: 1 1 100%; flex-wrap: wrap; justify-content: center; row-gap: 10px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  :root[data-theme=dark] .hud-title { background: none; box-shadow: none; }
   .hud-art {
     display: grid; place-items: center; order: -1; flex: 0 0 100%; aspect-ratio: 1; max-height: 32dvh; border-radius: 22px;
     background: conic-gradient(#ffffff 25%, #f1e9fd 0 50%, #ffffff 0 75%, #f1e9fd 0) 0 0 / 16px 16px; box-shadow: inset 0 0 0 1.5px var(--well-line);
@@ -313,7 +339,12 @@
 @media (min-aspect-ratio: 5/4) and (max-height: 520px) {
   .arena { --gap: 6px; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) minmax(170px, 250px); }
   .arena-hud { padding: 8px; gap: 8px 6px; }
-  .arena-hud .btn { --size: 40px; }
+  .hud-bar { gap: 6px; }
+  .hud-bar > .btn { --size: 40px; }
+  .hud-bar .coins { height: 40px; gap: 3px; font-size: 15px; }
+  .hud-bar .coin-img { width: 28px; height: 28px; }
+  .hud-bar .coins-plus { width: 24px; height: 24px; }
+  .hud-bar .coins-plus .icon { width: 15px; height: 15px; }
   .hud-art, .stat-label, .stat-docks, .arena .aid-panel h2, .arena #guidance { display: none; }
   .arena-stats { display: flex; justify-content: center; gap: 12px; }
   .progress-box { padding: 6px 10px; }
@@ -323,5 +354,4 @@
 }
 @media (max-width: 360px) {
   .round-chip { font-size: 13px; min-width: 28px; height: 28px; }
-  .arena-hud .btn { --size: 40px; }
 }
