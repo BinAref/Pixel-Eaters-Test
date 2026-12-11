@@ -1,6 +1,6 @@
 # Pixel Eaters
 
-**للمطوّر الذي يتسلّم المشروع:** ابدأ بقسم [حالة إعادة التصميم](#redesign-status)، ثم انتقل إلى [دليل التسليم](#developer-handoff). آخر جولة منشورة في الحملة هي 100 «تاج المجرّة».
+**للمطوّر الذي يتسلّم المشروع:** ابدأ بقسم [حالة إعادة التصميم](#redesign-status)، ثم [دليل التسليم](#developer-handoff). لإصلاح مشكلة اقرأ [دليل الصيانة](#maintenance) و[المشاكل المعروفة](#known-issues). برومت تحويل اللعبة إلى Flutter في [docs/flutter-port.md](docs/flutter-port.md). آخر جولة منشورة في الحملة هي 100 «تاج المجرّة».
 
 <a id="redesign-status"></a>
 
@@ -162,6 +162,7 @@ python tools/check-update.py https://binaref.github.io/Pixel-Eaters-Test/ /tmp/e
 - خريطة التحديات ومدخلها مخفيان مؤقتًا، ومعرض التحديات متاح من المعرض المخفي فقط.
 - اختيار اللغة لا يُحفظ بعد إعادة التحميل، كما كان في الإصدارات السابقة.
 - العملات والحقيبة والملف الشخصي محفوظة على الجهاز فقط، ولا مزامنة بين الأجهزة.
+- تفاصيل هذه القيود وغيرها، مع الحلول المقترحة، في [المشاكل المعروفة](#known-issues).
 
 ## Play in English
 
@@ -238,3 +239,260 @@ node tools/check-feeding.js
 مع أي تغيير في الواجهة أو المحتوى، حدّث `cacheName` في `sw.js` وقائمة ملفاته. يحصل اللاعب الحالي على الإصدار الجديد، وتعمل الأصول دون اتصال. يقرأ عامل الخدمة أسماء صور الحملة تلقائيًا من `catalog.json`. احفظ التغيير في Git وارفعه إلى فرع العمل. بعد دمجه في `main` تابع **pages build and deployment** في [سجل النشر](https://github.com/BinAref/Pixel-Eaters-Test/actions) حتى ينجح. افتح بعد ذلك [اللعبة المنشورة](https://binaref.github.io/Pixel-Eaters-Test/)، وجرّب `python tools/check-release.py https://binaref.github.io/Pixel-Eaters-Test/`.
 
 تعرض معاينات الحملة اسم كل جولة ودرجة صعوبتها: [الجولات 1–10](previews/first-ten.png) · [11–20](previews/stages-11-20.png) · [21–30](previews/stages-21-30.png) · [31–40](previews/stages-31-40.png) · [41–50](previews/stages-41-50.png) · [51–60](previews/stages-51-60.png) · [61–70](previews/stages-61-70.png) · [71–80](previews/stages-71-80.png) · [81–90](previews/stages-81-90.png) · [91–100](previews/stages-91-100.png)
+
+<a id="maintenance"></a>
+
+## دليل الصيانة وإصلاح المشاكل
+
+هذا القسم لمن يصلح خللًا أو يضيف ميزة. يبيّن أين يقع كل سلوك في الكود، وكيف تعيد إنتاج المشكلة، وأي فحص يثبت الإصلاح. أرقام الأسطر من الإصدار الحالي وتتغيّر مع التعديل، فابحث باسم الدالة.
+
+### البنية
+
+اللعبة صفحة واحدة بلا خطوة بناء ولا مكتبات. كل ملف في `js/` دالة تُنفَّذ فورًا وتضع واجهتها على `window`. يحمّل `index.html` الملفات بـ`defer` بالترتيب التالي، وكل ملف يعتمد على ما قبله. قبلها يضبط سكربت صغير في `<head>` الوضع الليلي من `pixel-eaters-theme` حتى لا تومض الصفحة.
+
+| الملف | ما يضعه على `window` |
+| --- | --- |
+| `js/engine.js` | `PixelEngine`: `Board` و`connectArtwork` و`decode` و`boardFor` و`settle` و`solve` و`campaignDifficulty` و`laneCount` (4). يعمل أيضًا في Node، وتستخدمه الفحوص وأدوات البناء. |
+| `js/custom-level.js` | `PixelCustomLevel`: `create` و`playable` |
+| `js/custom-store.js` | `PixelCustomStore`: `all` و`add` و`place` و`edit` و`replacePuzzle` و`rate` |
+| `js/audio.js` | الصنف `PixelAudio` |
+| `js/artwork.js` | `PixelArtwork`: `panel` و`vividColor` و`colorFilterId` و`colorFilters` و`character` |
+| `js/levels.js` و`js/challenge-names.js` | `PIXEL_LEVELS` (938 تحديًا) و`PIXEL_CHALLENGE_NAMES` (أسماؤها بالعربية) |
+| `js/campaign.js` | `PIXEL_CAMPAIGN` (100 جولة) |
+| `js/renderer.js` | الصنف `PixelRenderer` |
+| `js/main.js` | لا يضع شيئًا، ويبني الواجهة كلها |
+| `js/pwa.js` | لا يضع شيئًا. يدير زر التثبيت ويسجّل `sw.js` |
+
+**الشاشات.** يحفظ المتغير `screen` في `main.js` الشاشة الحالية، ويُنسخ إلى `data-screen` على عنصر `<html>` حتى تعمل أنماط كل شاشة:
+
+| `screen` | الشاشة | تبنيها |
+| --- | --- | --- |
+| `title` | الرئيسية | `titleScreen()` من القالب `#title-template` |
+| `home` | خريطة المراحل أو خريطة المجتمع | `home()` |
+| `campaign-gallery` | معرض المراحل المئة | `library()` |
+| `levels` | معرض التحديات | `library()` |
+| `my-levels` | معرض المجتمع | `library()` |
+| `play` | اللعب | `Game.mount()` |
+
+- `navigate(target, unlocked)` ينتقل بين الشاشات. القيمة `unlocked = true` تفتح المعرض المخفي، وكل الجولات فيه للتجربة.
+- `start(index, gallery, customId, campaign)` يبدأ جولة. `index` يبدأ من الصفر، والقيمة `-1` لمرحلة مجتمع يحددها `customId`. القيمة `gallery = true` تعني تجربة لا تغيّر النجوم ولا التقدّم.
+- يحفظ `start` الشاشة التي بدأ منها اللاعب في `returnRoute`، ويعيده `navigate('home')` من اللعب إليها.
+- تختار `showCustomMap(enabled)` بين خريطة المراحل وخريطة المجتمع. كود خريطة التحديات باقٍ في `home()`، لكن لا شيء يفتحه الآن.
+
+### خريطة `js/main.js`
+
+| المجال | الدوال والأسطر |
+| --- | --- |
+| الإعدادات وقراءة التقدّم | `settings` و`saveLocal` (1–70) |
+| شرط النجوم | `campaignFrontier` (74) و`starGate` (82) و`nextCampaign` (89) و`weakestRound` |
+| العملات والحقيبة والملف الشخصي | المفاتيح وقراءتها (99–118)، و`refreshCoins` و`addCoins` (321–332) |
+| النصوص | `words` (120). لكل مفتاح `[عربي, إنجليزي]`، ويقرؤه `t(key)` (242) |
+| الأيقونات والأزرار | `icons` (247)، و`icon()` و`btn()` و`art()` و`act()` و`playKey` و`coinPill` (297–320) |
+| ثوابت المساعدات | `aidLimits` و`aidPrice` و`stageReward` و`bagAids` و`boostDuration` (333–343) |
+| الرسالة القصيرة | `announce(key)` (398) |
+| الشريط العلوي والبطاقات | `header` (421) و`cardState` و`cards` (445–479) و`profileCard` (480) |
+| الرئيسية والمعرض المخفي | `titleScreen` (488) و`tapHomeLogo` (1602) |
+| الخريطة والسحابة | `pixelFog` (547)، و`home()` (575) وداخلها `geometry()` و`draw()` |
+| إيماءات خريطة المجتمع | `swallowLift` (777) و`bindTrailGestures` (795) |
+| المجتمع والمحرّر | `customCards` و`showCustomMap` و`openRoundPlacement` (819–895)، و`openCustomLevel` (1096) |
+| المعارض | `library()` (896): البحث والتصفية والترتيب وحفظ الموضع |
+| التنقّل | `renderScreen` (1175) و`navigate` (1182) و`start` (1197) |
+| النوافذ | `showDialog` (1274) و`closeDialog` (1300) و`openPause` (1331) و`openAidOffer` (1346) و`buyItem` (1391) و`openStore` (1416) و`openProfile` (1454) و`openArtworkSettings` (1508) و`updateSetting` (1581) |
+| الإدخال العام | النقر على العملات، والمفاتيح 1–4 وP وEscape (1615–1631) |
+| اللعب | `class Game` (1633) |
+
+**دورة حياة `Game`:**
+
+1. `constructor` يبني اللوحة والطوابير، ويحوّل `level.solution` إلى `witness`، وهو ترتيب إطلاق معروف أنه ينجح.
+2. `mount()` يبني شاشة اللعب ويبدأ حلقة `frame()`.
+3. `launch(lane, id)` يرسل مقدمة الطابور، أو أي مفترس في وضع الاختيار الحر، إلى أول منصة فارغة. تُحجز المنصة لحظة الضغط، ويطير المفترس إليها في 720 ملّي ثانية.
+4. تستدعي `frame()` الدالة `advance()`، وهي تستدعي `feed()` ثم `consume()`. يأكل كل مفترس على منصته أقرب بكسل من لونه يصل إليه طريق مفتوح من أسفل اللوحة. يأكل بكسلًا كل 82 ملّي ثانية حتى تنفد سعته `n`، ثم يخرج. السرعة «سريع» تضرب الأزمنة في 0.42.
+5. `use(key)` يشغّل المساعدات `slot` و`shuffle` و`pick` و`hint`. ترفع `extendBoost()` سرعة الأكل درجة مع كل ضغطة (2× ثم 3×) لمدة 20 ثانية.
+6. تُستدعى `win()` حين تفرغ اللوحة. تحسب النجوم بالصيغة `max(1, 3 − المساعدات المستخدمة)` وتحفظها، وتضيف 50 عملة إلا في المعرض المخفي.
+7. تُستدعى `loss()` حين تمتلئ المنصات ويتوقف كل مفترس عليها أكثر من 700 ملّي ثانية. تعرض الإنقاذ بالمنصة السادسة إن لم تُستخدم.
+8. `pause()` و`resume()` يجمّدان ساعة الأكل والمؤقتات. `destroy()` يعيد إلى الحقيبة ما سُحب منها أو اشتُري ولم يُستخدم.
+
+**إضافة زر أو نافذة:**
+
+- أنشئ الزر بـ`btn()` أو `act()` ليحمل `aria-label` و`title`. لا تضع نصًا ظاهرًا في الأزرار.
+- أضف الأيقونة الجديدة إلى `icons` على شبكة 24 وحدة. المسار العادي خط، والفئة `s` لجزء مصمت.
+- افتح النافذة بـ`showDialog(kind, html)` وأغلقها بـ`closeDialog()`. يجب أن يحتوي المحتوى على عنوان `h2`.
+- إذا ظهرت النافذة أثناء اللعب، أضف `kind` إلى `gameDialogs` حتى يتوقف اللعب خلفها.
+- أضف كل نص جديد إلى `words` باللغتين.
+
+### الوحدات الأخرى
+
+- **`engine.js`:**
+  - `Board` يحفظ الخلايا والحواجز و`frontier`. `frontier` هو البكسلات التي يصل إليها طريق مفتوح من الصف السفلي، مجمّعة حسب اللون.
+  - `accessible(color)` يخبر هل للون بكسل مكشوف.
+  - `biteWithPath(color, origin)` يبحث بأقصر طريق من موضع المنصة `origin = { x, gap }` عن أقرب بكسل من اللون، ثم يزيله ويعيد المسار.
+  - `settle()` يكرر الأكل حتى يتوقف.
+  - `solve()` يبحث عن ترتيب إطلاق ناجح بميزانية محدودة، ويستخدمه التلميح والخلط.
+- **`renderer.js`:**
+  - `board()` يرسم اللوحة على `canvas` بشكل البكسل المختار.
+  - `bite()` يرسم حركة الأكل على المسار.
+  - `launch()` يرسم طيران المفترس من الطابور إلى مركز منصته.
+  - `origin()` يحسب موضع كل منصة بالنسبة إلى اللوحة. يُعاد الحساب عند تغيّر الحجم أو التدوير.
+- **`artwork.js`:**
+  - يرسم المفترسين من `assets/interface/character-frames.png`، ويلوّنهم بمرشحات SVG.
+  - تسلسلات إطاراتهم `idle` و`back` و`walk` و`jump` و`bite` و`sleep` و`exit`، وتختار `character()` الإطار بحسب نسبة التقدّم.
+  - **لا تغيّر رسومهم ولا ألوانهم ولا حركتهم.**
+- **`audio.js`:**
+  - الأصوات والموسيقى مولّدة بـWeb Audio، ولا توجد ملفات صوتية.
+  - الأصوات: `tap` و`navigate` و`open` و`close` و`launch` و`land` و`bite` و`clear` و`help` و`hint` و`slot` و`shuffle` و`blocked` و`win` و`lose`.
+  - المتصفح لا يشغّل الصوت قبل أول لمسة، ولذلك يبدأ مع أول تفاعل.
+- **`custom-level.js`:**
+  - `create(file, difficulty, detail)` يحوّل صورة اللاعب إلى لغز. يصغّرها، ويختار حتى 24 لونًا بمسافة OKLab، ويصل الأجزاء المنفصلة، ثم يبني الطوابير والحل.
+  - `playable()` يرقّي المراحل المحفوظة بإصدارات قديمة.
+- **`custom-store.js`:**
+  - قاعدة `pixel-eaters-custom` بالإصدار 1. فيها المخزن `levels` بالمفتاح `id` وفهرس فريد على `slot`.
+  - السجل `{ id, createdAt, name, original, level, stars, slot }`. `original` ملف الصورة الأصلية، و`slot` اختياري.
+  - الخطأ `ConstraintError` يعني أن الخانة مشغولة.
+
+### الأنماط
+
+- يحدد `css/base.css` المتغيرات للوضعين في `:root` و`:root[data-theme=dark]`:
+  - الخلفية: `--bg-1` إلى `--bg-3`.
+  - النص: `--text` و`--text-soft` و`--ink`.
+  - الزجاج: `--glass` و`--glass-hi` و`--glass-line`.
+  - الأزرار الفاتحة: `--soft-1` و`--soft-2`.
+  - الذهبي: `--gold-1` إلى `--gold-4`.
+  - النجوم والتركيز: `--star` و`--focus`.
+- في `base.css` أيضًا العناصر المشتركة:
+  - الأزرار `.btn` بألوانها `b-gold` و`b-green` و`b-red`، واللون الكريمي هو الافتراضي.
+  - النوافذ `.pe-dialog` و`.sheet`.
+  - العملات، والمتجر، والملف الشخصي، والرسالة `#toast`.
+- لكل شاشة ملفها: `title.css` و`map.css` و`gallery.css` و`play.css`. قواعد كل ملف محصورة في `[data-screen=...]`، وفي آخره قواعد الهاتف الضيق والوضع الأفقي والكمبيوتر.
+- لا تكتب لونًا ثابتًا داخل شاشة. استخدم المتغيرات حتى يعمل الوضع الليلي.
+- يكتب `home()` ارتفاع رأس الخريطة في المتغير `--map-head`، لتظهر الرسالة القصيرة تحته.
+
+### البيانات
+
+**الحملة** في `js/campaign.js`. السجل `PIXEL_CAMPAIGN[i]` للجولة `i + 1`، وحقوله:
+
+| الحقل | المعنى |
+| --- | --- |
+| `code` | مثل `01-ice-chick`، ويطابق اسم الصورة في `assets/campaign/` |
+| `name` | `[عربي, إنجليزي]` |
+| `category` | الفئة |
+| `w` و`h` | 36 × 36 |
+| `colors` | ألوان hex. الخلية `c` لونها `colors[c − 1]`، والصفر خلية فارغة |
+| `pixels` | base64 لأزواج بايتات: اللون ثم عدد تكراره |
+| `thumb` | صورة PNG مصغّرة بـbase64 |
+| `queues` | أربعة طوابير، وكل مفترس `[اللون, السعة]` |
+| `solution` | أرقام الطوابير بترتيب إطلاق ناجح |
+| `source` و`fullArtwork` | `'campaign'` و`true` |
+
+تُحسب الصعوبة عند التحميل من `campaignDifficulty`.
+
+**التحديات** في `js/levels.js`، بالحقول نفسها تقريبًا، مع هذه الفروق:
+
+- `code` رمز Unicode، مثل `1F388`.
+- `name` بالإنجليزية، والاسم العربي في `challenge-names.js`.
+- `source` هو `twemoji` أو `openmoji`.
+- `wall` قناع الحواجز بـbase64، بت لكل خلية.
+- `difficulty` محفوظة في السجل.
+- التحدي الأخير، وفهرسه 937، فيه `strict: true`.
+
+**التخزين على الجهاز:**
+
+| المكان | المفتاح | القيمة |
+| --- | --- | --- |
+| `localStorage` | `pixel-eaters-campaign-stars` | مصفوفة نجوم الحملة (1–3)، والخانة 0 للجولة 1 |
+| | `pixel-eaters-progress` | فهارس التحديات المحلولة |
+| | `pixel-eaters-ratings` | `{ فهرس التحدي: النجوم }` |
+| | `pixel-eaters-theme` | `light` أو `dark` |
+| | `pixel-eaters-shape` | `round` أو `square` أو `circle` أو `star` أو `jewel` أو `hex` |
+| | `pixel-eaters-coins` | عدد صحيح |
+| | `pixel-eaters-aid-bag` | `{ hint, pick, shuffle }` |
+| | `pixel-eaters-purchases` | `{ معرّف الحزمة: مرات الشراء }` |
+| | `pixel-eaters-profile` | `{ name }` |
+| | `pixel-eaters-brightness` | مفتاح قديم يُقرأ فقط لاختيار الوضع الليلي |
+| `sessionStorage` | `pixel-eaters-trail-position` | موضع تمرير الخريطة |
+| IndexedDB | `pixel-eaters-custom` ← `levels` | مراحل المجتمع |
+
+لا تغيّر معنى مفتاح موجود ولا ترتيب الجولات. إذا احتجت حالة جديدة، أضف مفتاحًا جديدًا.
+
+### عامل الخدمة والتحديثات
+
+- يخزّن `sw.js` عند التثبيت ملفات القائمة `shell` وصور الحملة كلها، تحت الاسم `pixel-eaters-shell-v33`.
+- يجرّب كل طلب الشبكة أولًا، ثم الذاكرة المخزّنة إذا انقطع الاتصال. لذلك يحصل اللاعب المتصل على الملفات الجديدة عند إعادة الفتح.
+- لا يستخدم `skipWaiting`. يتولّى الإصدار الجديد العمل في الفتح التالي، ثم يحذف الذاكرة القديمة.
+- **عند إضافة ملف أو تغيير الواجهة:** أضف الملف إلى `shell` وارفع رقم `cacheName`. الملف الغائب عن `shell` لا يعمل دون اتصال.
+- يرسل GitHub Pages الترويسة `Cache-Control: max-age=600`. لذلك قد يحصل من فتح اللعبة في الدقائق العشر قبل النشر على خليط من ملفات الإصدارين، حتى إعادة تحميل لاحقة.
+
+### وصفات التشخيص
+
+نفّذ هذه الأوامر في Console أدوات المطوّر، ثم أعد تحميل الصفحة، لأن `main.js` يقرأ التخزين عند البدء فقط:
+
+```js
+// إيقاف عامل الخدمة ومسح ذاكرته
+navigator.serviceWorker.getRegistrations().then(list => list.forEach(r => r.unregister()));
+caches.keys().then(keys => keys.forEach(key => caches.delete(key)));
+
+// لاعب أنهى 53 جولة بثلاث نجوم، فيبدأ من 54
+localStorage.setItem('pixel-eaters-campaign-stars', JSON.stringify(Array(53).fill(3)));
+
+// لاعب يقف عند شرط النجوم قبل الجولة 11 (20 من 25)
+localStorage.setItem('pixel-eaters-campaign-stars', JSON.stringify(Array(10).fill(2)));
+
+// عملات وحقيبة مساعدات
+localStorage.setItem('pixel-eaters-coins', '10000');
+localStorage.setItem('pixel-eaters-aid-bag', JSON.stringify({ hint: 5, pick: 3, shuffle: 3 }));
+
+// البدء من الصفر على هذا المتصفح
+Object.keys(localStorage).filter(key => key.startsWith('pixel-eaters-')).forEach(key => localStorage.removeItem(key));
+indexedDB.deleteDatabase('pixel-eaters-custom');
+```
+
+- **أثناء التطوير:** فعّل Network ← Disable cache، وApplication ← Service workers ← Update on reload، لأن خادم Python لا يمنع التخزين المؤقت.
+- **التحدي الحاسم:** افتح المعرض المخفي، ثم تبويب الكأس، ثم آخر بطاقة.
+- **الحركة المخفّضة:** اختر في Rendering القيمة `prefers-reduced-motion: reduce`، أو أوقف «المؤثرات» في الإعدادات.
+- **اللمس:** استخدم وضع الأجهزة في أدوات المطوّر، أو فحوص `tools/check-*.py` التي ترسل لمسًا حقيقيًا.
+
+### أين تبدأ مع كل مشكلة
+
+| العَرَض | ابدأ من |
+| --- | --- |
+| المفترس يأكل بكسلًا غير متوقع، أو يتوقف وأمامه طريق | `Board.biteWithPath` في `engine.js`، و`Game.consume` و`Game.feed`، ثم `node tools/check-feeding.js` |
+| التلميح أو الخلط يقول لا يوجد حل | `solve` و`settle`، و`Game.verifiedWitness` و`Game.use`، وحقل `solution` في البيانات |
+| المفترس يطير إلى مكان خطأ بعد التدوير أو تغيير الحجم | `renderer.origin()` و`renderer.launch()`، و`geometryDirty` في `Game`، ثم `check-play.py` |
+| جولة مقفلة أو مفتوحة على غير المتوقع | `campaignFrontier` و`starGate` و`nextCampaign` و`cardState`، ثم `star_gate()` في `check-play.py` |
+| السحابة أو المسافة بين الجولات أو موضع التمرير | `geometry()` و`draw()` داخل `home()`، و`pixelFog`، و`css/map.css`، ثم `check-trails.py` |
+| الضغط المطوّل أو النقر في خريطة المجتمع | `bindTrailGestures` و`swallowLift` |
+| البحث أو التصفية أو العودة إلى الموضع في المعرض | `library()` و`css/gallery.css` |
+| نافذة لا تُغلق، أو التركيز يضيع | `showDialog` و`closeDialog` و`restoreFocus`، ومستمع `cancel` على `#dialog` |
+| العملات أو الحقيبة أو المتجر | `addCoins` و`buyItem` و`openStore` و`openAidOffer`، و`Game.use` و`Game.destroy` |
+| الخطأ `Cannot read properties of undefined` داخل `t()` | مفتاح ناقص في `words` |
+| شكل خطأ في الوضع الليلي | المتغيرات في `:root[data-theme=dark]` |
+| اللاعب لا يرى التحديث | `cacheName` و`shell` في `sw.js`، ثم `check-update.py` |
+| مرحلة مجتمع لا تُحفظ | `openCustomLevel` و`custom-store.js` |
+
+### قراءة نتائج الفحوص
+
+- تفتح فحوص Python متصفح Chromium عبر Playwright، وتطبع سطر نجاح في النهاية.
+- عند الفشل يظهر `AssertionError`، أو خطأ مهلة من Playwright، مع رقم السطر في ملف الفحص. افتح الملف عند ذلك السطر لتعرف الخطوة التي فشلت.
+- تعتمد الفحوص على معرّفات العناصر، مثل `#title-play` و`#play-pause` و`.level-card`. إذا غيّرت معرّفًا أو بنية، حدّث الفحص في التغيير نفسه.
+- تفترض الفحوص أن الخادم المحلي يعمل على `http://127.0.0.1:3000/` ويقدّم أحدث الملفات.
+- `check-journeys.py` أبطؤها، ويستغرق نحو دقيقة. شغّل أولًا الفحص الأقرب إلى ما غيّرته، ثم الفحوص كلها قبل الدمج.
+
+<a id="known-issues"></a>
+
+### مشاكل معروفة وعمل مقترح
+
+| المشكلة | التفاصيل | الحل المقترح |
+| --- | --- | --- |
+| اللغة لا تُحفظ | تعود اللعبة إلى العربية بعد إعادة التحميل. | مفتاح جديد مثل `pixel-eaters-language`، يُحفظ في `updateSetting` ويُقرأ في أول `main.js`. |
+| إعدادات أخرى لا تُحفظ | تعود الأصوات والموسيقى ومستوى الصوت والسرعة والاهتزاز والمؤثرات إلى قيمها الافتراضية. يُحفظ الوضع الليلي وشكل البكسل فقط. | مفتاح جديد واحد للإعدادات. |
+| لون شاشة البدء في التطبيق المثبّت قديم | ما زال `manifest.webmanifest` يستخدم الأزرق `#1f9dff`. | استخدم `#e3d6fa` كما في `index.html`، ثم ارفع `cacheName`. |
+| يمكن تكرار كسب العملات | كل فوز حقيقي يعطي 50 عملة، حتى عند إعادة جولة مكتملة أو لعب مرحلة مجتمع. | يقرّر صاحب المشروع: مكافأة أول فوز فقط، أو مكافأة أقل عند الإعادة. |
+| المتجر تجريبي | لا دفع حقيقي. | بعد قرار صاحب المشروع: Google Play Billing وApp Store في نسخة التطبيق، أو خدمة دفع للويب. |
+| خريطة التحديات مخفية | كودها باقٍ في `home()`، ولا شيء يفتحه. | أعد مدخلها أو احذف كودها بعد قرار صاحب المشروع. |
+| لا مزامنة بين الأجهزة | التقدّم والعملات على الجهاز فقط. | حساب لاعب وخادم، أو تصدير واستيراد. |
+| ملفات قديمة غير مستخدمة | في `assets/interface/` نحو 29 صورة لا يشير إليها الكود، حجمها قرابة 25 ميغابايت. منها صور مرجعية أرسلها صاحب المشروع. | احذفها بعد موافقته، واحذف معها فقرتي `key-art.webp` و`title-logo.webp` من `LICENSES.txt`. |
+| لم يُختبر على هاتف حقيقي | فُحص هذا الإصدار بمحاكاة الهاتف واللمس في Chromium. | جرّبه على أجهزة Android وiPhone حقيقية. |
+| قد يحصل لاعب على خليط من الإصدارين | انظر «عامل الخدمة والتحديثات». | اطلب ملفات `shell` داخل `sw.js` بالخيار `cache: 'no-cache'`. |
+
+### التحويل إلى Flutter
+
+البرومت الجاهز للمطوّر في [docs/flutter-port.md](docs/flutter-port.md). يبقى إصدار الويب على `main` وGitHub Pages كما هو، حتى تكتمل النسخة الجديدة ويوافق عليها صاحب المشروع.
