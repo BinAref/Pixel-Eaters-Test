@@ -673,7 +673,14 @@ class _PlayState extends State<Play>
           ),
         ),
         const SizedBox(width: 8),
-        Text('${game.board.left} ▦  ·  ${game.moves}'),
+        Icon(
+          Icons.grid_view_rounded,
+          size: 16,
+          semanticLabel: c.tr(Msg.remaining),
+        ),
+        Text(' ${game.board.left}  '),
+        Icon(Icons.touch_app_rounded, size: 16, semanticLabel: c.tr(Msg.moves)),
+        Text(' ${game.moves}'),
       ],
     );
     return PopScope(

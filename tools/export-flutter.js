@@ -55,6 +55,12 @@ for (const dir of ['campaign','openmoji','twemoji','fonts']) {
   fs.cpSync(path.join(root,'assets',dir),path.join(assets,dir),{recursive:true});
 }
 fs.cpSync(path.join(root,'assets/interface/ui'),path.join(assets,'ui'),{recursive:true});
+// flutter_svg supports the gradients and paths, but not SVG drop-shadow filters.
+for (const icon of ['aid-boost.svg','aid-shuffle.svg']) {
+  const file = path.join(assets,'ui',icon);
+  const svg = fs.readFileSync(file,'utf8').replace(/\s*<filter\b.*?<\/filter>/gs,'').replaceAll(' filter="url(#s)"','');
+  fs.writeFileSync(file,svg);
+}
 fs.copyFileSync(path.join(root,'assets/interface/character-frames.png'),path.join(assets,'ui','character-frames.png'));
 fs.copyFileSync(path.join(root,'LICENSES.txt'),path.join(assets,'LICENSES.txt'));
 console.log(campaign.length+' campaign stages and '+challenges.length+' challenges exported with exact bite traces.');
