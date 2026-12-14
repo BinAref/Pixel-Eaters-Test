@@ -89,25 +89,6 @@ class BoardView extends CustomPainter {
         );
       }
     }
-    for (final t in game.trails) {
-      final a = ((game.feedTime - t.time) / (260 * game.speed)).clamp(0.0, 1.0);
-      final pos = a * t.path.length,
-          j = pos.floor().clamp(0, t.path.length - 1),
-          cell = t.path[j],
-          k = t.path[math.min(j + 1, t.path.length - 1)];
-      final p =
-          Offset.lerp(
-            Offset((cell % b.width + .5) * u, (cell ~/ b.width + .5) * u),
-            Offset((k % b.width + .5) * u, (k ~/ b.width + .5) * u),
-            pos - j,
-          )! +
-          r.topLeft;
-      canvas.drawCircle(
-        p,
-        u * .35,
-        paint..color = Color(game.level.colors[t.color - 1]),
-      );
-    }
   }
 
   @override
@@ -116,6 +97,63 @@ class BoardView extends CustomPainter {
       old.shape != shape ||
       old.dark != dark ||
       old.game != game;
+}
+
+// Paint in field coordinates so bites can cross the board's clipping edge.
+class BiteOverlay extends CustomPainter {
+  BiteOverlay(this.game, this.fieldBounds, this.boardBounds, this.dockBounds);
+  final GameController game;
+  final Rect? Function() fieldBounds, boardBounds;
+  final Rect? Function(int) dockBounds;
+
+  static Offset position(
+    Rect board,
+    int columns,
+    int cell,
+    Rect dock,
+    double t,
+  ) {
+    final unit = board.width / columns;
+    final start =
+        board.topLeft +
+        Offset((cell % columns + .5) * unit, (cell ~/ columns + .5) * unit);
+    // The open mouth is centered 65% down the second bite sprite.
+    final mouth = dock.center + Offset(0, Sprite.dockSize * .15);
+    return Offset.lerp(start, mouth, t)!;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final field = fieldBounds(), box = boardBounds(), board = game.board;
+    if (field == null || box == null) return;
+    final rect = BoardView.bounds(
+      box.size,
+      board.width,
+      board.height,
+    ).shift(box.topLeft);
+    final paint = Paint();
+    for (final bite in game.trails) {
+      final dock = dockBounds(bite.dock);
+      if (dock == null) continue;
+      final t = bite.progress(game.feedTime);
+      final point =
+          position(rect, board.width, bite.cell, dock, t) - field.topLeft;
+      final side =
+          (rect.width / board.width).clamp(6.0, 16.0) * (1 - .65 * t * t * t);
+      final pixel = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: point, width: side, height: side),
+        Radius.circular(side * .2),
+      );
+      canvas.drawRRect(pixel.inflate(.9), paint..color = Colors.white70);
+      canvas.drawRRect(
+        pixel,
+        paint..color = Color(game.level.colors[bite.color - 1]),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(BiteOverlay old) => true;
 }
 
 const frames = <String, List<List<int>>>{
@@ -160,6 +198,7 @@ const frames = <String, List<List<int>>>{
 
 class Sprite extends CustomPainter {
   Sprite(this.atlas, this.color, this.pose, [this.progress = 0]);
+  static const dockSize = 40.0;
   final ui.Image atlas;
   final int color;
   final String pose;

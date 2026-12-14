@@ -3,6 +3,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import '../data/player.dart';
 
+enum Cue { tap, bite, launch, help, win, lose }
+
 class Sound {
   Sound._();
   static final instance = Sound._();
@@ -10,12 +12,13 @@ class Sound {
   bool _playing = false;
   int _lastBite = 0;
   Future<void> _queue = Future.value();
-  void cue(String name, Player player, [int color = 0]) {
+  void cue(Cue cue, Player player, [int color = 0]) {
     if (player.setting(Setting.sound) != true ||
         player.setting(Setting.volume) == 0) {
       return;
     }
-    if (name == 'bite') {
+    var name = cue.name;
+    if (cue == Cue.bite) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - _lastBite < 92) return;
       _lastBite = now;
@@ -31,8 +34,10 @@ class Sound {
         const Duration(seconds: 3),
         onTimeout: () {},
       );
-      await voice.play(AssetSource('audio/$name.wav'), volume: volume);
-      await done;
+      await Future.wait([
+        done,
+        voice.play(AssetSource('audio/$name.wav'), volume: volume),
+      ], eagerError: true);
     } catch (e) {
       debugPrint('Audio effect: $e');
     } finally {

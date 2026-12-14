@@ -128,6 +128,50 @@ void main() {
     await click(t, candy(Msg.resume));
     expect(find.text(Msg.pause.english), findsNothing);
   });
+  testWidgets('Live wallet, aid stock, consumption and four visible rows', (
+    t,
+  ) async {
+    final p = player({'stars': List.filled(53, 3), 'coins': 450});
+    await show(t, p);
+    await click(t, candy(Msg.startGame));
+    await click(t, candy(Msg.startGame));
+    for (var lane = 0; lane < 4; lane++) {
+      final rows = game(t).queues[lane].length.clamp(0, 4);
+      for (var row = 0; row < rows; row++) {
+        expect(
+          find.byKey(ValueKey('queue-$lane-$row')).hitTestable(),
+          findsOneWidget,
+        );
+      }
+    }
+    await click(t, find.byType(WalletButton));
+    await click(t, find.byKey(const ValueKey('coins-10k')));
+    expect(find.text(' 10450'), findsOneWidget);
+    await click(t, find.byKey(const ValueKey('aid-hint')));
+    expect(find.text(' 10050'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('stock-hint'))).data?.trim(),
+      '5',
+    );
+    await click(
+      t,
+      find.descendant(of: find.byType(Dialog), matching: candy(Msg.close)),
+    );
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('10050'), findsOneWidget);
+    void checkHints(int n) {
+      final badge = t.widget<Badge>(find.byKey(const ValueKey<Aid?>(Aid.hint)));
+      expect((badge.label as Text).data, '$n');
+    }
+
+    checkHints(8);
+    for (var i = 1; i <= 4; i++) {
+      await click(t, candy(Msg.hint));
+      checkHints(8 - i);
+    }
+    expect(p.stock(Aid.hint), 4);
+    expect(p.coins, 10050);
+  });
   testWidgets('Hidden gallery search and practice win preserve progress', (
     t,
   ) async {

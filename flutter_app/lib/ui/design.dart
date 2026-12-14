@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../data/player.dart';
 import '../data/catalog.dart';
+import '../game/sound.dart';
 import 'words.dart';
 import 'symbols.dart';
 export 'words.dart';
@@ -20,6 +21,7 @@ class GameScope extends InheritedNotifier<Player> {
 }
 
 extension GameContext on BuildContext {
+  void tapSound() => Sound.instance.cue(Cue.tap, player);
   Player get player => GameScope.of(this).notifier!;
   Catalog get catalog => GameScope.of(this).catalog;
   String tr(Msg m) => player.ar ? m.arabic : m.english;
@@ -62,6 +64,43 @@ Widget art(
   );
 }
 
+class WalletButton extends StatelessWidget {
+  const WalletButton(this.open, {super.key});
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext c) => Candy(
+    '${c.tr(Msg.coins)} · ${c.player.coins}',
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          art('coin', width: 23),
+          const SizedBox(width: 4),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${c.player.coins}',
+                style: TextStyle(color: c.ink, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    open,
+    width: 94,
+  );
+}
+
+Widget aidArt(Aid aid, double width) => art(switch (aid) {
+  Aid.hint => 'aid-hint',
+  Aid.pick => 'mascot-happy',
+  Aid.shuffle => 'aid-shuffle.svg',
+  Aid.slot => 'aid-slot',
+}, width: width);
+
 class Candy extends StatelessWidget {
   const Candy(
     this.label,
@@ -82,12 +121,19 @@ class Candy extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final radius = BorderRadius.circular(math.min(21, size * .31));
+    VoidCallback? audible(VoidCallback? action) => action == null
+        ? null
+        : () {
+            c.tapSound();
+            action();
+          };
+    final tap = audible(onTap), hold = audible(onHold);
     return Semantics(
       label: label,
       button: true,
       enabled: onTap != null,
-      onTap: onTap,
-      onLongPress: onHold,
+      onTap: tap,
+      onLongPress: hold,
       child: Tooltip(
         excludeFromSemantics: true,
         message: label,
@@ -122,8 +168,8 @@ class Candy extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: onTap,
-                onLongPress: onHold,
+                onTap: tap,
+                onLongPress: hold,
                 borderRadius: radius,
                 child: SizedBox(
                   width: width ?? size,

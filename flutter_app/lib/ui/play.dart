@@ -95,7 +95,7 @@ class _PlayState extends State<Play>
     game.advance(dt);
     if (!mounted) return;
     if (left != game.board.left) {
-      Sound.instance.cue('bite', player, game.trails.lastOrNull?.color ?? 0);
+      Sound.instance.cue(Cue.bite, player, game.trails.lastOrNull?.color ?? 0);
     }
     setState(() => revision++);
     if (game.outcome != Outcome.playing) {
@@ -161,7 +161,7 @@ class _PlayState extends State<Play>
             ? origin.localToGlobal(origin.size.center(Offset.zero))
             : Offset(rect.center.dx, rect.top + 20);
       }
-      Sound.instance.cue('launch', player);
+      Sound.instance.cue(Cue.launch, player);
       if (player.setting(Setting.vibration) == true) {
         HapticFeedback.selectionClick();
       }
@@ -317,7 +317,7 @@ class _PlayState extends State<Play>
       }
     }
     if (game.use(a)) {
-      Sound.instance.cue('help', player);
+      Sound.instance.cue(Cue.help, player);
       setState(() => revision++);
     } else if (mounted) {
       notice(
@@ -345,7 +345,7 @@ class _PlayState extends State<Play>
       }
     }
     if (!mounted) return;
-    Sound.instance.cue(won ? 'win' : 'lose', player);
+    Sound.instance.cue(won ? Cue.win : Cue.lose, player);
     final canNext =
         won &&
         widget.series != null &&
@@ -429,20 +429,19 @@ class _PlayState extends State<Play>
     setState(() => revision++);
   }
 
-  Widget monster(Eater e, String pose, double amount, {double size = 40}) =>
-      SizedBox.square(
-        dimension: size,
-        child: atlas == null
-            ? Icon(Icons.circle, color: Color(stage.colors[e.color - 1]))
-            : CustomPaint(
-                painter: Sprite(
-                  atlas!,
-                  stage.colors[e.color - 1],
-                  pose,
-                  amount,
-                ),
-              ),
-      );
+  Widget monster(
+    Eater e,
+    String pose,
+    double amount, {
+    double size = Sprite.dockSize,
+  }) => SizedBox.square(
+    dimension: size,
+    child: atlas == null
+        ? Icon(Icons.circle, color: Color(stage.colors[e.color - 1]))
+        : CustomPaint(
+            painter: Sprite(atlas!, stage.colors[e.color - 1], pose, amount),
+          ),
+  );
   Widget dockRow() => Directionality(
     textDirection: TextDirection.ltr,
     child: Row(
@@ -473,20 +472,26 @@ class _PlayState extends State<Play>
                     return const Icon(Icons.trip_origin, color: gold);
                   }
                   final waiting = !game.board.accessible(s.eater.color),
-                      t = game.feedTime - s.lastBite;
+                      t = game.feedTime - s.lastBite,
+                      biting = game.effects && t < game.flightMs,
+                      exiting = s.eater.left == 0 && !biting;
                   return Stack(
                     alignment: Alignment.center,
                     children: [
                       monster(
                         s.eater,
-                        s.eater.left == 0
-                            ? 'exit'
-                            : t < 250
+                        biting
                             ? 'bite'
+                            : exiting
+                            ? 'exit'
                             : waiting
                             ? 'sleep'
                             : 'idle',
-                        t / 250,
+                        biting
+                            ? .5
+                            : exiting
+                            ? (t - game.flightMs) / game.exitMs
+                            : 0,
                       ),
                       Align(
                         alignment: Alignment.bottomCenter,
@@ -538,12 +543,11 @@ class _PlayState extends State<Play>
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, box) {
-                        final visibleRows = (box.maxHeight / 38).floor().clamp(
-                          1,
-                          4,
-                        );
+                        const visibleRows = 4;
                         final rowHeight = box.maxHeight / visibleRows;
                         return ListView.builder(
+                          key: ValueKey(game.picking),
+                          primary: false,
                           padding: EdgeInsets.zero,
                           physics: game.picking
                               ? null
@@ -610,26 +614,17 @@ class _PlayState extends State<Play>
     children: [
       for (final a in [null, Aid.hint, Aid.pick, Aid.shuffle, Aid.slot])
         Badge(
+          key: ValueKey(a),
           label: Text(
             a == null
                 ? game.boost > 1
                       ? '${game.boost}×'
                       : '∞'
-                : '${game.remaining[a]}',
+                : '${game.remaining[a]! + player.stock(a)}',
           ),
           child: Candy(
             context.tr(a == null ? Msg.boost : Msg.values.byName(a.name)),
-            art(
-              a == null
-                  ? 'aid-boost.svg'
-                  : {
-                      Aid.hint: 'aid-hint',
-                      Aid.pick: 'mascot-happy',
-                      Aid.shuffle: 'aid-shuffle.svg',
-                      Aid.slot: 'aid-slot',
-                    }[a]!,
-              width: 28,
-            ),
+            a == null ? art('aid-boost.svg', width: 28) : aidArt(a, 28),
             a == null ? () => setState(game.accelerate) : () => use(a),
             goldKey: a == Aid.pick && game.picking,
           ),
@@ -654,12 +649,7 @@ class _PlayState extends State<Play>
             style: TextStyle(color: c.ink, fontWeight: FontWeight.w900),
           ),
         ),
-        if (!stage.strict)
-          Candy(
-            c.tr(Msg.coins),
-            art('coin', width: 29),
-            () => hold(() => shop(c)),
-          ),
+        if (!stage.strict) WalletButton(() => hold(() => shop(c))),
       ],
     );
     final info = Row(
@@ -709,8 +699,11 @@ class _PlayState extends State<Play>
             LayoutBuilder(
               builder: (c, b) {
                 final wide =
-                        b.maxWidth > 800 && b.maxWidth / b.maxHeight > 1.25,
-                    lh = math.min(158.0, math.max(62.0, b.maxHeight * .19));
+                        b.maxWidth >= 600 && b.maxWidth / b.maxHeight > 1.25,
+                    lh = (b.maxHeight * .23).clamp(
+                      b.maxHeight < 500 ? 108.0 : 144.0,
+                      200.0,
+                    );
                 if (layout != b.biggest) {
                   layout = b.biggest;
                   WidgetsBinding.instance.addPostFrameCallback(
@@ -745,7 +738,7 @@ class _PlayState extends State<Play>
                     if (!wide && !stage.strict)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: aids(),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: aids()),
                       ),
                   ],
                 );
@@ -759,14 +752,19 @@ class _PlayState extends State<Play>
                               textDirection: TextDirection.ltr,
                               children: [
                                 SizedBox(
-                                  width: 148,
+                                  width: b.maxWidth > 900 ? 148 : 74,
                                   child: stage.strict
                                       ? null
-                                      : Center(child: aids(vertical: true)),
+                                      : Center(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: aids(vertical: true),
+                                          ),
+                                        ),
                                 ),
                                 Expanded(child: center),
                                 SizedBox(
-                                  width: 220,
+                                  width: b.maxWidth > 900 ? 320 : 250,
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -780,6 +778,19 @@ class _PlayState extends State<Play>
                             )
                           : center,
                     ),
+                    if (game.effects && game.trails.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: BiteOverlay(
+                              game,
+                              () => bounds(field),
+                              () => bounds(boardKey),
+                              (i) => bounds(dockKeys[i]),
+                            ),
+                          ),
+                        ),
+                      ),
                     for (final s in game.slots.nonNulls)
                       if (!s.landed &&
                           flightFrom[s.eater.id] != null &&

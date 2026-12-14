@@ -92,192 +92,243 @@ class _TrailState extends State<Trail> {
         ? null
         : math.min(levels.length, p.frontier(levels.length) + 6);
     final slots = {for (final e in p.custom) e['slot']: e};
+    const headerHeight = 64.0;
+    final header = TopLine(
+      c.tr(personal ? Msg.myLevels : Msg.campaignTrail),
+      onSecret: personal
+          ? null
+          : () {
+              if (gate.tap()) openPage(c, const Gallery());
+            },
+      end: personal
+          ? Candy(
+              c.tr(Msg.myGallery),
+              const Icon(Icons.collections_rounded),
+              () => openPage(c, const Gallery(personal: true)),
+            )
+          : null,
+    );
+    final hasPreview = !personal && count != levels.length;
     return Frame(
-      Column(
+      Stack(
         children: [
-          TopLine(
-            c.tr(personal ? Msg.myLevels : Msg.campaignTrail),
-            onSecret: personal
-                ? null
-                : () {
-                    if (gate.tap()) openPage(c, const Gallery());
-                  },
-            end: personal
-                ? Candy(
-                    c.tr(Msg.myGallery),
-                    const Icon(Icons.collections_rounded),
-                    () => openPage(c, const Gallery(personal: true)),
-                  )
-                : null,
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (c, box) {
-                final step = ((box.maxHeight - 48) / 6).clamp(48.0, 110.0);
-                if (_step != 0 && step != _step && personal) {
-                  _focus(target);
-                }
-                _step = step;
-                scroll ??= ScrollController(
-                  initialScrollOffset:
-                      math.max(0, personal ? target - 1 : target) * step,
-                );
-                return Stack(
-                  children: [
-                    Align(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 500),
-                        child: ListView.builder(
-                          key: PageStorageKey(
-                            personal ? 'personalTrail' : 'campaignTrail',
-                          ),
-                          controller: scroll,
-                          reverse: true,
-                          itemExtent: step,
-                          itemCount: count == null ? null : count + 1,
-                          itemBuilder: (c, i) {
-                            if (i == count) {
-                              return count == levels.length
-                                  ? const Center(
+          Column(
+            children: [
+              const SizedBox(height: headerHeight),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (c, box) {
+                    final step = math.max(54.0, box.maxHeight / 6.5);
+                    if (_step != 0 && step != _step) {
+                      _focus(personal ? target : target + 1);
+                    }
+                    _step = step;
+                    scroll ??= ScrollController(
+                      initialScrollOffset:
+                          math.max(0, personal ? target - 1 : target) * step,
+                    );
+                    return Stack(
+                      children: [
+                        Align(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 500),
+                            child: ListView.builder(
+                              key: PageStorageKey(
+                                personal ? 'personalTrail' : 'campaignTrail',
+                              ),
+                              controller: scroll,
+                              reverse: true,
+                              itemExtentBuilder: (index, _) =>
+                                  index == count ? step / 2 : step,
+                              padding: EdgeInsets.zero,
+                              physics: const ClampingScrollPhysics(),
+                              itemCount: count == null ? null : count + 1,
+                              itemBuilder: (c, i) {
+                                final side = i.isEven ? -.36 : .36;
+                                final size = math.min(62.0, step - 5);
+                                final width = size * 1.28;
+                                final road = _Road(
+                                  side,
+                                  c.edge,
+                                  width,
+                                  first: i == 0,
+                                  last:
+                                      i == count ||
+                                      (!personal && i == levels.length - 1),
+                                );
+                                if (i == count) {
+                                  if (!hasPreview) {
+                                    return const Center(
                                       child: Icon(
                                         Icons.flag_rounded,
                                         color: violet,
                                       ),
-                                    )
-                                  : const SizedBox.shrink();
-                            }
-                            final side = i.isEven ? -.36 : .36,
-                                active = personal
-                                    ? slots[i] != null
-                                    : p.unlocked(i, levels.length);
-                            final label = '${c.tr(Msg.mapRound)} ${i + 1}',
-                                size = math.min(62.0, step - 5);
-                            return CustomPaint(
-                              painter: _Road(side, c.edge),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Align(
-                                    alignment: Alignment(side, 0),
-                                    child: Candy(
-                                      label,
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (!active)
-                                            Icon(
-                                              personal
-                                                  ? Icons.add
-                                                  : Icons.lock_outline,
-                                              size: 13,
-                                            ),
-                                          Text(
-                                            '${i + 1}',
-                                            style: TextStyle(
-                                              fontSize: size * .37,
-                                              fontWeight: FontWeight.w900,
-                                              color: i == target
-                                                  ? const Color(0xff49324d)
-                                                  : c.ink,
+                                    );
+                                  }
+                                  return ClipRect(
+                                    key: const ValueKey('preview-stage'),
+                                    child: OverflowBox(
+                                      alignment: Alignment.bottomCenter,
+                                      minHeight: step,
+                                      maxHeight: step,
+                                      child: CustomPaint(
+                                        painter: road,
+                                        child: Align(
+                                          alignment: Alignment(side, 0),
+                                          child: ExcludeSemantics(
+                                            child: IgnorePointer(
+                                              child: Candy(
+                                                '',
+                                                const Icon(
+                                                  Icons.lock_outline_rounded,
+                                                ),
+                                                null,
+                                                size: size,
+                                                width: width,
+                                              ),
                                             ),
                                           ),
-                                          if ((personal
-                                                  ? (slots[i]?['stars'] ?? 0)
-                                                  : p.rating(i)) >
-                                              0)
-                                            const Icon(
-                                              Icons.star_rounded,
-                                              color: Color(0xffc68114),
-                                              size: 13,
-                                            ),
-                                        ],
+                                        ),
                                       ),
-                                      () => visit(i),
-                                      size: size,
-                                      width: size * 1.28,
-                                      goldKey: i == target,
-                                      onHold: personal && slots[i] != null
-                                          ? () => visit(i, edit: true)
-                                          : null,
                                     ),
+                                  );
+                                }
+                                final active = personal
+                                    ? slots[i] != null
+                                    : p.unlocked(i, levels.length);
+                                final label = '${c.tr(Msg.mapRound)} ${i + 1}';
+                                return CustomPaint(
+                                  painter: road,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Align(
+                                        alignment: Alignment(side, 0),
+                                        child: Candy(
+                                          label,
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (!active)
+                                                Icon(
+                                                  personal
+                                                      ? Icons.add
+                                                      : Icons.lock_outline,
+                                                  size: 13,
+                                                ),
+                                              Text(
+                                                '${i + 1}',
+                                                style: TextStyle(
+                                                  fontSize: size * .37,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: i == target
+                                                      ? const Color(0xff49324d)
+                                                      : c.ink,
+                                                ),
+                                              ),
+                                              if ((personal
+                                                      ? (slots[i]?['stars'] ??
+                                                            0)
+                                                      : p.rating(i)) >
+                                                  0)
+                                                const Icon(
+                                                  Icons.star_rounded,
+                                                  color: Color(0xffc68114),
+                                                  size: 13,
+                                                ),
+                                            ],
+                                          ),
+                                          () => visit(i),
+                                          size: size,
+                                          width: width,
+                                          goldKey: i == target,
+                                          onHold: personal && slots[i] != null
+                                              ? () => visit(i, edit: true)
+                                              : null,
+                                        ),
+                                      ),
+                                      if (personal && slots[i] != null)
+                                        Align(
+                                          alignment: Alignment(
+                                            side < 0 ? .32 : -.32,
+                                            0,
+                                          ),
+                                          child: Candy(
+                                            c.tr(Msg.editRound),
+                                            const Icon(Icons.edit_rounded),
+                                            () => visit(i, edit: true),
+                                            size: 44,
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  if (personal && slots[i] != null)
-                                    Align(
-                                      alignment: Alignment(
-                                        side < 0 ? .32 : -.32,
-                                        0,
-                                      ),
-                                      child: Candy(
-                                        c.tr(Msg.editRound),
-                                        const Icon(Icons.edit_rounded),
-                                        () => visit(i, edit: true),
-                                        size: 44,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    if (personal || count != levels.length)
-                      Align(
-                        alignment: Alignment.topCenter,
-                        child: IgnorePointer(
-                          child: SizedBox(
-                            height: personal ? 30 : math.min(62, step * .68),
-                            width: double.infinity,
-                            child: RepaintBoundary(
-                              child: CustomPaint(
-                                painter: _Cloud(c.night, personal ? 47 : 11),
-                              ),
+                                );
+                              },
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!personal && p.gated(levels.length))
-                  Text(
-                    '★ ${p.blockStars(p.frontier(levels.length) - 10)} / 25',
-                    semanticsLabel: c.tr(Msg.improveStars),
-                  ),
-                Candy(
-                  c.tr(personal ? Msg.createRound : Msg.startGame),
-                  Text(
-                    c
-                        .tr(personal ? Msg.createRound : Msg.playStage)
-                        .replaceAll('{n}', '${target + 1}'),
-                    style: const TextStyle(
-                      color: Color(0xff49324d),
-                      fontWeight: FontWeight.w900,
-                      fontSize: 19,
-                    ),
-                  ),
-                  personal
-                      ? () async {
-                          final saved = await openPage<bool>(c, const Editor());
-                          if (saved == true && mounted) {
-                            _focus(p.data['personalFocus'] ?? target);
-                          }
-                        }
-                      : () => visit(target),
-                  goldKey: true,
-                  width: 222,
-                  size: 54,
+                      ],
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!personal && p.gated(levels.length))
+                      Text(
+                        '★ ${p.blockStars(p.frontier(levels.length) - 10)} / 25',
+                        semanticsLabel: c.tr(Msg.improveStars),
+                      ),
+                    Candy(
+                      c.tr(personal ? Msg.createRound : Msg.startGame),
+                      Text(
+                        c
+                            .tr(personal ? Msg.createRound : Msg.playStage)
+                            .replaceAll('{n}', '${target + 1}'),
+                        style: const TextStyle(
+                          color: Color(0xff49324d),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 19,
+                        ),
+                      ),
+                      personal
+                          ? () async {
+                              final saved = await openPage<bool>(
+                                c,
+                                const Editor(),
+                              );
+                              if (saved == true && mounted) {
+                                _focus(p.data['personalFocus'] ?? target);
+                              }
+                            }
+                          : () => visit(target),
+                      goldKey: true,
+                      width: 222,
+                      size: 54,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          if (personal || hasPreview)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: headerHeight + (personal ? 26 : 35),
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _Cloud(c.night, personal ? 47 : 11),
+                  ),
+                ),
+              ),
+            ),
+          header,
         ],
       ),
     );
@@ -285,16 +336,25 @@ class _TrailState extends State<Trail> {
 }
 
 class _Road extends CustomPainter {
-  _Road(this.side, this.color);
-  final double side;
+  _Road(
+    this.side,
+    this.color,
+    this.width, {
+    required this.first,
+    required this.last,
+  });
+  final double side, width;
+  final bool first, last;
   final Color color;
   @override
   void paint(Canvas c, Size s) {
-    final mid = Offset(s.width * (1 + side) / 2, s.height / 2);
-    final path = Path()
-      ..moveTo(s.width / 2, 0)
-      ..lineTo(mid.dx, mid.dy)
-      ..lineTo(s.width / 2, s.height);
+    final mid = Offset((s.width + (s.width - width) * side) / 2, s.height / 2);
+    final path = Path()..moveTo(mid.dx, mid.dy);
+    if (!last) path.lineTo(s.width / 2, 0);
+    if (!first) {
+      path.moveTo(mid.dx, mid.dy);
+      path.lineTo(s.width / 2, s.height);
+    }
     c.drawPath(
       path,
       Paint()
@@ -313,7 +373,12 @@ class _Road extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Road old) => side != old.side || color != old.color;
+  bool shouldRepaint(_Road old) =>
+      side != old.side ||
+      color != old.color ||
+      first != old.first ||
+      last != old.last ||
+      width != old.width;
 }
 
 class _Cloud extends CustomPainter {
@@ -360,7 +425,7 @@ class _Cloud extends CustomPainter {
       final x = random() * s.width, y = random() * s.height, u = x / cell;
       final edge =
           s.height *
-          (.54 +
+          (.61 +
               .16 * math.sin(u * .23 + phases[0]) +
               .1 * math.sin(u * .61 + phases[1]) +
               .06 * math.sin(u * 1.37 + phases[2]));
@@ -369,7 +434,10 @@ class _Cloud extends CustomPainter {
       final size =
           cell * (depth < -1.2 ? .45 + random() * .85 : .26 + random() * .55);
       final tint = Color(palette[(random() * 5).floor()]);
-      final alpha = depth < -1.2 ? .7 + random() * .3 : .35 + random() * .5;
+      final title = (1 - (x - s.width / 2).abs() / 100).clamp(0.0, 1.0);
+      final alpha =
+          (depth < -1.2 ? .55 + random() * .36 : .3 + random() * .44) *
+          (1 - title * .72);
       final gleam = random() < .05;
       cloud.add((
         size: size,

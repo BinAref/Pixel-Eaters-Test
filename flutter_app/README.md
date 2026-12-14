@@ -39,4 +39,8 @@ dart format flutter_app/lib/ui/words.dart
 python tools/check-flutter-web.py --previews
 ```
 
-The first export generates catalogs, bite traces, bilingual ARB files and typed messages. The last command expects a root-relative release build in `flutter_app/build/web`. CI builds its artifact for the GitHub Pages subpath and uploads the build for review.
+The first export generates catalogs, bite traces, bilingual ARB files and typed messages. The last command expects a root-relative release build in `flutter_app/build/web`. To test the Pages path locally, build with `flutter build web --release --no-web-resources-cdn --base-href /Pixel-Eaters-Test/` and run `python tools/check-flutter-web.py --pages` from the repository root. The same script accepts `--url https://binaref.github.io/Pixel-Eaters-Test/` to verify the published build in isolated browser profiles.
+
+## Release and save migration
+
+The Flutter workflow checks pull requests and publishes only the web bundle built from main to the existing Pages URL. The Android and iOS builds run independently. Check `revision.txt` after deployment. The custom bootstrap registers `sw.js` within the project path, versions its own asset cache, and revalidates the launcher. The browser imports legacy localStorage and IndexedDB data only if no Flutter save exists, leaving both sources intact. A browser profile, device installation or different origin has its own save. Never clear site data as an update step.

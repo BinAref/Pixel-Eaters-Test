@@ -99,25 +99,7 @@ class _HomeState extends State<Home> {
               children: [
                 shortcut(Msg.profile, 'avatar', () => profile(c)),
                 const SizedBox(width: 8),
-                Candy(
-                  c.tr(Msg.coins),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      art('coin', width: 24),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          '${c.player.coins}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  () => shop(c),
-                  width: 94,
-                  size: 44,
-                ),
+                WalletButton(() => shop(c)),
                 const Spacer(),
                 shortcut(Msg.settings, 'gear', () => settings(c)),
               ],

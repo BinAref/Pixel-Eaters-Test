@@ -1,7 +1,7 @@
 name: Flutter
 on:
   push:
-    branches: [flutter-port, main]
+    branches: [main]
     paths: ['flutter_app/**', 'tools/export-flutter*.js', '.github/workflows/flutter.yml']
   pull_request:
     paths: ['flutter_app/**', 'tools/export-flutter*.js', '.github/workflows/flutter.yml']
@@ -16,6 +16,45 @@ jobs:
         working-directory: flutter_app
     steps:
       - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.1'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release --no-web-resources-cdn --base-href /Pixel-Eaters-Test/
+      - run: echo "$GITHUB_SHA" > build/web/revision.txt
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: flutter_app/build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-eaters-web
+          path: flutter_app/build/web
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    concurrency:
+      group: pixel-eaters-pages
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish Flutter web
+        id: deployment
+        uses: actions/deploy-pages@v4
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -24,19 +63,12 @@ jobs:
         with:
           flutter-version: '3.38.1'
           cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
       - run: flutter build apk --release
-      - run: flutter build web --release --no-web-resources-cdn --base-href /Pixel-Eaters-Test/
+        working-directory: flutter_app
       - uses: actions/upload-artifact@v4
         with:
           name: pixel-eaters-android
           path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pixel-eaters-web
-          path: flutter_app/build/web
   ios:
     runs-on: macos-15
     steps:

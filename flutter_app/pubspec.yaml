@@ -33,6 +33,10 @@ flutter:
     - assets/twemoji/
     - assets/LICENSES.txt
   fonts:
+    # Flutter web otherwise fetches its default fallback from Google Fonts.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo.ttf

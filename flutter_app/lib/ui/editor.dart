@@ -124,6 +124,7 @@ class _EditorState extends State<Editor> {
                               onTap: busy
                                   ? null
                                   : () async {
+                                      context.tapSound();
                                       final selected = await FilePicker.platform
                                           .pickFiles(
                                             type: FileType.image,

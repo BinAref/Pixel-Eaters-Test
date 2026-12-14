@@ -16,8 +16,10 @@ class Occupant {
 }
 
 class BiteTrail {
-  BiteTrail(this.path, this.color, this.dock, this.time);
-  final List<int> path;
+  BiteTrail(this.cell, this.color, this.dock, this.time, this.duration);
+  final int cell;
+  final double duration;
+  double progress(double clock) => ((clock - time) / duration).clamp(0.0, 1.0);
   final int color, dock;
   final double time;
 }
@@ -63,6 +65,8 @@ class GameController {
   int get free => slots.take(capacity).toList().indexOf(null);
   int get stars => math.max(1, 3 - used);
   double get speed => fast ? .42 : 1;
+  double get flightMs => 260 * speed;
+  double get exitMs => 310 * speed;
   bool get traveling => slots.nonNulls.any((s) => !s.landed);
   bool launch(int lane, [int at = 0]) {
     if (paused ||
@@ -180,7 +184,7 @@ class GameController {
     now += elapsed;
     feedTime += elapsed + boosted * (boost - 1);
     if (now >= boostUntil) boost = 1;
-    trails.removeWhere((t) => feedTime - t.time >= 260 * speed);
+    trails.removeWhere((t) => !effects || t.progress(feedTime) >= 1);
     for (var i = 0; i < capacity; i++) {
       final s = slots[i];
       if (s == null) continue;
@@ -206,8 +210,14 @@ class GameController {
       if (path != null) {
         e.left--;
         first.lastBite = first.next;
-        if (effects) trails.add(BiteTrail(path, e.color, e.dock, first.next));
-        if (e.left == 0) first.exit = first.next + (effects ? 570 * speed : 1);
+        if (effects && first.next + flightMs > feedTime) {
+          trails.add(
+            BiteTrail(path.first, e.color, e.dock, first.next, flightMs),
+          );
+        }
+        if (e.left == 0) {
+          first.exit = first.next + (effects ? flightMs + exitMs : 1);
+        }
       }
       first.next =
           (path == null ? feedTime : first.next) + (effects ? 82 : 57) * speed;

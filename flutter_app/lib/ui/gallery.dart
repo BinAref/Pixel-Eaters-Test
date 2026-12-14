@@ -159,7 +159,10 @@ class _GalleryState extends State<Gallery> {
                     tooltip: c.tr(Msg.filters),
                     isSelected: filters,
                     icon: const Icon(Icons.tune),
-                    onPressed: () => setState(() => filters = !filters),
+                    onPressed: () {
+                      c.tapSound();
+                      setState(() => filters = !filters);
+                    },
                   ),
                 ],
               ),
@@ -240,7 +243,10 @@ class _GalleryState extends State<Gallery> {
                           borderRadius: BorderRadius.circular(18),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
-                            onTap: () => play(r),
+                            onTap: () {
+                              c.tapSound();
+                              play(r);
+                            },
                             onLongPress: personal
                                 ? () => openPage(c, Editor(entry: r.entry))
                                 : null,
@@ -265,10 +271,10 @@ class _GalleryState extends State<Gallery> {
                                             Icons.edit,
                                             size: 18,
                                           ),
-                                          onPressed: () => openPage(
-                                            c,
-                                            Editor(entry: r.entry),
-                                          ),
+                                          onPressed: () {
+                                            c.tapSound();
+                                            openPage(c, Editor(entry: r.entry));
+                                          },
                                         )
                                       else
                                         Text(
